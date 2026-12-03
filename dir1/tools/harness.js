@@ -3,10 +3,15 @@
 const fs = require("fs");
 const path = require("path");
 
-function loadOriginal(htmlPath) {
+// dtMax を渡したときだけ、時間刻みの上限 0.012 を書き換える（時間離散化誤差の検証用。既定では無改変）。
+function loadOriginal(htmlPath, dtMax) {
   const html = fs.readFileSync(htmlPath, "utf8");
   const m = html.match(/<script>([\s\S]*?)<\/script>/);
   let code = m[1];
+  if (dtMax) {
+    if (!code.includes("Math.min(0.012, dtAdv, dtDiff)")) throw new Error("dt expression not found");
+    code = code.replace("Math.min(0.012, dtAdv, dtDiff)", `Math.min(${dtMax}, dtAdv, dtDiff)`);
+  }
   // IIFE の外側 "(() => {" ... "})();" を外し、内部関数へアクセスできるようにする
   const a = code.indexOf("(() => {");
   const b = code.lastIndexOf("})();");
@@ -64,7 +69,8 @@ if (require.main === module) {
   const tEnd = Number(process.argv[3] || 200);
   const U = Number(process.argv[4] || 1.0);
   const R = Number(process.argv[5] || 0.5);
-  const sim = loadOriginal(path.join(__dirname, "..", "index.html"));
+  const dtMax = process.argv[6] ? Number(process.argv[6]) : 0;
+  const sim = loadOriginal(path.join(__dirname, "..", "index.html"), dtMax);
   sim.setRe(Re); sim.setU(U); sim.setR(R); sim.reset();
   const ts = [], cds = [], cls = [];
   let nan = false;
@@ -85,7 +91,7 @@ if (require.main === module) {
     win.push(((Math.max(...seg) - Math.min(...seg)) / 2).toExponential(2));
   }
   console.log(JSON.stringify({
-    Re, U, R, tEnd, nan, steps: ts.length, sec: (Date.now() - t0) / 1000,
+    Re, U, R, tEnd, dtMax: dtMax || 0.012, nan, steps: ts.length, sec: (Date.now() - t0) / 1000,
     cdMean: +tail.cdMean.toFixed(4), clAmp: +tail.clAmp.toFixed(4), clMean: +tail.clMean.toFixed(4),
     St: +(tail.freq * D / U).toFixed(4), nCycles: tail.nCycles, clAmpWindows: win,
   }));

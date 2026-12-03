@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 320" width="1040" height="320" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Noto Sans CJK JP', 'Yu Gothic', Meiryo, sans-serif">
+<rect width="1040" height="320" fill="#ffffff"/>
+<text x="10" y="24" font-size="14" font-weight="600" fill="#191919">揚力係数 C_L の振幅</text>
+<text x="10" y="42" font-size="11.5" fill="#666666">0 → 有限値に立ち上がる点が渦放出の開始</text>
+<rect x="141.17740547610464" y="52" width="11.753771800461976" height="224" fill="#f3f3f3"/>
+<line x1="54" y1="276" x2="364" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="47" y="280" font-size="11" fill="#666666" text-anchor="end">0.0</text>
+<line x1="54" y1="247.31698572251747" x2="364" y2="247.31698572251747" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="251.31698572251747" font-size="11" fill="#666666" text-anchor="end">0.2</text>
+<line x1="54" y1="218.6339714450349" x2="364" y2="218.6339714450349" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="222.6339714450349" font-size="11" fill="#666666" text-anchor="end">0.4</text>
+<line x1="54" y1="189.95095716755233" x2="364" y2="189.95095716755233" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="193.95095716755233" font-size="11" fill="#666666" text-anchor="end">0.6</text>
+<line x1="54" y1="161.26794289006978" x2="364" y2="161.26794289006978" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="165.26794289006978" font-size="11" fill="#666666" text-anchor="end">0.8</text>
+<line x1="54" y1="132.58492861258725" x2="364" y2="132.58492861258725" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="136.58492861258725" font-size="11" fill="#666666" text-anchor="end">1.0</text>
+<line x1="54" y1="103.90191433510469" x2="364" y2="103.90191433510469" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="107.90191433510469" font-size="11" fill="#666666" text-anchor="end">1.2</text>
+<line x1="54" y1="75.21890005762216" x2="364" y2="75.21890005762216" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="79.21890005762216" font-size="11" fill="#666666" text-anchor="end">1.4</text>
+<line x1="91.91860469489627" y1="276" x2="91.91860469489627" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="91.91860469489627" y="293" font-size="11" fill="#666666" text-anchor="middle">20</text>
+<line x1="172.57283853196066" y1="276" x2="172.57283853196066" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="172.57283853196066" y="293" font-size="11" fill="#666666" text-anchor="middle">50</text>
+<line x1="233.58541111363104" y1="276" x2="233.58541111363104" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="233.58541111363104" y="293" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<line x1="294.5979836953013" y1="276" x2="294.5979836953013" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="294.5979836953013" y="293" font-size="11" fill="#666666" text-anchor="middle">200</text>
+<line x1="355.6105562769717" y1="276" x2="355.6105562769717" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="355.6105562769717" y="293" font-size="11" fill="#666666" text-anchor="middle">400</text>
+<line x1="54" y1="276" x2="364" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="209" y="311" font-size="11.5" fill="#666666" text-anchor="middle">レイノルズ数 Re</text>
+<clipPath id="c0_0_380"><rect x="54" y="47" width="310" height="234"/></clipPath>
+<path d="M66.6,276.0L111.6,276.0L127.6,276.0L141.2,276.0L152.9,258.1L163.3,245.3L172.6,235.4L188.6,218.6L213.9,190.9L233.6,168.4L269.3,131.7L314.2,99.4L355.6,80.7" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  clip-path="url(#c0_0_380)"/>
+<circle cx="66.6" cy="276.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="111.6" cy="276.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="127.6" cy="276.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="141.2" cy="276.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="152.9" cy="258.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="163.3" cy="245.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="172.6" cy="235.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="188.6" cy="218.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="213.9" cy="190.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="233.6" cy="168.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="269.3" cy="131.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="314.2" cy="99.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="355.6" cy="80.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<text x="157.22581125351556" y="267.1316985722517" font-size="10.5" fill="#666666" text-anchor="start">← Re = 35〜40 で発生</text>
+<text x="390" y="24" font-size="14" font-weight="600" fill="#191919">平均抗力係数 C_D</text>
+<text x="390" y="42" font-size="11.5" fill="#666666">直近 30% の時間平均</text>
+<line x1="434" y1="276" x2="694" y2="276" stroke="#e6e6e6" stroke-width="1"/>
+<text x="427" y="280" font-size="11" fill="#666666" text-anchor="end">1.5</text>
+<line x1="434" y1="220" x2="694" y2="220" stroke="#e6e6e6" stroke-width="1"/>
+<text x="427" y="224" font-size="11" fill="#666666" text-anchor="end">2.0</text>
+<line x1="434" y1="164" x2="694" y2="164" stroke="#e6e6e6" stroke-width="1"/>
+<text x="427" y="168" font-size="11" fill="#666666" text-anchor="end">2.5</text>
+<line x1="434" y1="108" x2="694" y2="108" stroke="#e6e6e6" stroke-width="1"/>
+<text x="427" y="112" font-size="11" fill="#666666" text-anchor="end">3.0</text>
+<line x1="434" y1="52" x2="694" y2="52" stroke="#e6e6e6" stroke-width="1"/>
+<text x="427" y="56" font-size="11" fill="#666666" text-anchor="end">3.5</text>
+<line x1="465.8027007118485" y1="276" x2="465.8027007118485" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="465.8027007118485" y="293" font-size="11" fill="#666666" text-anchor="middle">20</text>
+<line x1="533.448187155838" y1="276" x2="533.448187155838" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="533.448187155838" y="293" font-size="11" fill="#666666" text-anchor="middle">50</text>
+<line x1="584.6200222243357" y1="276" x2="584.6200222243357" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="584.6200222243357" y="293" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<line x1="635.7918572928334" y1="276" x2="635.7918572928334" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="635.7918572928334" y="293" font-size="11" fill="#666666" text-anchor="middle">200</text>
+<line x1="686.9636923613311" y1="276" x2="686.9636923613311" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="686.9636923613311" y="293" font-size="11" fill="#666666" text-anchor="middle">400</text>
+<line x1="434" y1="276" x2="694" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="564" y="311" font-size="11.5" fill="#666666" text-anchor="middle">レイノルズ数 Re</text>
+<clipPath id="c380_0_330"><rect x="434" y="47" width="260" height="234"/></clipPath>
+<path d="M444.6,97.8L482.3,161.9L495.7,179.0L507.1,191.5L517.0,198.4L525.7,200.7L533.4,202.7L546.9,204.3L568.1,202.7L584.6,198.7L614.6,188.6L652.3,177.1L687.0,169.3" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  clip-path="url(#c380_0_330)"/>
+<circle cx="444.6" cy="97.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="482.3" cy="161.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="495.7" cy="179.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="507.1" cy="191.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="517.0" cy="198.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="525.7" cy="200.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="533.4" cy="202.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="546.9" cy="204.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="568.1" cy="202.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="584.6" cy="198.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="614.6" cy="188.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="652.3" cy="177.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="687.0" cy="169.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<text x="720" y="24" font-size="14" font-weight="600" fill="#191919">ストローハル数 St = fD/U</text>
+<text x="720" y="42" font-size="11.5" fill="#666666">渦放出が起きている Re ≥ 40 のみ</text>
+<line x1="764" y1="276" x2="1024" y2="276" stroke="#e6e6e6" stroke-width="1"/>
+<text x="757" y="280" font-size="11" fill="#666666" text-anchor="end">0.10</text>
+<line x1="764" y1="238.66666666666666" x2="1024" y2="238.66666666666666" stroke="#e6e6e6" stroke-width="1"/>
+<text x="757" y="242.66666666666666" font-size="11" fill="#666666" text-anchor="end">0.12</text>
+<line x1="764" y1="201.33333333333331" x2="1024" y2="201.33333333333331" stroke="#e6e6e6" stroke-width="1"/>
+<text x="757" y="205.33333333333331" font-size="11" fill="#666666" text-anchor="end">0.14</text>
+<line x1="764" y1="164" x2="1024" y2="164" stroke="#e6e6e6" stroke-width="1"/>
+<text x="757" y="168" font-size="11" fill="#666666" text-anchor="end">0.16</text>
+<line x1="764" y1="126.66666666666667" x2="1024" y2="126.66666666666667" stroke="#e6e6e6" stroke-width="1"/>
+<text x="757" y="130.66666666666669" font-size="11" fill="#666666" text-anchor="end">0.18</text>
+<line x1="764" y1="89.33333333333337" x2="1024" y2="89.33333333333337" stroke="#e6e6e6" stroke-width="1"/>
+<text x="757" y="93.33333333333337" font-size="11" fill="#666666" text-anchor="end">0.20</text>
+<line x1="764" y1="52.00000000000005" x2="1024" y2="52.00000000000005" stroke="#e6e6e6" stroke-width="1"/>
+<text x="757" y="56.00000000000005" font-size="11" fill="#666666" text-anchor="end">0.22</text>
+<line x1="795.8027007118485" y1="276" x2="795.8027007118485" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="795.8027007118485" y="293" font-size="11" fill="#666666" text-anchor="middle">20</text>
+<line x1="863.448187155838" y1="276" x2="863.448187155838" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="863.448187155838" y="293" font-size="11" fill="#666666" text-anchor="middle">50</text>
+<line x1="914.6200222243357" y1="276" x2="914.6200222243357" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="914.6200222243357" y="293" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<line x1="965.7918572928334" y1="276" x2="965.7918572928334" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="965.7918572928334" y="293" font-size="11" fill="#666666" text-anchor="middle">200</text>
+<line x1="1016.9636923613311" y1="276" x2="1016.9636923613311" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="1016.9636923613311" y="293" font-size="11" fill="#666666" text-anchor="middle">400</text>
+<line x1="764" y1="276" x2="1024" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="894" y="311" font-size="11.5" fill="#666666" text-anchor="middle">レイノルズ数 Re</text>
+<clipPath id="c710_0_330"><rect x="764" y="47" width="260" height="234"/></clipPath>
+<path d="M847.0,212.7L855.7,201.0L863.4,192.9L876.9,180.6L898.1,163.3L914.6,151.1L944.6,131.9L982.3,113.4L1017.0,101.3" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  clip-path="url(#c710_0_330)"/>
+<circle cx="847.0" cy="212.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="855.7" cy="201.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="863.4" cy="192.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="876.9" cy="180.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="898.1" cy="163.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="914.6" cy="151.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="944.6" cy="131.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="982.3" cy="113.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1017.0" cy="101.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+</svg>
