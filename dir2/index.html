@@ -305,7 +305,7 @@
           </div>
           <div class="chart-wrapper">
             <div class="chart-header">
-              <span>風車の動き（<span class="legend-lam">― 周速比 λ</span> / <span class="legend-cm">― 出力係数 C<sub>P</sub></span> / <span class="legend-cl">― 支持変位 |δ|/D</span>）</span>
+              <span>風車の動き（<span class="legend-lam">― 周速比 λ</span> / <span class="legend-cm">― 出力係数 C<sub>P</sub></span> / <span class="legend-cl">― 支持変位 |δ|/D（上限 2）</span>）</span>
               <span id="val-dt" class="fps-badge">Δt --</span>
             </div>
             <canvas id="motion-chart" class="chart-canvas"></canvas>
@@ -1212,7 +1212,7 @@
         // 出力係数: 自由回転では発電機が取り出す仕事率 cΩ²、強制回転では流体がロータにする仕事率 TΩ
         const power = P.rotMode === "free" ? P.load * S.omega * S.omega : P.rotMode === "driven" ? S.cmF * 0.5 * P.Uinf * P.Uinf * 2 * P.radius * P.radius * S.omega : 0;
         hist.cp.push(power / (0.5 * Math.pow(P.Uinf, 3) * 2 * P.radius));
-        hist.disp.push(Math.hypot(S.xc, S.yc) / (2 * P.radius));
+        hist.disp.push(Math.min(2, Math.hypot(S.xc, S.yc) / (2 * P.radius)));   // 飛ばされたときにグラフが潰れないよう 2 で頭打ち
         if (hist.t.length > MAX_HISTORY) for (const k in hist) hist[k].shift();
       }
 
@@ -1314,10 +1314,14 @@
           flowCtx.setLineDash(freeNow ? [6 * pxScale, 6 * pxScale] : []);
           flowCtx.beginPath();
           if (!freeNow) { flowCtx.moveTo(ax0, ay0); flowCtx.lineTo(toX(S.xc), toY(S.yc)); }
-          flowCtx.moveTo(ax0 - 8 * pxScale, ay0); flowCtx.lineTo(ax0 + 8 * pxScale, ay0);
-          flowCtx.moveTo(ax0, ay0 - 8 * pxScale); flowCtx.lineTo(ax0, ay0 + 8 * pxScale);
           flowCtx.stroke();
           flowCtx.setLineDash([]);
+          // 元の設置位置（アンカー）の印
+          flowCtx.beginPath();
+          flowCtx.moveTo(ax0 - 11 * pxScale, ay0); flowCtx.lineTo(ax0 + 11 * pxScale, ay0);
+          flowCtx.moveTo(ax0, ay0 - 11 * pxScale); flowCtx.lineTo(ax0, ay0 + 11 * pxScale);
+          flowCtx.moveTo(ax0 + 6 * pxScale, ay0); flowCtx.arc(ax0, ay0, 6 * pxScale, 0, 2 * Math.PI);
+          flowCtx.stroke();
         }
 
         const outline = 2.0 * pxScale / sx;
@@ -1456,10 +1460,10 @@
             last = tc; count++; armed = false;
           }
         }
-        const st = count >= 3 && amp > 0.01 ? (count - 1) / (last - first) : NaN;
+        const st = count >= 2 && amp > 0.01 ? (count - 1) / (last - first) : NaN;
         $("m-cd").textContent = cdM.toFixed(3);
         $("m-cl").textContent = `${clM >= 0 ? "+" : ""}${clM.toFixed(2)} / ${amp.toFixed(2)}`;
-        $("m-st").textContent = Number.isFinite(st) ? st.toFixed(3) : "—（振動なし）";
+        $("m-st").textContent = Number.isFinite(st) ? st.toFixed(3) : amp > 0.01 ? "—（周期が長い）" : "—（振動なし）";
         $("m-lam").textContent = (lamM >= 0 ? "+" : "") + lamM.toFixed(3);
         $("m-cp").textContent = (cpM >= 0 ? "+" : "") + cpM.toFixed(4);
         $("m-f").textContent = `${sim.S.fMag.toFixed(2)} / ${Number.isFinite(sim.P.fmax) ? sim.P.fmax.toFixed(1) : "∞"}`;
@@ -1552,6 +1556,9 @@
             $("slider-blades").value = s.nBlades; $("label-blades").textContent = s.nBlades;
             $("slider-camber").value = s.camber; $("label-camber").textContent = s.camber.toFixed(2);
           }
+          // 円筒は「単一円筒」との比較用なので導風板を外す。風車のプリセットでは付け直す
+          sim.P.deflector = s.shape === "rotor";
+          $("chk-deflector").checked = sim.P.deflector;
           geometryChanged();
         }));
         $("slider-blades").addEventListener("input", (e) => {
@@ -1607,7 +1614,7 @@
         window.addEventListener("resize", () => { resizeCanvases(); renderFlow(); renderCharts(); });
       }
 
-      let frameCount = 0, lastFpsTime = performance.now(), lastBlown = 0, wasBroken = false;
+      let frameCount = 0, lastFpsTime = performance.now(), lastBlown = 0, blownMsgUntil = 0;
       function loop(now) {
         if (isRunning) {
           for (let s = 0; s < stepsPerFrame; s++) { sim.step(); sampleHistory(); }
@@ -1616,9 +1623,14 @@
             showAlert("計算が発散したためリセットしました", 4000);
             fullReset();
           }
-          if (S.broken && !wasBroken) showAlert("支持が破断！ 風車が流れに飛ばされています", 6000);
-          wasBroken = S.broken;
-          if (S.blown !== lastBlown) { lastBlown = S.blown; showAlert("風車が流出端まで飛ばされました → 元の位置に再設置", 3500); }
+          if (now > blownMsgUntil) {
+            if (S.broken) showAlert("支持が破断！ 風車が流れに飛ばされています", 800);
+            else if (P.mount === "free" && S.tStar > 0.5) showAlert("支持なし: 風車は流れに運ばれます", 800);
+          }
+          if (S.blown !== lastBlown) {
+            lastBlown = S.blown; blownMsgUntil = now + 3500;
+            showAlert("風車が流出端まで飛ばされました → 元の位置に再設置", 3500);
+          }
           renderFlow(); renderCharts();
           $("val-time").textContent = S.tStar.toFixed(2);
           $("val-cd").textContent = S.cdF.toFixed(3);

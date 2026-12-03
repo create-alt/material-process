@@ -121,7 +121,7 @@ function panel(spec, x0, y0, W, H) {
       const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join("");
       o.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="${s.width || 2}" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""} clip-path="url(#${clipId})"/>`);
     }
-    if (s.markers !== false) for (const [x, y] of pts) o.push(`<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="4" fill="${color}" stroke="${SURFACE}" stroke-width="1.5"/>`);
+    if (s.markers !== false) for (const [x, y] of pts) if (Y(y) >= py - 5 && Y(y) <= py + ph + 5 && X(x) >= px - 5 && X(x) <= px + pw + 5) o.push(`<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="4" fill="${color}" stroke="${SURFACE}" stroke-width="1.5"/>`);
   });
   for (const n of spec.notes || []) {
     o.push(`<text x="${X(n.x) + (n.dx || 0)}" y="${Y(n.y) + (n.dy || 0)}" font-size="10.5" fill="${INK2}" text-anchor="${n.anchor || "start"}">${esc(n.text)}</text>`);

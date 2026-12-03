@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 360" width="1080" height="360" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Noto Sans CJK JP', 'Yu Gothic', Meiryo, sans-serif">
+<rect width="1080" height="360" fill="#ffffff"/>
+<text x="10" y="24" font-size="14" font-weight="600" fill="#191919">形状・向きと平均抗力係数 C_D</text>
+<text x="10" y="42" font-size="11.5" fill="#666666">静止物体、導風板なし、Re = 200。直径 D = 1.2 は共通</text>
+<line x1="210" y1="52" x2="210" y2="320" stroke="#b3b3b3" stroke-width="1"/>
+<text x="210" y="336" font-size="11" fill="#666666" text-anchor="middle">0</text>
+<line x1="281.9536442318141" y1="52" x2="281.9536442318141" y2="320" stroke="#e6e6e6" stroke-width="1"/>
+<text x="281.9536442318141" y="336" font-size="11" fill="#666666" text-anchor="middle">1</text>
+<line x1="353.90728846362816" y1="52" x2="353.90728846362816" y2="320" stroke="#e6e6e6" stroke-width="1"/>
+<text x="353.90728846362816" y="336" font-size="11" fill="#666666" text-anchor="middle">2</text>
+<line x1="425.8609326954422" y1="52" x2="425.8609326954422" y2="320" stroke="#e6e6e6" stroke-width="1"/>
+<text x="425.8609326954422" y="336" font-size="11" fill="#666666" text-anchor="middle">3</text>
+<line x1="497.8145769272563" y1="52" x2="497.8145769272563" y2="320" stroke="#e6e6e6" stroke-width="1"/>
+<text x="497.8145769272563" y="336" font-size="11" fill="#666666" text-anchor="middle">4</text>
+<text x="357" y="354" font-size="11.5" fill="#666666" text-anchor="middle">C_D = F_x / (½U∞²D)</text>
+<path d="M210,56.400000000000006h24.910974252342896a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-24.910974252342896z" fill="#257de0"/>
+<text x="202" y="69.4" font-size="11.5" fill="#191919" text-anchor="end">平板 θ=0°（風に沿う）</text>
+<text x="244.9109742523429" y="69.4" font-size="11.5" fill="#191919">0.40</text>
+<path d="M210,83.2h57.822571123974626a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-57.822571123974626z" fill="#257de0"/>
+<text x="202" y="96.2" font-size="11.5" fill="#191919" text-anchor="end">サボニウス型 θ=0°（風に沿う）</text>
+<text x="277.8225711239746" y="96.2" font-size="11.5" fill="#191919">0.86</text>
+<path d="M210,110h121.44398335374467a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-121.44398335374467z" fill="#257de0"/>
+<text x="202" y="123" font-size="11.5" fill="#191919" text-anchor="end">十字パドル型 θ=45°</text>
+<text x="341.44398335374467" y="123" font-size="11.5" fill="#191919">1.74</text>
+<path d="M210,136.8h128.89838089616057a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-128.89838089616057z" fill="#257de0"/>
+<text x="202" y="149.8" font-size="11.5" fill="#191919" text-anchor="end">平板 θ=45°</text>
+<text x="348.8983808961606" y="149.8" font-size="11.5" fill="#191919">1.85</text>
+<path d="M210,163.60000000000002h155.10389812538727a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-155.10389812538727z" fill="#257de0"/>
+<text x="202" y="176.60000000000002" font-size="11.5" fill="#191919" text-anchor="end">多翼型(6枚)</text>
+<text x="375.1038981253873" y="176.60000000000002" font-size="11.5" fill="#191919">2.21</text>
+<path d="M210,190.4h155.75148092347365a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-155.75148092347365z" fill="#257de0"/>
+<text x="202" y="203.4" font-size="11.5" fill="#191919" text-anchor="end">円筒</text>
+<text x="375.75148092347365" y="203.4" font-size="11.5" fill="#191919">2.22</text>
+<path d="M210,217.20000000000002h165.7674282005421a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-165.7674282005421z" fill="#257de0"/>
+<text x="202" y="230.20000000000002" font-size="11.5" fill="#191919" text-anchor="end">3枚バケット型</text>
+<text x="385.7674282005421" y="230.20000000000002" font-size="11.5" fill="#191919">2.36</text>
+<path d="M210,244h201.85937614722008a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-201.85937614722008z" fill="#257de0"/>
+<text x="202" y="257" font-size="11.5" fill="#191919" text-anchor="end">十字パドル型 θ=0°</text>
+<text x="421.8593761472201" y="257" font-size="11.5" fill="#191919">2.86</text>
+<path d="M210,270.8h228.590154979339a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-228.590154979339z" fill="#257de0"/>
+<text x="202" y="283.8" font-size="11.5" fill="#191919" text-anchor="end">サボニウス型 θ=90°（風に正対）</text>
+<text x="448.590154979339" y="283.8" font-size="11.5" fill="#191919">3.23</text>
+<path d="M210,297.6h268.2222222222222a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-268.2222222222222z" fill="#257de0"/>
+<text x="202" y="310.6" font-size="11.5" fill="#191919" text-anchor="end">平板 θ=90°（風に正対）</text>
+<text x="488.2222222222222" y="310.6" font-size="11.5" fill="#191919">3.78</text>
+<text x="570" y="24" font-size="14" font-weight="600" fill="#191919">揚力係数 C_L の振幅（揺さぶる力）</text>
+<text x="570" y="42" font-size="11.5" fill="#666666">渦放出による周期的な横力の大きさ</text>
+<line x1="770" y1="52" x2="770" y2="320" stroke="#b3b3b3" stroke-width="1"/>
+<text x="770" y="336" font-size="11" fill="#666666" text-anchor="middle">0.0</text>
+<line x1="805.523779953959" y1="52" x2="805.523779953959" y2="320" stroke="#e6e6e6" stroke-width="1"/>
+<text x="805.523779953959" y="336" font-size="11" fill="#666666" text-anchor="middle">0.2</text>
+<line x1="841.0475599079178" y1="52" x2="841.0475599079178" y2="320" stroke="#e6e6e6" stroke-width="1"/>
+<text x="841.0475599079178" y="336" font-size="11" fill="#666666" text-anchor="middle">0.4</text>
+<line x1="876.5713398618768" y1="52" x2="876.5713398618768" y2="320" stroke="#e6e6e6" stroke-width="1"/>
+<text x="876.5713398618768" y="336" font-size="11" fill="#666666" text-anchor="middle">0.6</text>
+<line x1="912.0951198158358" y1="52" x2="912.0951198158358" y2="320" stroke="#e6e6e6" stroke-width="1"/>
+<text x="912.0951198158358" y="336" font-size="11" fill="#666666" text-anchor="middle">0.8</text>
+<line x1="947.6188997697948" y1="52" x2="947.6188997697948" y2="320" stroke="#e6e6e6" stroke-width="1"/>
+<text x="947.6188997697948" y="336" font-size="11" fill="#666666" text-anchor="middle">1.0</text>
+<line x1="983.1426797237536" y1="52" x2="983.1426797237536" y2="320" stroke="#e6e6e6" stroke-width="1"/>
+<text x="983.1426797237536" y="336" font-size="11" fill="#666666" text-anchor="middle">1.2</text>
+<line x1="1018.6664596777125" y1="52" x2="1018.6664596777125" y2="320" stroke="#e6e6e6" stroke-width="1"/>
+<text x="1018.6664596777125" y="336" font-size="11" fill="#666666" text-anchor="middle">1.4</text>
+<text x="897" y="354" font-size="11.5" fill="#666666" text-anchor="middle">C_L 振幅</text>
+<path d="M770,56.400000000000006h0a1,1 0 0 1 1,1v16a1,1 0 0 1 -1,1h0z" fill="#f47230"/>
+<text x="762" y="69.4" font-size="11.5" fill="#191919" text-anchor="end">平板 θ=0°（風に沿う）</text>
+<text x="777" y="69.4" font-size="11.5" fill="#191919">0.00</text>
+<path d="M770,83.2h30.33373332550127a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-30.33373332550127z" fill="#f47230"/>
+<text x="762" y="96.2" font-size="11.5" fill="#191919" text-anchor="end">サボニウス型 θ=0°（風に沿う）</text>
+<text x="810.3337333255013" y="96.2" font-size="11.5" fill="#191919">0.19</text>
+<path d="M770,110h122.8554182155874a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-122.8554182155874z" fill="#f47230"/>
+<text x="762" y="123" font-size="11.5" fill="#191919" text-anchor="end">十字パドル型 θ=45°</text>
+<text x="902.8554182155874" y="123" font-size="11.5" fill="#191919">0.71</text>
+<path d="M770,136.8h90.91954003697833a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-90.91954003697833z" fill="#f47230"/>
+<text x="762" y="149.8" font-size="11.5" fill="#191919" text-anchor="end">平板 θ=45°</text>
+<text x="870.9195400369783" y="149.8" font-size="11.5" fill="#191919">0.53</text>
+<path d="M770,163.60000000000002h188.45007790057252a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-188.45007790057252z" fill="#f47230"/>
+<text x="762" y="176.60000000000002" font-size="11.5" fill="#191919" text-anchor="end">多翼型(6枚)</text>
+<text x="968.4500779005725" y="176.60000000000002" font-size="11.5" fill="#191919">1.08</text>
+<path d="M770,190.4h231.18518518518522a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-231.18518518518522z" fill="#f47230"/>
+<text x="762" y="203.4" font-size="11.5" fill="#191919" text-anchor="end">円筒</text>
+<text x="1011.1851851851852" y="203.4" font-size="11.5" fill="#191919">1.32</text>
+<path d="M770,217.20000000000002h195.78573846106508a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-195.78573846106508z" fill="#f47230"/>
+<text x="762" y="230.20000000000002" font-size="11.5" fill="#191919" text-anchor="end">3枚バケット型</text>
+<text x="975.7857384610651" y="230.20000000000002" font-size="11.5" fill="#191919">1.12</text>
+<path d="M770,244h208.91177515405298a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-208.91177515405298z" fill="#f47230"/>
+<text x="762" y="257" font-size="11.5" fill="#191919" text-anchor="end">十字パドル型 θ=0°</text>
+<text x="988.911775154053" y="257" font-size="11.5" fill="#191919">1.20</text>
+<path d="M770,270.8h175.35956498753876a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-175.35956498753876z" fill="#f47230"/>
+<text x="762" y="283.8" font-size="11.5" fill="#191919" text-anchor="end">サボニウス型 θ=90°（風に正対）</text>
+<text x="955.3595649875388" y="283.8" font-size="11.5" fill="#191919">1.01</text>
+<path d="M770,297.6h139.83578503357978a4,4 0 0 1 4,4v10a4,4 0 0 1 -4,4h-139.83578503357978z" fill="#f47230"/>
+<text x="762" y="310.6" font-size="11.5" fill="#191919" text-anchor="end">平板 θ=90°（風に正対）</text>
+<text x="919.8357850335798" y="310.6" font-size="11.5" fill="#191919">0.81</text>
+</svg>

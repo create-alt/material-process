@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 320" width="1040" height="320" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Noto Sans CJK JP', 'Yu Gothic', Meiryo, sans-serif">
+<rect width="1040" height="320" fill="#ffffff"/>
+<text x="10" y="24" font-size="14" font-weight="600" fill="#191919">発電機の負荷と回転の速さ</text>
+<text x="10" y="42" font-size="11.5" fill="#666666">負荷を重くするほど回転は遅くなる</text>
+<line x1="54" y1="276" x2="504" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="47" y="280" font-size="11" fill="#666666" text-anchor="end">0.00</text>
+<line x1="54" y1="239.44647519582247" x2="504" y2="239.44647519582247" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="243.44647519582247" font-size="11" fill="#666666" text-anchor="end">0.05</text>
+<line x1="54" y1="202.89295039164492" x2="504" y2="202.89295039164492" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="206.89295039164492" font-size="11" fill="#666666" text-anchor="end">0.10</text>
+<line x1="54" y1="166.33942558746736" x2="504" y2="166.33942558746736" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="170.33942558746736" font-size="11" fill="#666666" text-anchor="end">0.15</text>
+<line x1="54" y1="129.7859007832898" x2="504" y2="129.7859007832898" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="133.7859007832898" font-size="11" fill="#666666" text-anchor="end">0.20</text>
+<line x1="54" y1="93.23237597911226" x2="504" y2="93.23237597911226" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="97.23237597911226" font-size="11" fill="#666666" text-anchor="end">0.25</text>
+<line x1="54" y1="56.67885117493475" x2="504" y2="56.67885117493475" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="60.67885117493475" font-size="11" fill="#666666" text-anchor="end">0.30</text>
+<line x1="54" y1="276" x2="54" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="54" y="293" font-size="11" fill="#666666" text-anchor="middle">0.00</text>
+<line x1="144" y1="276" x2="144" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="144" y="293" font-size="11" fill="#666666" text-anchor="middle">0.05</text>
+<line x1="234" y1="276" x2="234" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="234" y="293" font-size="11" fill="#666666" text-anchor="middle">0.10</text>
+<line x1="324.00000000000006" y1="276" x2="324.00000000000006" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="324.00000000000006" y="293" font-size="11" fill="#666666" text-anchor="middle">0.15</text>
+<line x1="414" y1="276" x2="414" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="414" y="293" font-size="11" fill="#666666" text-anchor="middle">0.20</text>
+<line x1="504" y1="276" x2="504" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="504" y="293" font-size="11" fill="#666666" text-anchor="middle">0.25</text>
+<line x1="54" y1="276" x2="504" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="279" y="311" font-size="11.5" fill="#666666" text-anchor="middle">負荷係数 c（負荷トルク = cΩ）</text>
+<text transform="translate(14,164) rotate(-90)" font-size="11.5" fill="#666666" text-anchor="middle">平均 λ</text>
+<clipPath id="c0_0_520"><rect x="54" y="47" width="450" height="234"/></clipPath>
+<path d="M54.0,88.6L90.0,104.6L117.0,117.2L144.0,128.0L189.0,159.0L234.0,179.4L324.0,213.8L504.0,233.2" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  clip-path="url(#c0_0_520)"/>
+<circle cx="54.0" cy="88.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="90.0" cy="104.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="117.0" cy="117.2" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="144.0" cy="128.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="189.0" cy="159.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="234.0" cy="179.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="324.0" cy="213.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="504.0" cy="233.2" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<text x="530" y="24" font-size="14" font-weight="600" fill="#191919">発電機の負荷と出力係数 C_P</text>
+<text x="530" y="42" font-size="11.5" fill="#666666">無負荷では出力 0。中間（c ≈ 0.1）に最大出力点がある</text>
+<line x1="574" y1="276" x2="1024" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="567" y="280" font-size="11" fill="#666666" text-anchor="end">0.000</text>
+<line x1="574" y1="248.88135593220338" x2="1024" y2="248.88135593220338" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="252.88135593220338" font-size="11" fill="#666666" text-anchor="end">0.002</text>
+<line x1="574" y1="221.76271186440678" x2="1024" y2="221.76271186440678" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="225.76271186440678" font-size="11" fill="#666666" text-anchor="end">0.004</text>
+<line x1="574" y1="194.64406779661016" x2="1024" y2="194.64406779661016" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="198.64406779661016" font-size="11" fill="#666666" text-anchor="end">0.006</text>
+<line x1="574" y1="167.52542372881356" x2="1024" y2="167.52542372881356" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="171.52542372881356" font-size="11" fill="#666666" text-anchor="end">0.008</text>
+<line x1="574" y1="140.40677966101697" x2="1024" y2="140.40677966101697" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="144.40677966101697" font-size="11" fill="#666666" text-anchor="end">0.010</text>
+<line x1="574" y1="113.28813559322033" x2="1024" y2="113.28813559322033" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="117.28813559322033" font-size="11" fill="#666666" text-anchor="end">0.012</text>
+<line x1="574" y1="86.16949152542371" x2="1024" y2="86.16949152542371" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="90.16949152542371" font-size="11" fill="#666666" text-anchor="end">0.014</text>
+<line x1="574" y1="59.050847457627114" x2="1024" y2="59.050847457627114" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="63.050847457627114" font-size="11" fill="#666666" text-anchor="end">0.016</text>
+<line x1="574" y1="276" x2="574" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="574" y="293" font-size="11" fill="#666666" text-anchor="middle">0.00</text>
+<line x1="664" y1="276" x2="664" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="664" y="293" font-size="11" fill="#666666" text-anchor="middle">0.05</text>
+<line x1="754" y1="276" x2="754" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="754" y="293" font-size="11" fill="#666666" text-anchor="middle">0.10</text>
+<line x1="844" y1="276" x2="844" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="844" y="293" font-size="11" fill="#666666" text-anchor="middle">0.15</text>
+<line x1="934" y1="276" x2="934" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="934" y="293" font-size="11" fill="#666666" text-anchor="middle">0.20</text>
+<line x1="1024" y1="276" x2="1024" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="1024" y="293" font-size="11" fill="#666666" text-anchor="middle">0.25</text>
+<line x1="574" y1="276" x2="1024" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="799" y="311" font-size="11.5" fill="#666666" text-anchor="middle">負荷係数 c（負荷トルク = cΩ）</text>
+<text transform="translate(534,164) rotate(-90)" font-size="11.5" fill="#666666" text-anchor="middle">C_P</text>
+<clipPath id="c520_0_520"><rect x="574" y="47" width="450" height="234"/></clipPath>
+<path d="M574.0,276.0L610.0,190.8L637.0,143.3L664.0,103.7L709.0,87.5L754.0,79.1L844.0,121.4L1024.0,128.2" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  clip-path="url(#c520_0_520)"/>
+<circle cx="574.0" cy="276.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="610.0" cy="190.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="637.0" cy="143.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="664.0" cy="103.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="709.0" cy="87.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="754.0" cy="79.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="844.0" cy="121.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1024.0" cy="128.2" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+</svg>

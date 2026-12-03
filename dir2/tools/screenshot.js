@@ -6,10 +6,11 @@ const { chromium } = require("playwright");
 
 // set: {要素id: 値}（range/select は値を入れて input/change を発火、click: クリックするセレクタ）
 const CASES = {
-  savonius_re200: { click: ['[data-shape="savonius"]'], set: { "slider-re": 200 }, t: 60 },
+  savonius_re200: { click: ['[data-shape="savonius"]'], set: { "slider-re": 200 }, t: 60, full: true },
+  savonius_re200_vorticity: { click: ['[data-shape="savonius"]'], set: { "slider-re": 200 }, t: 60 },
   savonius_re200_speed: { click: ['[data-shape="savonius"]'], set: { "slider-re": 200, "select-field": "speed" }, t: 60 },
   savonius_re200_pressure: { click: ['[data-shape="savonius"]'], set: { "slider-re": 200, "select-field": "pressure" }, t: 60 },
-  cylinder_re200: { click: ['[data-shape="cylinder"]'], set: { "slider-re": 200, "select-rot": "fixed" }, t: 100 },
+  cylinder_re200: { click: ['[data-shape="cylinder"]'], set: { "slider-re": 200, "select-rot": "fixed" }, t: 80 },
 };
 
 async function runCase(browser, name, c, outDir, opts = {}) {
@@ -28,7 +29,7 @@ async function runCase(browser, name, c, outDir, opts = {}) {
     }
     const sp = document.getElementById("slider-speed"); sp.value = 16; sp.dispatchEvent(new Event("input"));
     document.getElementById("btn-reset").click();
-  }, c);
+  }, { click: c.click, set: c.set });
   if (c.then) {      // 途中でパラメータを変える: [{at: t*, set: {...}}]
     for (const ph of c.then) {
       await page.waitForFunction((t) => Number(document.getElementById("val-time").textContent) >= t, ph.at, { timeout: 900000, polling: 250 });
@@ -47,7 +48,7 @@ async function runCase(browser, name, c, outDir, opts = {}) {
     const g = (id) => document.getElementById(id).textContent;
     return { t: g("val-time"), cd: g("m-cd"), cl: g("m-cl"), st: g("m-st"), lam: g("m-lam"), cp: g("m-cp"), f: g("m-f"), blown: g("m-blown"), fps: g("val-fps"), dt: g("val-dt") };
   });
-  const target = opts.full ? page : page.locator(c.locator || ".canvas-wrapper");
+  const target = opts.full || c.full ? page : page.locator(c.locator || ".canvas-wrapper");
   await target.screenshot({ path: path.join(outDir, name + ".jpg"), type: "jpeg", quality: 88 });
   await page.close();
   return { name, ...info, errors };

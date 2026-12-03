@@ -12,7 +12,7 @@ function load(name) {
   if (!fs.existsSync(p)) return [];
   return fs.readFileSync(p, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
 }
-const R = [...load("results_A.jsonl"), ...load("results_B.jsonl"), ...load("results_C.jsonl")].filter((r) => !r.error);
+const R = [...load("results_A.jsonl"), ...load("results_B.jsonl"), ...load("results_C.jsonl"), ...load("results_D.jsonl")].filter((r) => !r.error);
 const tag = (t) => R.filter((r) => r.tag === t);
 const by = (rows, fx, fy) => rows.map((r) => [fx(r), fy(r)]).sort((a, b) => a[0] - b[0]);
 const RE_TICKS = [5, 10, 20, 50, 100, 200, 400];
@@ -81,7 +81,7 @@ const out = (name, svg) => { save(path.join(FIG, name), svg); console.log("wrote
     out("fig3_torque_lambda.svg", figure([
       { w: 520, spec: { title: "強制回転させたときの平均トルク係数 C_M", subtitle: "C_M > 0 の範囲でだけ、流れが風車を回し続けられる。Re = 200", xLabel: "周速比 λ = ΩR/U∞", yZero: true,
           series: [{ name: "導風板なし", points: by(nd, (r) => r.params.lambdaSet, (r) => r.cmMean) }, { name: "導風板あり", points: by(df, (r) => r.params.lambdaSet, (r) => r.cmMean) }] } },
-      { w: 520, spec: { title: "流れがロータにする仕事率 C_P = C_M λ", subtitle: "正 = 風から動力を取り出せる／負 = モーターで回す必要がある", xLabel: "周速比 λ = ΩR/U∞", yZero: true, yMin: -0.12, yMax: 0.04,
+      { w: 520, spec: { title: "流れがロータにする仕事率 C_P = C_M λ", subtitle: "正 = 風から動力を取り出せる／負 = モーターで回す必要がある（−0.12 未満は枠外）", xLabel: "周速比 λ = ΩR/U∞", yZero: true, yMin: -0.12, yMax: 0.04,
           series: [{ name: "導風板なし", points: by(nd, (r) => r.params.lambdaSet, (r) => r.cp) }, { name: "導風板あり", points: by(df, (r) => r.params.lambdaSet, (r) => r.cp) }] } },
     ]));
   }
@@ -127,9 +127,9 @@ const out = (name, svg) => { save(path.join(FIG, name), svg); console.log("wrote
     const s2 = b.length ? [{ name: "Re = 400", points: by(b, (r) => r.params.load, (r) => r.lamMean) }] : [];
     const s3 = b.length ? [{ name: "Re = 400", points: by(b, (r) => r.params.load, (r) => r.cp) }] : [];
     out("fig6_load.svg", figure([
-      { w: 520, spec: { title: "発電機の負荷と回転の速さ", subtitle: "負荷を重くすると回転が落ち、やがて止まる", xLabel: "負荷係数 c（負荷トルク = cΩ）", yLabel: "平均 λ", yZero: true, xMin: 0,
+      { w: 520, spec: { title: "発電機の負荷と回転の速さ", subtitle: "負荷を重くするほど回転は遅くなる", xLabel: "負荷係数 c（負荷トルク = cΩ）", yLabel: "平均 λ", yZero: true, xMin: 0,
           series: [{ name: "Re = 200", points: by(a, (r) => r.params.load, (r) => r.lamMean) }, ...s2] } },
-      { w: 520, spec: { title: "発電機の負荷と出力係数 C_P", subtitle: "無負荷でも過負荷でも出力は 0。中間に最大出力点がある", xLabel: "負荷係数 c（負荷トルク = cΩ）", yLabel: "C_P", yZero: true, xMin: 0,
+      { w: 520, spec: { title: "発電機の負荷と出力係数 C_P", subtitle: "無負荷では出力 0。中間（c ≈ 0.1）に最大出力点がある", xLabel: "負荷係数 c（負荷トルク = cΩ）", yLabel: "C_P", yZero: true, xMin: 0,
           series: [{ name: "Re = 200", points: by(a, (r) => r.params.load, (r) => r.cp) }, ...s3] } },
     ]));
   }
@@ -137,7 +137,7 @@ const out = (name, svg) => { save(path.join(FIG, name), svg); console.log("wrote
 
 // ---------- 図 7: 流速 U∞ とサイズ ----------
 {
-  const wm = tag("uinf_wm"), cyl = tag("uinf_cyl"), sz = tag("size");
+  const wm = tag("uinf_wm"), cyl = tag("uinf_cyl"), sz = tag("size"), sim = tag("size_sim");
   if (wm.length && cyl.length && sz.length) {
     const force = (r) => r.cdMean * 0.5 * r.params.Uinf ** 2 * 2 * r.params.radius;
     const ref = cyl.find((r) => r.params.Uinf === 1) || cyl[0];
@@ -145,12 +145,13 @@ const out = (name, svg) => { save(path.join(FIG, name), svg); console.log("wrote
     for (let u = 0.4; u <= 1.81; u += 0.05) curve.push([u, force(ref) * (u / ref.params.Uinf) ** 2]);
     out("fig7_speed_size.svg", figure([
       { w: 350, spec: { title: "流速と抗力（有次元）", subtitle: "Re = 200 固定。円筒 D = 1.2", xLabel: "流入速度 U∞", yLabel: "平均抗力 F_x", yZero: true, xMin: 0.4, xMax: 1.8, xTicks: [0.4, 0.7, 1.0, 1.4, 1.8],
-          series: [{ name: "円筒（計算）", points: by(cyl, (r) => r.params.Uinf, force) }, { name: "U∞² に比例", points: curve, markers: false, dash: "5 4", color: "#666666", width: 1.5 }] } },
+          series: [{ name: "円筒（計算）", points: by(cyl, (r) => r.params.Uinf, force), line: false }, { name: "U∞² に比例", points: curve, markers: false, dash: "5 4", color: "#666666", width: 1.5 }] } },
       { w: 350, spec: { title: "流速と風車の回転", subtitle: "負荷 c = 0.05（有次元で固定）", xLabel: "流入速度 U∞", yLabel: "平均 λ", yZero: true, xMin: 0.4, xMax: 1.8, xTicks: [0.4, 0.7, 1.0, 1.4, 1.8],
           series: [{ name: "λ", points: by(wm, (r) => r.params.Uinf, (r) => r.lamMean), color: ORANGE }] } },
-      { w: 350, spec: { title: "サイズ（ロータ半径）と回転", subtitle: "Re = 200。閉塞率は R=0.4 で 10%、R=1.0 で 25%", xLabel: "ロータ半径 R", yLabel: "平均 λ", yZero: true, xMin: 0.4, xMax: 1.0,
-          series: [{ name: "無負荷", points: by(sz.filter((r) => r.params.load === 0), (r) => r.params.radius, (r) => r.lamMean) },
-            { name: "負荷 c=0.05", points: by(sz.filter((r) => r.params.load === 0.05), (r) => r.params.radius, (r) => r.lamMean) }] } },
+      { w: 350, spec: { title: "サイズ（ロータ半径）と回転", subtitle: "Re = 200。c の表記がないものは無負荷", xLabel: "ロータ半径 R", yLabel: "平均 λ", yZero: true, xMin: 0.4, xMax: 1.0,
+          series: [{ name: "翼厚一定", points: by(sz.filter((r) => r.params.load === 0), (r) => r.params.radius, (r) => r.lamMean) },
+            { name: "同 c=0.05", points: by(sz.filter((r) => r.params.load === 0.05), (r) => r.params.radius, (r) => r.lamMean) },
+            ...(sim.length ? [{ name: "相似形", points: by([...sim, ...sz.filter((r) => r.params.load === 0 && r.params.radius === 0.6)], (r) => r.params.radius, (r) => r.lamMean), color: AQUA }] : [])] } },
     ]));
   }
 }
@@ -205,11 +206,11 @@ const out = (name, svg) => { save(path.join(FIG, name), svg); console.log("wrote
   if (rows.length >= 3) {
     const names = { cylinder: "円筒", plate_90: "平板 θ=90°", savonius_free: "サボニウス型（自由回転）" };
     const sel = Object.keys(names).map((n) => rows.find((r) => r.name === n)).filter(Boolean);
-    const pts = (r, k, D) => r.series.t.map((t, i) => [t, r.series[k][i] / D]).filter((p) => p[0] >= 60 && p[0] <= 120);
+    const pts = (r, k, D) => r.series.t.map((t, i) => [t, r.series[k][i] / D]).filter((p) => p[0] >= 60 && p[0] <= 100);
     out("fig10_spring.svg", figure([
-      { w: 520, spec: { title: "流れ方向の変位 x/D（ばね支持、k = 5）", subtitle: "平均値は抗力に比例（押し流される量）", xLabel: "無次元時間 t*", yZero: true, xMin: 60, xMax: 120,
+      { w: 520, spec: { title: "流れ方向の変位 x/D（ばね支持、k = 5）", subtitle: "平均値は抗力に比例（押し流される量）", xLabel: "無次元時間 t*", yZero: true, xMin: 60, xMax: 100,
           series: sel.map((r) => ({ name: names[r.name], points: pts(r, "xc", 2 * r.params.radius), markers: false })) } },
-      { w: 520, spec: { title: "流れに直角方向の変位 y/D", subtitle: "渦放出に同期した横揺れ（渦励振）", xLabel: "無次元時間 t*", yZero: true, xMin: 60, xMax: 120,
+      { w: 520, spec: { title: "流れに直角方向の変位 y/D", subtitle: "渦放出に同期した横揺れ", xLabel: "無次元時間 t*", yZero: true, xMin: 60, xMax: 100,
           series: sel.map((r) => ({ name: names[r.name], points: pts(r, "yc", 2 * r.params.radius), markers: false })) } },
     ]));
   }

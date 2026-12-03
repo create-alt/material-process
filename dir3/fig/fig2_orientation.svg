@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 320" width="1040" height="320" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Noto Sans CJK JP', 'Yu Gothic', Meiryo, sans-serif">
+<rect width="1040" height="320" fill="#ffffff"/>
+<text x="10" y="24" font-size="14" font-weight="600" fill="#191919">抗力・揚力係数（時間平均）</text>
+<text x="10" y="42" font-size="11.5" fill="#666666">サボニウス型を角度 θ で静止。Re = 200、導風板なし</text>
+<line x1="54" y1="58" x2="72" y2="58" stroke="#257de0" stroke-width="2.5" />
+<circle cx="63" cy="58" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<text x="77" y="62" font-size="11.5" fill="#191919">C_D 抗力</text>
+<line x1="156" y1="58" x2="174" y2="58" stroke="#f47230" stroke-width="2.5" />
+<circle cx="165" cy="58" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="179" y="62" font-size="11.5" fill="#191919">C_L 揚力</text>
+<line x1="54" y1="250.15144282924712" x2="504" y2="250.15144282924712" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="254.15144282924712" font-size="11" fill="#666666" text-anchor="end">-1</text>
+<line x1="54" y1="216.10434434300782" x2="504" y2="216.10434434300782" stroke="#b3b3b3" stroke-width="1"/>
+<text x="47" y="220.10434434300782" font-size="11" fill="#666666" text-anchor="end">0</text>
+<line x1="54" y1="182.05724585676853" x2="504" y2="182.05724585676853" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="186.05724585676853" font-size="11" fill="#666666" text-anchor="end">1</text>
+<line x1="54" y1="148.01014737052924" x2="504" y2="148.01014737052924" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="152.01014737052924" font-size="11" fill="#666666" text-anchor="end">2</text>
+<line x1="54" y1="113.96304888428993" x2="504" y2="113.96304888428993" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="117.96304888428993" font-size="11" fill="#666666" text-anchor="end">3</text>
+<line x1="54" y1="79.91595039805064" x2="504" y2="79.91595039805064" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="83.91595039805064" font-size="11" fill="#666666" text-anchor="end">4</text>
+<line x1="54" y1="276" x2="54" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="54" y="293" font-size="11" fill="#666666" text-anchor="middle">0</text>
+<line x1="129" y1="276" x2="129" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="129" y="293" font-size="11" fill="#666666" text-anchor="middle">30</text>
+<line x1="204" y1="276" x2="204" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="204" y="293" font-size="11" fill="#666666" text-anchor="middle">60</text>
+<line x1="279" y1="276" x2="279" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="279" y="293" font-size="11" fill="#666666" text-anchor="middle">90</text>
+<line x1="354" y1="276" x2="354" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="354" y="293" font-size="11" fill="#666666" text-anchor="middle">120</text>
+<line x1="429" y1="276" x2="429" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="429" y="293" font-size="11" fill="#666666" text-anchor="middle">150</text>
+<line x1="504" y1="276" x2="504" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="504" y="293" font-size="11" fill="#666666" text-anchor="middle">180</text>
+<line x1="54" y1="276" x2="504" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="279" y="311" font-size="11.5" fill="#666666" text-anchor="middle">取付角 θ [deg]</text>
+<clipPath id="c0_0_520"><rect x="54" y="67" width="450" height="214"/></clipPath>
+<path d="M54.0,186.9L91.5,172.8L129.0,157.6L166.5,140.7L204.0,123.0L241.5,108.6L279.0,106.0L316.5,115.7L354.0,135.1L391.5,160.7L429.0,184.0L466.5,193.1L504.0,186.9" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  clip-path="url(#c0_0_520)"/>
+<circle cx="54.0" cy="186.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="91.5" cy="172.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="129.0" cy="157.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="166.5" cy="140.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="204.0" cy="123.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="241.5" cy="108.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="279.0" cy="106.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="316.5" cy="115.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="354.0" cy="135.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="391.5" cy="160.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="429.0" cy="184.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="466.5" cy="193.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="504.0" cy="186.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M54.0,226.2L91.5,239.4L129.0,242.0L166.5,240.3L204.0,232.1L241.5,219.1L279.0,198.8L316.5,187.0L354.0,181.1L391.5,187.9L429.0,204.4L466.5,214.1L504.0,226.2" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  clip-path="url(#c0_0_520)"/>
+<circle cx="54.0" cy="226.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="91.5" cy="239.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="129.0" cy="242.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="166.5" cy="240.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="204.0" cy="232.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="241.5" cy="219.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="279.0" cy="198.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="316.5" cy="187.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="354.0" cy="181.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="391.5" cy="187.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="429.0" cy="204.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="466.5" cy="214.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="504.0" cy="226.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="530" y="24" font-size="14" font-weight="600" fill="#191919">静止トルク係数 C_M（時間平均）</text>
+<text x="530" y="42" font-size="11.5" fill="#666666">正 = 反時計回りに回そうとするトルク</text>
+<line x1="574" y1="257.98386426016805" x2="1024" y2="257.98386426016805" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="261.98386426016805" font-size="11" fill="#666666" text-anchor="end">-0.4</text>
+<line x1="574" y1="220.7219495966065" x2="1024" y2="220.7219495966065" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="224.7219495966065" font-size="11" fill="#666666" text-anchor="end">-0.2</text>
+<line x1="574" y1="183.460034933045" x2="1024" y2="183.460034933045" stroke="#b3b3b3" stroke-width="1"/>
+<text x="567" y="187.460034933045" font-size="11" fill="#666666" text-anchor="end">0.0</text>
+<line x1="574" y1="146.1981202694835" x2="1024" y2="146.1981202694835" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="150.1981202694835" font-size="11" fill="#666666" text-anchor="end">0.2</text>
+<line x1="574" y1="108.93620560592198" x2="1024" y2="108.93620560592198" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="112.93620560592198" font-size="11" fill="#666666" text-anchor="end">0.4</text>
+<line x1="574" y1="71.67429094236046" x2="1024" y2="71.67429094236046" stroke="#e6e6e6" stroke-width="1"/>
+<text x="567" y="75.67429094236046" font-size="11" fill="#666666" text-anchor="end">0.6</text>
+<line x1="574" y1="276" x2="574" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="574" y="293" font-size="11" fill="#666666" text-anchor="middle">0</text>
+<line x1="649" y1="276" x2="649" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="649" y="293" font-size="11" fill="#666666" text-anchor="middle">30</text>
+<line x1="724" y1="276" x2="724" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="724" y="293" font-size="11" fill="#666666" text-anchor="middle">60</text>
+<line x1="799" y1="276" x2="799" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="799" y="293" font-size="11" fill="#666666" text-anchor="middle">90</text>
+<line x1="874" y1="276" x2="874" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="874" y="293" font-size="11" fill="#666666" text-anchor="middle">120</text>
+<line x1="949" y1="276" x2="949" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="949" y="293" font-size="11" fill="#666666" text-anchor="middle">150</text>
+<line x1="1024" y1="276" x2="1024" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="1024" y="293" font-size="11" fill="#666666" text-anchor="middle">180</text>
+<line x1="574" y1="276" x2="1024" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="799" y="311" font-size="11.5" fill="#666666" text-anchor="middle">取付角 θ [deg]</text>
+<clipPath id="c520_0_520"><rect x="574" y="47" width="450" height="234"/></clipPath>
+<path d="M574.0,163.2L611.5,114.2L649.0,89.3L686.5,93.6L724.0,119.9L761.5,157.7L799.0,196.5L836.5,222.4L874.0,238.7L911.5,238.7L949.0,221.7L986.5,204.3L1024.0,163.2" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  clip-path="url(#c520_0_520)"/>
+<circle cx="574.0" cy="163.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="611.5" cy="114.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="649.0" cy="89.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="686.5" cy="93.6" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="724.0" cy="119.9" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="761.5" cy="157.7" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="799.0" cy="196.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="836.5" cy="222.4" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="874.0" cy="238.7" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="911.5" cy="238.7" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="949.0" cy="221.7" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="986.5" cy="204.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1024.0" cy="163.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<text x="790" y="175.460034933045" font-size="10.5" fill="#666666" text-anchor="start">つり合い角（安定）</text>
+</svg>

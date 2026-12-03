@@ -1,0 +1,8 @@
+{"tag":"cyl_re","tEnd":250,"params":{"shape":"cylinder","radius":0.6,"deflector":false,"rotMode":"fixed","Re":38}}
+{"tag":"cyl_re","tEnd":250,"params":{"shape":"cylinder","radius":0.6,"deflector":false,"rotMode":"fixed","Re":42}}
+{"tag":"fix_re_90","tEnd":250,"params":{"shape":"rotor","nBlades":2,"camber":1,"radius":0.6,"deflector":false,"rotMode":"fixed","load":0.05,"density":10,"Re":33,"theta0":90}}
+{"tag":"fix_re_90","tEnd":250,"params":{"shape":"rotor","nBlades":2,"camber":1,"radius":0.6,"deflector":false,"rotMode":"fixed","load":0.05,"density":10,"Re":35,"theta0":90}}
+{"tag":"fix_re_0","tEnd":250,"params":{"shape":"rotor","nBlades":2,"camber":1,"radius":0.6,"deflector":false,"rotMode":"fixed","load":0.05,"density":10,"Re":90,"theta0":0}}
+{"tag":"size_sim","tEnd":120,"tFrom":40,"params":{"shape":"rotor","nBlades":2,"camber":1,"radius":0.8,"deflector":true,"rotMode":"free","load":0,"density":10,"Re":200,"thickness":0.1866666666666667}}
+{"tag":"size_sim","tEnd":120,"tFrom":40,"params":{"shape":"rotor","nBlades":2,"camber":1,"radius":1,"deflector":true,"rotMode":"free","load":0,"density":10,"Re":200,"thickness":0.23333333333333336}}
+{"tag":"size_sim","NX":640,"tEnd":90,"tFrom":30,"params":{"shape":"rotor","nBlades":2,"camber":1,"radius":0.4,"deflector":true,"rotMode":"free","load":0,"density":10,"Re":200,"thickness":0.09333333333333335}}

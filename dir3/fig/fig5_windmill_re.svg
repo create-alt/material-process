@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 320" width="1050" height="320" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Noto Sans CJK JP', 'Yu Gothic', Meiryo, sans-serif">
+<rect width="1050" height="320" fill="#ffffff"/>
+<text x="10" y="24" font-size="14" font-weight="600" fill="#191919">平均周速比 λ</text>
+<text x="10" y="42" font-size="11.5" fill="#666666">負荷 c = 0.05、密度比 10</text>
+<line x1="54" y1="276" x2="334" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="47" y="280" font-size="11" fill="#666666" text-anchor="end">0.00</text>
+<line x1="54" y1="231.92286501377413" x2="334" y2="231.92286501377413" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="235.92286501377413" font-size="11" fill="#666666" text-anchor="end">0.05</text>
+<line x1="54" y1="187.8457300275482" x2="334" y2="187.8457300275482" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="191.8457300275482" font-size="11" fill="#666666" text-anchor="end">0.10</text>
+<line x1="54" y1="143.7685950413223" x2="334" y2="143.7685950413223" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="147.7685950413223" font-size="11" fill="#666666" text-anchor="end">0.15</text>
+<line x1="54" y1="99.6914600550964" x2="334" y2="99.6914600550964" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="103.6914600550964" font-size="11" fill="#666666" text-anchor="end">0.20</text>
+<line x1="54" y1="55.61432506887052" x2="334" y2="55.61432506887052" stroke="#e6e6e6" stroke-width="1"/>
+<text x="47" y="59.61432506887052" font-size="11" fill="#666666" text-anchor="end">0.25</text>
+<line x1="60.43746297408553" y1="276" x2="60.43746297408553" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="60.43746297408553" y="293" font-size="11" fill="#666666" text-anchor="middle">5</text>
+<line x1="102.78833115830918" y1="276" x2="102.78833115830918" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="102.78833115830918" y="293" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<line x1="145.1391993425328" y1="276" x2="145.1391993425328" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="145.1391993425328" y="293" font-size="11" fill="#666666" text-anchor="middle">20</text>
+<line x1="201.12400183812935" y1="276" x2="201.12400183812935" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="201.12400183812935" y="293" font-size="11" fill="#666666" text-anchor="middle">50</text>
+<line x1="243.47487002235303" y1="276" x2="243.47487002235303" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="243.47487002235303" y="293" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<line x1="285.8257382065766" y1="276" x2="285.8257382065766" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="285.8257382065766" y="293" font-size="11" fill="#666666" text-anchor="middle">200</text>
+<line x1="328.1766063908003" y1="276" x2="328.1766063908003" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="328.1766063908003" y="293" font-size="11" fill="#666666" text-anchor="middle">400</text>
+<line x1="54" y1="276" x2="334" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="194" y="311" font-size="11.5" fill="#666666" text-anchor="middle">レイノルズ数 Re</text>
+<clipPath id="c0_0_350"><rect x="54" y="47" width="280" height="234"/></clipPath>
+<path d="M60.4,200.2L102.8,189.5L145.1,173.5L169.9,164.3L187.5,140.2L201.1,129.0L212.3,130.2L229.8,118.7L243.5,105.9L268.2,96.1L285.8,97.5L310.6,130.0L328.2,130.9" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  clip-path="url(#c0_0_350)"/>
+<circle cx="60.4" cy="200.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="102.8" cy="189.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="145.1" cy="173.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="169.9" cy="164.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="187.5" cy="140.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="201.1" cy="129.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="212.3" cy="130.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="229.8" cy="118.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="243.5" cy="105.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="268.2" cy="96.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="285.8" cy="97.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="310.6" cy="130.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="328.2" cy="130.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="360" y="24" font-size="14" font-weight="600" fill="#191919">出力係数 C_P（発電出力）</text>
+<text x="360" y="42" font-size="11.5" fill="#666666">取り出した仕事率 / (½U∞³D)</text>
+<line x1="404" y1="276" x2="684" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="397" y="280" font-size="11" fill="#666666" text-anchor="end">0.000</text>
+<line x1="404" y1="245.54452753229097" x2="684" y2="245.54452753229097" stroke="#e6e6e6" stroke-width="1"/>
+<text x="397" y="249.54452753229097" font-size="11" fill="#666666" text-anchor="end">0.002</text>
+<line x1="404" y1="215.0890550645819" x2="684" y2="215.0890550645819" stroke="#e6e6e6" stroke-width="1"/>
+<text x="397" y="219.0890550645819" font-size="11" fill="#666666" text-anchor="end">0.004</text>
+<line x1="404" y1="184.63358259687286" x2="684" y2="184.63358259687286" stroke="#e6e6e6" stroke-width="1"/>
+<text x="397" y="188.63358259687286" font-size="11" fill="#666666" text-anchor="end">0.006</text>
+<line x1="404" y1="154.17811012916383" x2="684" y2="154.17811012916383" stroke="#e6e6e6" stroke-width="1"/>
+<text x="397" y="158.17811012916383" font-size="11" fill="#666666" text-anchor="end">0.008</text>
+<line x1="404" y1="123.7226376614548" x2="684" y2="123.7226376614548" stroke="#e6e6e6" stroke-width="1"/>
+<text x="397" y="127.7226376614548" font-size="11" fill="#666666" text-anchor="end">0.010</text>
+<line x1="404" y1="93.26716519374575" x2="684" y2="93.26716519374575" stroke="#e6e6e6" stroke-width="1"/>
+<text x="397" y="97.26716519374575" font-size="11" fill="#666666" text-anchor="end">0.012</text>
+<line x1="404" y1="62.811692726036725" x2="684" y2="62.811692726036725" stroke="#e6e6e6" stroke-width="1"/>
+<text x="397" y="66.81169272603672" font-size="11" fill="#666666" text-anchor="end">0.014</text>
+<line x1="410.4374629740855" y1="276" x2="410.4374629740855" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="410.4374629740855" y="293" font-size="11" fill="#666666" text-anchor="middle">5</text>
+<line x1="452.7883311583092" y1="276" x2="452.7883311583092" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="452.7883311583092" y="293" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<line x1="495.13919934253283" y1="276" x2="495.13919934253283" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="495.13919934253283" y="293" font-size="11" fill="#666666" text-anchor="middle">20</text>
+<line x1="551.1240018381293" y1="276" x2="551.1240018381293" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="551.1240018381293" y="293" font-size="11" fill="#666666" text-anchor="middle">50</text>
+<line x1="593.474870022353" y1="276" x2="593.474870022353" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="593.474870022353" y="293" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<line x1="635.8257382065766" y1="276" x2="635.8257382065766" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="635.8257382065766" y="293" font-size="11" fill="#666666" text-anchor="middle">200</text>
+<line x1="678.1766063908003" y1="276" x2="678.1766063908003" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="678.1766063908003" y="293" font-size="11" fill="#666666" text-anchor="middle">400</text>
+<line x1="404" y1="276" x2="684" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="544" y="311" font-size="11.5" fill="#666666" text-anchor="middle">レイノルズ数 Re</text>
+<clipPath id="c350_0_350"><rect x="404" y="47" width="280" height="234"/></clipPath>
+<path d="M410.4,233.4L452.8,212.3L495.1,184.8L519.9,174.0L537.5,142.5L551.1,127.5L562.3,133.3L579.8,117.8L593.5,98.4L618.2,83.8L635.8,82.5L660.6,123.3L678.2,119.3" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  clip-path="url(#c350_0_350)"/>
+<circle cx="410.4" cy="233.4" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="452.8" cy="212.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="495.1" cy="184.8" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="519.9" cy="174.0" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="537.5" cy="142.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="551.1" cy="127.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="562.3" cy="133.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="579.8" cy="117.8" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="593.5" cy="98.4" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="618.2" cy="83.8" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="635.8" cy="82.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="660.6" cy="123.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="678.2" cy="119.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<text x="710" y="24" font-size="14" font-weight="600" fill="#191919">平均抗力係数 C_D</text>
+<text x="710" y="42" font-size="11.5" fill="#666666">ロータに働く抗力（導風板の分は含まない）</text>
+<line x1="754" y1="276" x2="1034" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="747" y="280" font-size="11" fill="#666666" text-anchor="end">0.0</text>
+<line x1="754" y1="237.69106580927624" x2="1034" y2="237.69106580927624" stroke="#e6e6e6" stroke-width="1"/>
+<text x="747" y="241.69106580927624" font-size="11" fill="#666666" text-anchor="end">0.5</text>
+<line x1="754" y1="199.38213161855248" x2="1034" y2="199.38213161855248" stroke="#e6e6e6" stroke-width="1"/>
+<text x="747" y="203.38213161855248" font-size="11" fill="#666666" text-anchor="end">1.0</text>
+<line x1="754" y1="161.0731974278287" x2="1034" y2="161.0731974278287" stroke="#e6e6e6" stroke-width="1"/>
+<text x="747" y="165.0731974278287" font-size="11" fill="#666666" text-anchor="end">1.5</text>
+<line x1="754" y1="122.76426323710493" x2="1034" y2="122.76426323710493" stroke="#e6e6e6" stroke-width="1"/>
+<text x="747" y="126.76426323710493" font-size="11" fill="#666666" text-anchor="end">2.0</text>
+<line x1="754" y1="84.45532904638118" x2="1034" y2="84.45532904638118" stroke="#e6e6e6" stroke-width="1"/>
+<text x="747" y="88.45532904638118" font-size="11" fill="#666666" text-anchor="end">2.5</text>
+<line x1="760.4374629740855" y1="276" x2="760.4374629740855" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="760.4374629740855" y="293" font-size="11" fill="#666666" text-anchor="middle">5</text>
+<line x1="802.7883311583092" y1="276" x2="802.7883311583092" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="802.7883311583092" y="293" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<line x1="845.1391993425328" y1="276" x2="845.1391993425328" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="845.1391993425328" y="293" font-size="11" fill="#666666" text-anchor="middle">20</text>
+<line x1="901.1240018381293" y1="276" x2="901.1240018381293" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="901.1240018381293" y="293" font-size="11" fill="#666666" text-anchor="middle">50</text>
+<line x1="943.474870022353" y1="276" x2="943.474870022353" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="943.474870022353" y="293" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<line x1="985.8257382065766" y1="276" x2="985.8257382065766" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="985.8257382065766" y="293" font-size="11" fill="#666666" text-anchor="middle">200</text>
+<line x1="1028.1766063908003" y1="276" x2="1028.1766063908003" y2="280" stroke="#b3b3b3" stroke-width="1"/>
+<text x="1028.1766063908003" y="293" font-size="11" fill="#666666" text-anchor="middle">400</text>
+<line x1="754" y1="276" x2="1034" y2="276" stroke="#b3b3b3" stroke-width="1"/>
+<text x="894" y="311" font-size="11.5" fill="#666666" text-anchor="middle">レイノルズ数 Re</text>
+<clipPath id="c700_0_350"><rect x="754" y="47" width="280" height="234"/></clipPath>
+<path d="M760.4,90.3L802.8,166.1L845.1,206.1L869.9,220.3L887.5,224.1L901.1,225.3L912.3,226.8L929.8,225.6L943.5,221.6L968.2,210.1L985.8,208.4L1010.6,206.0L1028.2,206.3" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  clip-path="url(#c700_0_350)"/>
+<circle cx="760.4" cy="90.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="802.8" cy="166.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="845.1" cy="206.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="869.9" cy="220.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="887.5" cy="224.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="901.1" cy="225.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="912.3" cy="226.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="929.8" cy="225.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="943.5" cy="221.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="968.2" cy="210.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="985.8" cy="208.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1010.6" cy="206.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="1028.2" cy="206.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+</svg>
