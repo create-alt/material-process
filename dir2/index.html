@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D 風車まわりの流れ — Navier-Stokes 方程式シミュレータ</title>
+  <style>
+    :root {
+      --bg-main: #0d1117;
+      --bg-panel: #161b22;
+      --bg-card: #1c222b;
+      --border-color: #30363d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent: #388bfd;
+      --accent-hover: #58a6ff;
+      --danger: #da3633;
+      --cd-color: #58a6ff;
+      --cl-color: #f0883e;
+      --cm-color: #3fb950;
+      --lam-color: #d2a8ff;
+      --cp-color: #3fb950;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .app-container {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+    }
+
+    .header-title h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: 0.01em; }
+    .header-title .subtitle { font-size: 0.82rem; color: var(--text-secondary); }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      padding: 7px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s;
+      color: var(--text-primary);
+      background: var(--bg-card);
+    }
+    .btn:hover { border-color: var(--text-secondary); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-secondary:hover { background: #28313d; }
+    .btn-danger { background: rgba(218, 54, 51, 0.15); border-color: rgba(248, 81, 73, 0.4); color: #ff7b72; }
+    .btn-danger:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+    .main-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      .main-layout { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .canvas-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+    .canvas-wrapper {
+      position: relative;
+      background: #000;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      overflow: hidden;
+      aspect-ratio: 2.5 / 1;
+    }
+    #flow-canvas { width: 100%; height: 100%; display: block; }
+
+    .stats-overlay {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 14px;
+      max-width: calc(100% - 80px);
+      padding: 6px 12px;
+      background: rgba(13, 17, 23, 0.78);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      pointer-events: none;
+    }
+    .stat-item { display: flex; flex-direction: column; }
+    .stat-label { font-size: 0.7rem; color: var(--text-secondary); white-space: nowrap; }
+    .stat-value { font-family: var(--mono); font-weight: 600; color: var(--text-primary); }
+
+    .alert-overlay {
+      position: absolute;
+      left: 12px;
+      bottom: 10px;
+      padding: 5px 12px;
+      background: rgba(218, 54, 51, 0.85);
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      pointer-events: none;
+      display: none;
+    }
+    .alert-overlay.show { display: block; }
+
+    .colorbar-overlay {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 6px;
+      background: rgba(13, 17, 23, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      pointer-events: none;
+    }
+    .colorbar-gradient { width: 12px; flex: 1; margin: 4px 0; border-radius: 3px; }
+
+    .chart-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+    @media (max-width: 760px) { .chart-row { grid-template-columns: minmax(0, 1fr); } }
+
+    .chart-wrapper {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 14px;
+      min-width: 0;
+    }
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .legend-cd { color: var(--cd-color); font-weight: 600; }
+    .legend-cl { color: var(--cl-color); font-weight: 600; }
+    .legend-cm { color: var(--cm-color); font-weight: 600; }
+    .legend-lam { color: var(--lam-color); font-weight: 600; }
+    .fps-badge {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      background: var(--bg-card);
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+      white-space: nowrap;
+    }
+    .chart-canvas { width: 100%; height: 150px; display: block; }
+
+    .measure-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+      gap: 8px;
+    }
+    .measure-cell {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 6px 10px;
+    }
+    .measure-cell .m-label { font-size: 0.7rem; color: var(--text-secondary); }
+    .measure-cell .m-value { font-family: var(--mono); font-weight: 600; font-size: 0.95rem; }
+
+    .control-panel { display: flex; flex-direction: column; gap: 14px; }
+    .control-group {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .control-group h2 {
+      font-size: 0.92rem;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 6px;
+    }
+    .control-item { display: flex; flex-direction: column; gap: 4px; }
+    .control-label { display: flex; justify-content: space-between; font-size: 0.84rem; }
+    .control-val { font-family: var(--mono); color: var(--accent-hover); font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .range-hints { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-secondary); }
+    .preset-row { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+    .btn-preset {
+      flex: 1 1 30%;
+      padding: 5px 6px;
+      font-size: 0.74rem;
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn-preset:hover { color: var(--text-primary); border-color: var(--accent); }
+    .btn-preset.active { color: #fff; border-color: var(--accent); background: rgba(56, 139, 253, 0.25); }
+    .block-label { font-size: 0.84rem; }
+    .select-input {
+      width: 100%;
+      padding: 7px 10px;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .checkbox-item { flex-direction: row; align-items: center; gap: 8px; font-size: 0.85rem; cursor: pointer; }
+    .checkbox-item input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+    .hint { font-size: 0.72rem; color: var(--text-secondary); }
+    .is-disabled { opacity: 0.4; }
+    .info-box .equation {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      background: var(--bg-card);
+      padding: 6px 8px;
+      border-radius: 5px;
+      border-left: 3px solid var(--accent);
+    }
+    .info-desc { font-size: 0.78rem; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="header">
+      <div class="header-title">
+        <h1>2D 風車まわりの流れシミュレータ</h1>
+        <span class="subtitle">非圧縮性 Navier–Stokes 方程式（スタガード格子・Fractional Step 法・回転/移動する埋め込み境界法）— 垂直軸風車を軸方向から見た断面</span>
+      </div>
+      <div class="header-actions">
+        <button id="btn-play-pause" class="btn btn-primary">一時停止</button>
+        <button id="btn-perturb" class="btn btn-secondary" title="流入に微小な非対称摂動を加えて渦放出を促します">渦トリガー</button>
+        <button id="btn-reset" class="btn btn-danger">リセット</button>
+      </div>
+    </header>
+
+    <main class="main-layout">
+      <section class="canvas-panel">
+        <div class="canvas-wrapper">
+          <canvas id="flow-canvas"></canvas>
+          <div class="colorbar-overlay">
+            <span id="cb-max">+4.0</span>
+            <div class="colorbar-gradient" id="cb-gradient"></div>
+            <span id="cb-min">-4.0</span>
+          </div>
+          <div class="stats-overlay">
+            <div class="stat-item"><span class="stat-label">時刻 t*</span><span id="val-time" class="stat-value">0.00</span></div>
+            <div class="stat-item"><span class="stat-label">Re</span><span id="val-re" class="stat-value">200</span></div>
+            <div class="stat-item"><span class="stat-label">抗力係数 C<sub>D</sub></span><span id="val-cd" class="stat-value">0.000</span></div>
+            <div class="stat-item"><span class="stat-label">揚力係数 C<sub>L</sub></span><span id="val-cl" class="stat-value">+0.000</span></div>
+            <div class="stat-item"><span class="stat-label">周速比 λ=ΩR/U</span><span id="val-lam" class="stat-value">+0.000</span></div>
+            <div class="stat-item"><span class="stat-label">出力係数 C<sub>P</sub></span><span id="val-cp" class="stat-value">+0.000</span></div>
+          </div>
+          <div class="alert-overlay" id="alert-overlay"></div>
+        </div>
+
+        <div class="chart-row">
+          <div class="chart-wrapper">
+            <div class="chart-header">
+              <span>流体力係数（<span class="legend-cd">― C<sub>D</sub> 抗力</span> / <span class="legend-cl">― C<sub>L</sub> 揚力</span> / <span class="legend-cm">― C<sub>M</sub> トルク</span>）</span>
+              <span id="val-fps" class="fps-badge">-- FPS</span>
+            </div>
+            <canvas id="force-chart" class="chart-canvas"></canvas>
+          </div>
+          <div class="chart-wrapper">
+            <div class="chart-header">
+              <span>風車の動き（<span class="legend-lam">― 周速比 λ</span> / <span class="legend-cm">― 出力係数 C<sub>P</sub></span> / <span class="legend-cl">― 支持変位 |δ|/D</span>）</span>
+              <span id="val-dt" class="fps-badge">Δt --</span>
+            </div>
+            <canvas id="motion-chart" class="chart-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-wrapper">
+          <div class="chart-header"><span>計測値（直近 <span id="val-window">20</span> 無次元時間の統計。t* = tU<sub>∞</sub>/D、D = 2R）</span></div>
+          <div class="measure-grid">
+            <div class="measure-cell"><div class="m-label">平均 C<sub>D</sub></div><div class="m-value" id="m-cd">--</div></div>
+            <div class="measure-cell"><div class="m-label">C<sub>L</sub> 平均 / 振幅</div><div class="m-value" id="m-cl">--</div></div>
+            <div class="measure-cell"><div class="m-label">C<sub>L</sub> 周波数 St=fD/U</div><div class="m-value" id="m-st">--</div></div>
+            <div class="measure-cell"><div class="m-label">平均 周速比 λ</div><div class="m-value" id="m-lam">--</div></div>
+            <div class="measure-cell"><div class="m-label">平均 C<sub>P</sub>（発電出力）</div><div class="m-value" id="m-cp">--</div></div>
+            <div class="measure-cell"><div class="m-label">荷重 |F| / 破断荷重</div><div class="m-value" id="m-f">--</div></div>
+            <div class="measure-cell"><div class="m-label">飛ばされた回数</div><div class="m-value" id="m-blown">0</div></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="control-panel">
+        <div class="control-group">
+          <h2>流れのパラメータ</h2>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-re">レイノルズ数 Re = U<sub>∞</sub>D/ν</label>
+              <span id="label-re" class="control-val">200</span>
+            </div>
+            <input type="range" id="slider-re" min="5" max="400" step="1" value="200">
+            <div class="range-hints"><span>5 (粘性支配)</span><span>400</span></div>
+            <div class="preset-row">
+              <button class="btn-preset re-preset" data-re="15">Re=15</button>
+              <button class="btn-preset re-preset" data-re="50">Re=50</button>
+              <button class="btn-preset re-preset" data-re="100">Re=100</button>
+              <button class="btn-preset re-preset" data-re="200">Re=200</button>
+              <button class="btn-preset re-preset" data-re="400">Re=400</button>
+            </div>
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-u">流入速度 U<sub>∞</sub></label>
+              <span id="label-u" class="control-val">1.0</span>
+            </div>
+            <input type="range" id="slider-u" min="0.4" max="1.8" step="0.1" value="1.0">
+            <div class="hint">Re を固定したまま U<sub>∞</sub> を変えると流れの形は相似（力は U<sub>∞</sub>² に比例）。</div>
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-speed">計算速度 (steps/frame)</label>
+              <span id="label-speed" class="control-val">6</span>
+            </div>
+            <input type="range" id="slider-speed" min="1" max="16" step="1" value="6">
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h2>風車（物体）の形状</h2>
+          <div class="control-item">
+            <div class="preset-row" style="margin-top:0">
+              <button class="btn-preset shape-preset" data-shape="savonius">サボニウス型(2枚)</button>
+              <button class="btn-preset shape-preset" data-shape="three">3枚バケット型</button>
+              <button class="btn-preset shape-preset" data-shape="multi">多翼型(6枚)</button>
+              <button class="btn-preset shape-preset" data-shape="paddle">十字パドル型</button>
+              <button class="btn-preset shape-preset" data-shape="plate">平板</button>
+              <button class="btn-preset shape-preset" data-shape="cylinder">円筒(比較用)</button>
+            </div>
+          </div>
+          <div class="control-item" id="item-blades">
+            <div class="control-label">
+              <label for="slider-blades">翼の枚数 N</label>
+              <span id="label-blades" class="control-val">2</span>
+            </div>
+            <input type="range" id="slider-blades" min="2" max="6" step="1" value="2">
+          </div>
+          <div class="control-item" id="item-camber">
+            <div class="control-label">
+              <label for="slider-camber">翼の反り（0=直線, 1=半円バケット）</label>
+              <span id="label-camber" class="control-val">1.00</span>
+            </div>
+            <input type="range" id="slider-camber" min="0" max="1" step="0.05" value="1">
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-r">サイズ: ロータ半径 R（D = 2R）</label>
+              <span id="label-r" class="control-val">0.60</span>
+            </div>
+            <input type="range" id="slider-r" min="0.40" max="1.00" step="0.05" value="0.60">
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-angle">向き: 取付角 θ [deg]</label>
+              <span id="label-angle" class="control-val">0</span>
+            </div>
+            <input type="range" id="slider-angle" min="0" max="355" step="5" value="0">
+            <div class="hint">回転を「固定」にすると、この角度で静止した物体まわりの流れになります。</div>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h2>風車の動き</h2>
+          <div class="control-item">
+            <label for="select-rot" class="block-label">回転</label>
+            <select id="select-rot" class="select-input">
+              <option value="free" selected>自由回転（流れのトルクで回る）</option>
+              <option value="fixed">固定（回らない）</option>
+              <option value="driven">強制回転（周速比を指定）</option>
+            </select>
+          </div>
+          <div class="control-item" id="item-load">
+            <div class="control-label">
+              <label for="slider-load">発電機の負荷 c（負荷トルク = cΩ）</label>
+              <span id="label-load" class="control-val">0.10</span>
+            </div>
+            <input type="range" id="slider-load" min="0" max="1.5" step="0.05" value="0.10">
+          </div>
+          <div class="control-item" id="item-lambda">
+            <div class="control-label">
+              <label for="slider-lambda">強制回転の周速比 λ</label>
+              <span id="label-lambda" class="control-val">+0.50</span>
+            </div>
+            <input type="range" id="slider-lambda" min="-2" max="2" step="0.1" value="0.5">
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-density">風車の重さ（密度比 ρ<sub>s</sub>/ρ<sub>f</sub>）</label>
+              <span id="label-density" class="control-val">5</span>
+            </div>
+            <input type="range" id="slider-density" min="2" max="30" step="1" value="5">
+          </div>
+          <div class="control-item">
+            <label for="select-mount" class="block-label">支持（タワー・軸受）</label>
+            <select id="select-mount" class="select-input">
+              <option value="fixed" selected>剛支持（位置は動かない）</option>
+              <option value="spring">ばね支持（流体力で揺れる）</option>
+              <option value="free">支持なし（流れに飛ばされる）</option>
+            </select>
+          </div>
+          <div class="control-item" id="item-stiff">
+            <div class="control-label">
+              <label for="slider-stiff">ばね剛性 k</label>
+              <span id="label-stiff" class="control-val">10.0</span>
+            </div>
+            <input type="range" id="slider-stiff" min="0.5" max="40" step="0.5" value="10">
+          </div>
+          <div class="control-item" id="item-fmax">
+            <div class="control-label">
+              <label for="slider-fmax">支持の破断荷重 F<sub>max</sub></label>
+              <span id="label-fmax" class="control-val">∞</span>
+            </div>
+            <input type="range" id="slider-fmax" min="0.5" max="8.5" step="0.5" value="8.5">
+            <div class="hint">荷重 |F| がこの値を超えると支持が壊れ、風車が下流へ飛ばされます（右端で ∞ ＝壊れない）。</div>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h2>可視化設定</h2>
+          <div class="control-item">
+            <label for="select-field" class="block-label">カラーマップ表示量</label>
+            <select id="select-field" class="select-input">
+              <option value="vorticity" selected>渦度 ωz</option>
+              <option value="speed">流速大きさ |u|</option>
+              <option value="pressure">圧力場 p</option>
+            </select>
+          </div>
+          <div class="control-item">
+            <label for="select-grid" class="block-label">格子解像度</label>
+            <select id="select-grid" class="select-input">
+              <option value="320" selected>標準 320 × 128（Δx = 0.0625）</option>
+              <option value="640">高精細 640 × 256（Δx = 0.03125、重い）</option>
+            </select>
+          </div>
+          <label class="control-item checkbox-item">
+            <input type="checkbox" id="chk-particles" checked>
+            <span>トレーサー粒子を表示</span>
+          </label>
+          <label class="control-item checkbox-item">
+            <input type="checkbox" id="chk-vectors">
+            <span>速度ベクトルを表示</span>
+          </label>
+        </div>
+
+        <div class="control-group info-box">
+          <h2>支配方程式とモデル</h2>
+          <p class="equation">∂<b>u</b>/∂t + (<b>u</b>·∇)<b>u</b> = −∇p + (1/Re)∇²<b>u</b> + <b>f</b><sub>IB</sub></p>
+          <p class="equation">∇·<b>u</b> = 0</p>
+          <p class="equation">I dΩ/dt = T<sub>流体</sub> − cΩ,　m d<b>V</b>/dt = <b>F</b><sub>流体</sub> − k<b>δ</b></p>
+          <p class="info-desc">
+            2 次元計算なので、風車は<strong>回転軸に垂直な断面</strong>（サボニウス型などの垂直軸風車を真上から見た図）として表現しています。
+            翼の凹面は風を受け止めて大きな抗力を、凸面は小さな抗力を受けるため、その差がトルクになり反時計回りに回ります。
+            翼表面での境界層剥離が後流の渦を作り、後流の低圧が抗力（圧力抵抗）になります。
+          </p>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    // ==SIM-CORE-BEGIN==
+    /**
+     * 2 次元非圧縮性 Navier–Stokes ソルバ（DOM 非依存の計算コア）
+     *   - スタガード (MAC) 格子、Fractional Step（射影）法
+     *   - 移流: 2 次精度風上差分 + 2 次 Adams–Bashforth、粘性: 2 次中心差分（陽的 Euler）
+     *   - 圧力ポアソン方程式: y 方向 DCT + x 方向三重対角（Thomas 法）による直接解法
+     *   - 物体: Direct Forcing 埋め込み境界法。回転・並進する剛体（風車ロータ）に対応
+     * 元の円筒シミュレータ (dir1) の配列レイアウト・境界条件・流体力の定義を踏襲している。
+     * NY は 2 のべき乗であること（FFT ベースの DCT を使うため）。
+     */
+    function createSim(NX, NY) {
+      "use strict";
+      const XMIN = -4.0, XMAX = 16.0, YMIN = -4.0, YMAX = 4.0;
+      const DX = (XMAX - XMIN) / NX;
+      const DY = (YMAX - YMIN) / NY;
+      const INV_DX = 1.0 / DX, INV_DY = 1.0 / DY;
+      const INV_DX2 = INV_DX * INV_DX, INV_DY2 = INV_DY * INV_DY;
+      const NYU = NY + 2, NYV = NY + 1, NYP = NY + 2;
+      const EPS = 0.65 * DX;            // マスク関数の遷移幅
+      const DT_MAX = 0.012;
+      const PERTURB_TIME = 1.2;
+
+      // ---- パラメータ（UI から書き換える） ----
+      const P = {
+        Re: 200, Uinf: 1.0,
+        shape: "rotor",        // "rotor" | "cylinder"
+        nBlades: 2, camber: 1.0, radius: 0.6,
+        rotMode: "free",       // "fixed" | "free" | "driven"
+        lambdaSet: 0.5,        // 強制回転時の周速比
+        load: 0.10,            // 発電機負荷係数 c  (T_load = c * Omega)
+        density: 5,            // 密度比 rho_s / rho_f
+        mount: "fixed",        // "fixed" | "spring" | "free"
+        stiff: 10, fmax: Infinity,
+        particles: true,
+      };
+
+      // ---- 状態 ----
+      const S = {
+        t: 0, tStar: 0, dt: 0, steps: 0,
+        theta: 0, omega: 0, xc: 0, yc: 0, vx: 0, vy: 0,
+        broken: false, blown: 0, graceUntil: 3,
+        fx: 0, fy: 0, tq: 0,           // 瞬時の流体力（有次元, rho = 1）
+        cd: 0, cl: 0, cm: 0,           // 瞬時の係数
+        cdF: 0, clF: 0, cmF: 0, fMag: 0, // 表示用に平滑化した値
+        perturb: PERTURB_TIME, umax: 1, vmax: 0, maxDiv: 0,
+      };
+
+      // ---- 形状から決まる量 ----
+      const G = { h: 0, hub: 0, ax: 0, bx: 0, arc: false, mx: 0, cy: 0, rho: 0, alpha: 0, cosN: [], sinN: [], area: 1, inertia: 1 };
+
+      const u = new Float64Array((NX + 1) * NYU);
+      const v = new Float64Array((NX + 2) * NYV);
+      const us = new Float64Array((NX + 1) * NYU);
+      const vs = new Float64Array((NX + 2) * NYV);
+      let au = new Float64Array((NX + 1) * NYU), auOld = new Float64Array((NX + 1) * NYU);
+      let av = new Float64Array((NX + 2) * NYV), avOld = new Float64Array((NX + 2) * NYV);
+      const p = new Float64Array((NX + 2) * NYP);
+      const rhs = new Float64Array(NX * NY);
+      const maskU = new Float64Array((NX + 1) * NY);
+      const maskV = new Float64Array(NX * (NY + 1));
+      const uc = new Float64Array(NX * NY), vc = new Float64Array(NX * NY);
+      const vort = new Float64Array(NX * NY), speedArr = new Float64Array(NX * NY);
+      let hasHist = false, dtOld = 0;
+      const bb = { i0: 1, i1: 0, j0: 0, j1: -1 };   // マスクが非ゼロになり得る範囲
+
+      const NUM_PARTICLES = Math.round(450 * NX / 240);
+      const px = new Float64Array(NUM_PARTICLES), py = new Float64Array(NUM_PARTICLES);
+
+      // ================= 高速コサイン変換 (FFT ベース) =================
+      // 長さ NY の DCT-II を、長さ NY/2 の複素 FFT 1 回で計算する（Makhoul の方法 + 実数列 FFT の半長化）。
+      const LOG2N = Math.round(Math.log2(NY));
+      if ((1 << LOG2N) !== NY || NY < 8) throw new Error("NY must be a power of two");
+      const M = NY >> 1, LOG2M = LOG2N - 1;
+      const zr = new Float64Array(M), zi = new Float64Array(M);
+      const vr = new Float64Array(NY), vi = new Float64Array(NY);
+      const rev = new Uint16Array(M);
+      for (let i = 0; i < M; i++) {
+        let r = 0;
+        for (let b = 0; b < LOG2M; b++) if (i & (1 << b)) r |= 1 << (LOG2M - 1 - b);
+        rev[i] = r;
+      }
+      // 各ステージの回転因子を連続に並べたテーブル（長さ len のステージは位置 len/2 から len/2 個）
+      const stC = new Float64Array(M), stS = new Float64Array(M);
+      for (let len = 2; len <= M; len <<= 1) {
+        const half = len >> 1;
+        for (let k = 0; k < half; k++) { stC[half + k] = Math.cos((2 * Math.PI * k) / len); stS[half + k] = Math.sin((2 * Math.PI * k) / len); }
+      }
+      const wC = new Float64Array(M), wS = new Float64Array(M);       // exp(-2 pi i k / NY)
+      for (let k = 0; k < M; k++) { wC[k] = Math.cos((2 * Math.PI * k) / NY); wS[k] = Math.sin((2 * Math.PI * k) / NY); }
+      const hwC = new Float64Array(NY), hwS = new Float64Array(NY);   // exp(-i pi k / (2 NY))
+      for (let k = 0; k < NY; k++) { hwC[k] = Math.cos((Math.PI * k) / (2 * NY)); hwS[k] = Math.sin((Math.PI * k) / (2 * NY)); }
+      // 並べ替え v[n] = x[2n], v[NY-1-n] = x[2n+1] と z[m] = v[2m] + i v[2m+1] をまとめた添字表
+      const idxE = new Uint16Array(M), idxO = new Uint16Array(M);
+      const vToX = (q) => (q < M ? 2 * q : 2 * (NY - 1 - q) + 1);
+      for (let m = 0; m < M; m++) { idxE[m] = vToX(2 * m); idxO[m] = vToX(2 * m + 1); }
+
+      function fftM(sign) {          // 長さ M の複素 FFT（sign = -1: 順, +1: 逆。正規化なし）
+        for (let i = 0; i < M; i++) {
+          const r = rev[i];
+          if (i < r) { let t = zr[i]; zr[i] = zr[r]; zr[r] = t; t = zi[i]; zi[i] = zi[r]; zi[r] = t; }
+        }
+        for (let i = 0; i < M; i += 2) {
+          const ar = zr[i], ai = zi[i], br = zr[i + 1], bi = zi[i + 1];
+          zr[i] = ar + br; zi[i] = ai + bi; zr[i + 1] = ar - br; zi[i + 1] = ai - bi;
+        }
+        for (let len = 4; len <= M; len <<= 1) {
+          const half = len >> 1;
+          for (let i = 0; i < M; i += len) {
+            for (let k = 0; k < half; k++) {
+              const wr = stC[half + k], wi = sign * stS[half + k];
+              const a = i + k, b = a + half;
+              const br = zr[b], bi = zi[b];
+              const xr = br * wr - bi * wi, xi = br * wi + bi * wr;
+              zr[b] = zr[a] - xr; zi[b] = zi[a] - xi;
+              zr[a] += xr; zi[a] += xi;
+            }
+          }
+        }
+      }
+      // X[k] = sum_n x[n] cos(pi (n + 1/2) k / NY)   (arr[off .. off+NY) をその場で変換)
+      function dct2(arr, off) {
+        for (let m = 0; m < M; m++) { zr[m] = arr[off + idxE[m]]; zi[m] = arr[off + idxO[m]]; }
+        fftM(-1);
+        for (let k = 0; k < M; k++) {
+          const k2 = k === 0 ? 0 : M - k;
+          const a = zr[k], b = zi[k], c = zr[k2], d = zi[k2];
+          const er = 0.5 * (a + c), ei = 0.5 * (b - d), or = 0.5 * (b + d), oi = -0.5 * (a - c);
+          const tr = or * wC[k] + oi * wS[k], ti = oi * wC[k] - or * wS[k];
+          arr[off + k] = (er + tr) * hwC[k] + (ei + ti) * hwS[k];
+          arr[off + k + M] = (er - tr) * hwC[k + M] + (ei - ti) * hwS[k + M];
+        }
+      }
+      // dct2 の厳密な逆変換。結果を out[outOff .. outOff+NY) に書く
+      function idct2(arr, off, out, outOff) {
+        vr[0] = arr[off]; vi[0] = 0.0;
+        for (let k = 1; k < NY; k++) {
+          const a = arr[off + k], b = -arr[off + NY - k];
+          vr[k] = a * hwC[k] - b * hwS[k];
+          vi[k] = a * hwS[k] + b * hwC[k];
+        }
+        for (let k = 0; k < M; k++) {
+          const er = 0.5 * (vr[k] + vr[k + M]), ei = 0.5 * (vi[k] + vi[k + M]);
+          const dr = 0.5 * (vr[k] - vr[k + M]), di = 0.5 * (vi[k] - vi[k + M]);
+          const or = dr * wC[k] - di * wS[k], oi = dr * wS[k] + di * wC[k];
+          zr[k] = er - oi; zi[k] = ei + or;
+        }
+        fftM(1);
+        const inv = 1.0 / M;
+        for (let m = 0; m < M; m++) { out[outOff + idxE[m]] = zr[m] * inv; out[outOff + idxO[m]] = zi[m] * inv; }
+      }
+
+      // ================= 圧力ポアソン方程式の直接解法 =================
+      // 境界条件: 左・上下は ∂p/∂n = 0、右（流出）は p = 0。
+      // y 方向を DCT で対角化し、各モードについて x 方向の三重対角系を Thomas 法で解く。
+      const thCp = new Float64Array(NX * NY), thInv = new Float64Array(NX * NY);
+      for (let k = 0; k < NY; k++) {
+        const mu = (2.0 * Math.cos((Math.PI * k) / NY) - 2.0) * INV_DY2;
+        let cpPrev = 0.0;
+        for (let i = 0; i < NX; i++) {
+          let b = -2.0 * INV_DX2 + mu;
+          if (i === 0) b += INV_DX2;         // 左: ノイマン
+          if (i === NX - 1) b -= INV_DX2;    // 右: ディリクレ (ゴースト = -p)
+          const den = b - (i > 0 ? INV_DX2 * cpPrev : 0.0);
+          thInv[k * NX + i] = 1.0 / den;
+          cpPrev = INV_DX2 / den;
+          thCp[k * NX + i] = cpPrev;
+        }
+      }
+      function solvePressure() {
+        for (let i = 0; i < NX; i++) dct2(rhs, i * NY);
+        for (let k = 0; k < NY; k++) {
+          const kb = k * NX;
+          let prev = rhs[k] * thInv[kb];
+          rhs[k] = prev;
+          for (let i = 1; i < NX; i++) {
+            prev = (rhs[i * NY + k] - INV_DX2 * prev) * thInv[kb + i];
+            rhs[i * NY + k] = prev;
+          }
+          for (let i = NX - 2; i >= 0; i--) {
+            prev = rhs[i * NY + k] - thCp[kb + i] * prev;
+            rhs[i * NY + k] = prev;
+          }
+        }
+        for (let i = 0; i < NX; i++) idct2(rhs, i * NY, p, (i + 1) * NYP + 1);
+        // ゴーストセル
+        for (let j = 1; j <= NY; j++) {
+          p[j] = p[NYP + j];
+          p[(NX + 1) * NYP + j] = -p[NX * NYP + j];
+        }
+        for (let i = 1; i <= NX; i++) {
+          const base = i * NYP;
+          p[base] = p[base + 1];
+          p[base + NY + 1] = p[base + NY];
+        }
+      }
+
+      // ================= 物体形状（符号付き距離） =================
+      function setGeometry() {
+        const R = P.radius;
+        G.h = Math.max(0.11 * R, 1.1 * DX);       // 翼の半厚
+        G.hub = Math.max(0.16 * R, 1.6 * DX);     // 軸（ハブ）半径
+        G.ax = 0.5 * G.hub;
+        G.bx = R - G.h;
+        const L = G.bx - G.ax;
+        const sag = P.camber * 0.5 * L;           // 反り（矢高）
+        G.mx = 0.5 * (G.ax + G.bx);
+        G.arc = sag > 0.02 * L;
+        if (G.arc) {
+          G.rho = (0.25 * L * L + sag * sag) / (2.0 * sag);
+          G.cy = sag - G.rho;
+          G.alpha = Math.asin(Math.min(1.0, (0.5 * L) / G.rho));
+        }
+        G.cosN = []; G.sinN = [];
+        for (let n = 0; n < P.nBlades; n++) {
+          G.cosN.push(Math.cos((2 * Math.PI * n) / P.nBlades));
+          G.sinN.push(Math.sin((2 * Math.PI * n) / P.nBlades));
+        }
+        updateMask();
+        // 物体が排除する流体の面積と慣性モーメント（rho_f = 1）
+        let area = 0.0, inertia = 0.0;
+        for (let i = bb.i0; i <= bb.i1; i++) {
+          const x = XMIN + i * DX - S.xc;
+          for (let jj = bb.j0; jj <= bb.j1; jj++) {
+            const y = YMIN + (jj + 0.5) * DY - S.yc;
+            const m = maskU[i * NY + jj];
+            area += m; inertia += m * (x * x + y * y);
+          }
+        }
+        G.area = Math.max(area * DX * DY, 1e-3);
+        G.inertia = Math.max(inertia * DX * DY, 1e-5);
+      }
+
+      // 物体固定座標での符号付き距離（負 = 物体内部）
+      function sdfLocal(qx, qy) {
+        const r = Math.hypot(qx, qy);
+        if (P.shape === "cylinder") return r - P.radius;
+        if (r > P.radius + 6.0 * EPS) return r - P.radius;
+        let d = r - G.hub;
+        const ax = G.ax, bx = G.bx, h = G.h;
+        for (let n = 0; n < P.nBlades; n++) {
+          const cn = G.cosN[n], sn = G.sinN[n];
+          const x = qx * cn + qy * sn, y = -qx * sn + qy * cn;
+          let dl;
+          if (G.arc) {
+            const wx = x - G.mx, wy = y - G.cy;
+            if (Math.abs(Math.atan2(wx, wy)) <= G.alpha) {
+              dl = Math.abs(Math.hypot(wx, wy) - G.rho);
+            } else {
+              dl = Math.min(Math.hypot(x - ax, y), Math.hypot(x - bx, y));
+            }
+          } else {
+            const tx = x < ax ? ax : x > bx ? bx : x;
+            dl = Math.hypot(x - tx, y);
+          }
+          if (dl - h < d) d = dl - h;
+        }
+        return d;
+      }
+      function sdf(x, y) {
+        const rx = x - S.xc, ry = y - S.yc;
+        const c = Math.cos(S.theta), s = Math.sin(S.theta);
+        return sdfLocal(rx * c + ry * s, -rx * s + ry * c);
+      }
+      function maskValue(d) {
+        if (d > 5.0 * EPS) return 0.0;
+        if (d < -5.0 * EPS) return 1.0;
+        return 0.5 * (1.0 - Math.tanh(d / EPS));
+      }
+
+      function updateMask() {
+        // 前回の範囲を消去
+        for (let i = bb.i0; i <= bb.i1; i++) {
+          for (let jj = bb.j0; jj <= bb.j1; jj++) maskU[i * NY + jj] = 0.0;
+        }
+        for (let ic = Math.max(1, bb.i0); ic <= Math.min(NX, bb.i1 + 1); ic++) {
+          for (let j = Math.max(1, bb.j0); j <= Math.min(NY - 1, bb.j1 + 1); j++) maskV[(ic - 1) * (NY + 1) + j] = 0.0;
+        }
+        const rb = P.radius + 6.0 * EPS;
+        bb.i0 = Math.max(1, Math.floor((S.xc - rb - XMIN) * INV_DX) - 1);
+        bb.i1 = Math.min(NX - 1, Math.ceil((S.xc + rb - XMIN) * INV_DX) + 1);
+        bb.j0 = Math.max(0, Math.floor((S.yc - rb - YMIN) * INV_DY) - 1);
+        bb.j1 = Math.min(NY - 1, Math.ceil((S.yc + rb - YMIN) * INV_DY) + 1);
+        const c = Math.cos(S.theta), s = Math.sin(S.theta);
+        for (let i = bb.i0; i <= bb.i1; i++) {
+          const rx = XMIN + i * DX - S.xc;
+          for (let jj = bb.j0; jj <= bb.j1; jj++) {
+            const ry = YMIN + (jj + 0.5) * DY - S.yc;
+            maskU[i * NY + jj] = maskValue(sdfLocal(rx * c + ry * s, -rx * s + ry * c));
+          }
+        }
+        for (let ic = Math.max(1, bb.i0); ic <= Math.min(NX, bb.i1 + 1); ic++) {
+          const rx = XMIN + (ic - 0.5) * DX - S.xc;
+          for (let j = Math.max(1, bb.j0); j <= Math.min(NY - 1, bb.j1 + 1); j++) {
+            const ry = YMIN + j * DY - S.yc;
+            maskV[(ic - 1) * (NY + 1) + j] = maskValue(sdfLocal(rx * c + ry * s, -rx * s + ry * c));
+          }
+        }
+      }
+
+      // ================= 境界条件 =================
+      function applyVelocityBC(uArr, vArr, tPerturb) {
+        const Uinf = P.Uinf;
+        for (let j = 1; j <= NY; j++) {
+          uArr[j] = Uinf;
+          if (tPerturb > 0.0) {
+            const y = YMIN + (j - 0.5) * DY;
+            vArr[j] = 0.12 * Uinf * Math.sin(Math.PI * (tPerturb / PERTURB_TIME)) * Math.sin((Math.PI * y) / 4.0);
+          } else {
+            vArr[j] = -vArr[NYV + j];
+          }
+        }
+        for (let i = 0; i <= NX; i++) {            // 上下: 滑り壁
+          const base = i * NYU;
+          uArr[base] = uArr[base + 1];
+          uArr[base + NY + 1] = uArr[base + NY];
+        }
+        for (let i = 0; i <= NX + 1; i++) {
+          const base = i * NYV;
+          vArr[base] = 0.0;
+          vArr[base + NY] = 0.0;
+        }
+        const lastV = (NX + 1) * NYV, prevV = NX * NYV;   // 流出: v は勾配ゼロ
+        for (let j = 1; j < NY; j++) vArr[lastV + j] = vArr[prevV + j];
+      }
+
+      // ================= 初期化 =================
+      function initParticles() {
+        for (let k = 0; k < NUM_PARTICLES; k++) {
+          px[k] = XMIN + Math.random() * (XMAX - XMIN);
+          py[k] = YMIN + Math.random() * (YMAX - YMIN);
+          if (Math.hypot(px[k] - S.xc, py[k] - S.yc) < P.radius * 1.1) px[k] = XMIN + Math.random() * 2.0;
+        }
+      }
+      function reset(theta0) {
+        S.t = 0; S.tStar = 0; S.steps = 0; S.dt = 0;
+        S.theta = theta0 || 0; S.omega = 0;
+        S.xc = 0; S.yc = 0; S.vx = 0; S.vy = 0;
+        S.broken = false; S.blown = 0; S.graceUntil = 3;
+        S.fx = S.fy = S.tq = 0; S.cd = S.cl = S.cm = 0; S.cdF = S.clF = S.cmF = 0; S.fMag = 0;
+        S.perturb = PERTURB_TIME; S.umax = P.Uinf; S.vmax = 0;
+        hasHist = false;
+        setGeometry();
+        u.fill(0); v.fill(0); p.fill(0); au.fill(0); av.fill(0); auOld.fill(0); avOld.fill(0);
+        for (let i = 0; i <= NX; i++) {
+          for (let j = 1; j <= NY; j++) u[i * NYU + j] = P.Uinf * (1.0 - maskU[i * NY + (j - 1)]);
+        }
+        applyVelocityBC(u, v, 0);
+        initParticles();
+      }
+
+      // ================= 1 タイムステップ =================
+      function step() {
+        const Uinf = P.Uinf;
+        const R = P.radius, D = 2.0 * R;
+        const nu = (Uinf * D) / P.Re;
+
+        // --- 時間刻み: AB2 + 2次風上 + 陽的粘性の安定条件  (cx + cy) + nu*dt*(1/dx^2 + 1/dy^2)/2 < 1/4 ---
+        const bodySpeed = Math.abs(S.omega) * R + Math.hypot(S.vx, S.vy);
+        const um = Math.max(S.umax, Uinf, bodySpeed), vm = Math.max(S.vmax, 0.2 * Uinf, bodySpeed);
+        const dt = Math.min(DT_MAX, 0.2 / (um * INV_DX + vm * INV_DY + 0.5 * nu * (INV_DX2 + INV_DY2)));
+        const ratio = hasHist ? dt / dtOld : 0.0;
+        const c1 = 1.0 + 0.5 * ratio, c2 = -0.5 * ratio;
+
+        applyVelocityBC(u, v, S.perturb);
+        if (S.perturb > 0.0) S.perturb = Math.max(0.0, S.perturb - dt);
+
+        const uOut = NX * NYU, uPrev = (NX - 1) * NYU;
+        us.set(u); vs.set(v);
+        // 流出境界: 対流流出条件 du/dt + U du/dx = 0
+        for (let j = 1; j <= NY; j++) {
+          us[uOut + j] = u[uOut + j] - Uinf * dt * INV_DX * (u[uOut + j] - u[uPrev + j]);
+        }
+
+        // --- 仮速度 u** ---
+        const A = au, Ao = auOld;
+        for (let i = 1; i < NX; i++) {
+          const col = i * NYU, colL = col - NYU, colR = col + NYU;
+          const colLL = i > 1 ? col - 2 * NYU : colL;
+          const colRR = i < NX - 1 ? col + 2 * NYU : colR;
+          const vL = i * NYV, vR = (i + 1) * NYV;
+          for (let j = 1; j <= NY; j++) {
+            const ucVal = u[col + j];
+            const vcVal = 0.25 * (v[vL + j - 1] + v[vR + j - 1] + v[vL + j] + v[vR + j]);
+            let dudx, dudy;
+            if (ucVal >= 0.0) {
+              dudx = i > 1 ? (3.0 * ucVal - 4.0 * u[colL + j] + u[colLL + j]) * 0.5 * INV_DX : (ucVal - u[colL + j]) * INV_DX;
+            } else {
+              dudx = i < NX - 1 ? (-u[colRR + j] + 4.0 * u[colR + j] - 3.0 * ucVal) * 0.5 * INV_DX : (u[colR + j] - ucVal) * INV_DX;
+            }
+            if (vcVal >= 0.0) {
+              dudy = j > 1 ? (3.0 * ucVal - 4.0 * u[col + j - 1] + u[col + j - 2]) * 0.5 * INV_DY : (ucVal - u[col + j - 1]) * INV_DY;
+            } else {
+              dudy = j < NY ? (-u[col + j + 2] + 4.0 * u[col + j + 1] - 3.0 * ucVal) * 0.5 * INV_DY : (u[col + j + 1] - ucVal) * INV_DY;
+            }
+            const lap = (u[colL + j] - 2.0 * ucVal + u[colR + j]) * INV_DX2 + (u[col + j - 1] - 2.0 * ucVal + u[col + j + 1]) * INV_DY2;
+            const adv = -(ucVal * dudx + vcVal * dudy);
+            A[col + j] = adv;
+            us[col + j] = ucVal + dt * (c1 * adv + c2 * Ao[col + j] + nu * lap);
+          }
+        }
+        const B = av, Bo = avOld;
+        for (let i = 1; i <= NX; i++) {
+          const col = i * NYV, colL = col - NYV, colR = col + NYV;
+          const colLL = i > 1 ? col - 2 * NYV : colL;
+          const colRR = i < NX ? col + 2 * NYV : colR;
+          const uL = (i - 1) * NYU, uR = i * NYU;
+          for (let j = 1; j < NY; j++) {
+            const vcVal = v[col + j];
+            const ucVal = 0.25 * (u[uL + j] + u[uR + j] + u[uL + j + 1] + u[uR + j + 1]);
+            let dvdx, dvdy;
+            if (ucVal >= 0.0) {
+              dvdx = i > 1 ? (3.0 * vcVal - 4.0 * v[colL + j] + v[colLL + j]) * 0.5 * INV_DX : (vcVal - v[colL + j]) * INV_DX;
+            } else {
+              dvdx = i < NX ? (-v[colRR + j] + 4.0 * v[colR + j] - 3.0 * vcVal) * 0.5 * INV_DX : (v[colR + j] - vcVal) * INV_DX;
+            }
+            if (vcVal >= 0.0) {
+              dvdy = j > 1 ? (3.0 * vcVal - 4.0 * v[col + j - 1] + v[col + j - 2]) * 0.5 * INV_DY : (vcVal - v[col + j - 1]) * INV_DY;
+            } else {
+              dvdy = j < NY - 1 ? (-v[col + j + 2] + 4.0 * v[col + j + 1] - 3.0 * vcVal) * 0.5 * INV_DY : (v[col + j + 1] - vcVal) * INV_DY;
+            }
+            const lap = (v[colL + j] - 2.0 * vcVal + v[colR + j]) * INV_DX2 + (v[col + j - 1] - 2.0 * vcVal + v[col + j + 1]) * INV_DY2;
+            const adv = -(ucVal * dvdx + vcVal * dvdy);
+            B[col + j] = adv;
+            vs[col + j] = vcVal + dt * (c1 * adv + c2 * Bo[col + j] + nu * lap);
+          }
+        }
+        au = Ao; auOld = A; av = Bo; avOld = B;
+        hasHist = true; dtOld = dt;
+
+        applyVelocityBC(us, vs, S.perturb);
+
+        // --- 埋め込み境界 (Direct Forcing): u* = u** + chi (u_body - u**) と流体力 ---
+        const xc = S.xc, yc = S.yc, om = S.omega, bvx = S.vx, bvy = S.vy;
+        let fx = 0.0, fy = 0.0, tq = 0.0;
+        for (let i = bb.i0; i <= bb.i1; i++) {
+          const col = i * NYU, mCol = i * NY;
+          for (let jj = bb.j0; jj <= bb.j1; jj++) {
+            const m = maskU[mCol + jj];
+            if (m > 1e-6) {
+              const ry = YMIN + (jj + 0.5) * DY - yc;
+              const du = m * (us[col + jj + 1] - (bvx - om * ry));
+              us[col + jj + 1] -= du;
+              fx += du; tq -= ry * du;
+            }
+          }
+        }
+        for (let ic = Math.max(1, bb.i0); ic <= Math.min(NX, bb.i1 + 1); ic++) {
+          const col = ic * NYV, mCol = (ic - 1) * (NY + 1);
+          const rx = XMIN + (ic - 0.5) * DX - xc;
+          for (let j = Math.max(1, bb.j0); j <= Math.min(NY - 1, bb.j1 + 1); j++) {
+            const m = maskV[mCol + j];
+            if (m > 1e-6) {
+              const dv = m * (vs[col + j] - (bvy + om * rx));
+              vs[col + j] -= dv;
+              fy += dv; tq += rx * dv;
+            }
+          }
+        }
+        const fScale = (DX * DY) / dt;
+        fx *= fScale; fy *= fScale; tq *= fScale;
+        applyVelocityBC(us, vs, S.perturb);
+
+        // --- 圧力ポアソン方程式 ---
+        const invDt = 1.0 / dt;
+        for (let i = 0; i < NX; i++) {
+          const uL = i * NYU, uR = (i + 1) * NYU, vC = (i + 1) * NYV, rCol = i * NY;
+          for (let j = 0; j < NY; j++) {
+            rhs[rCol + j] = ((us[uR + j + 1] - us[uL + j + 1]) * INV_DX + (vs[vC + j + 1] - vs[vC + j]) * INV_DY) * invDt;
+          }
+        }
+        solvePressure();
+
+        // --- 速度の修正 ---
+        let umax = 0.0, vmax = 0.0;
+        for (let i = 1; i <= NX; i++) {
+          const uCol = i * NYU, pL = i * NYP, pR = (i + 1) * NYP;
+          for (let j = 1; j <= NY; j++) {
+            const val = us[uCol + j] - dt * (p[pR + j] - p[pL + j]) * INV_DX;
+            u[uCol + j] = val;
+            const a = val < 0 ? -val : val;
+            if (a > umax) umax = a;
+          }
+        }
+        for (let i = 1; i <= NX; i++) {
+          const vCol = i * NYV, pCol = i * NYP;
+          for (let j = 1; j < NY; j++) {
+            const val = vs[vCol + j] - dt * (p[pCol + j + 1] - p[pCol + j]) * INV_DY;
+            v[vCol + j] = val;
+            const a = val < 0 ? -val : val;
+            if (a > vmax) vmax = a;
+          }
+        }
+        applyVelocityBC(u, v, S.perturb);
+        S.umax = umax; S.vmax = vmax;
+
+        // --- 係数 ---
+        const q = 0.5 * Uinf * Uinf * D;
+        S.fx = fx; S.fy = fy; S.tq = tq;
+        S.cd = fx / q; S.cl = fy / q; S.cm = tq / (q * R);
+        const alpha = dt / (0.3 * D / Uinf + dt);
+        S.cdF += alpha * (S.cd - S.cdF); S.clF += alpha * (S.cl - S.clF); S.cmF += alpha * (S.cm - S.cmF);
+        S.fMag = Math.hypot(S.cdF, S.clF) * q;
+
+        S.t += dt; S.tStar += (dt * Uinf) / D; S.dt = dt; S.steps++;
+        updateBody(dt, fx, fy, tq);
+        if (P.particles) updateParticles(dt);
+      }
+
+      // ================= 剛体（風車）の運動 =================
+      // 物体内部の流体も剛体運動させているので、有効質量は (rho_s/rho_f - 1) × 排除流体の質量になる。
+      function updateBody(dt, fx, fy, tq) {
+        const Uinf = P.Uinf, R = P.radius;
+        const mEff = (P.density - 1.0) * G.area, iEff = (P.density - 1.0) * G.inertia;
+        let moved = false;
+
+        if (P.rotMode === "fixed") {
+          S.omega = 0.0;
+        } else if (P.rotMode === "driven") {
+          S.omega = (P.lambdaSet * Uinf) / R;
+        } else {
+          S.omega = (S.omega + (dt * tq) / iEff) / (1.0 + (dt * P.load) / iEff);
+        }
+        if (S.omega !== 0.0) { S.theta += S.omega * dt; moved = true; }
+        if (S.theta > Math.PI) S.theta -= 2 * Math.PI; else if (S.theta < -Math.PI) S.theta += 2 * Math.PI;
+
+        if (!S.broken && P.mount !== "free" && S.tStar > S.graceUntil && S.fMag > P.fmax) S.broken = true;
+        const isFree = S.broken || P.mount === "free";
+        if (isFree) {
+          S.vx += (dt * fx) / mEff; S.vy += (dt * fy) / mEff;
+          S.xc += S.vx * dt; S.yc += S.vy * dt;
+          const yLim = YMAX - R - 0.25;
+          if (S.yc > yLim) { S.yc = yLim; S.vy = -0.5 * Math.abs(S.vy); }
+          if (S.yc < -yLim) { S.yc = -yLim; S.vy = 0.5 * Math.abs(S.vy); }
+          if (S.xc < XMIN + R + 0.5) { S.xc = XMIN + R + 0.5; S.vx = 0.0; }
+          if (S.xc > XMAX - R - 1.0) {       // 流出端まで飛ばされた → 元の位置に再設置
+            S.xc = 0; S.yc = 0; S.vx = 0; S.vy = 0; S.omega = P.rotMode === "driven" ? S.omega : 0;
+            S.broken = false; S.blown++; S.graceUntil = S.tStar + 3;
+          }
+          moved = true;
+        } else if (P.mount === "spring") {
+          const k = P.stiff, c = 2.0 * 0.03 * Math.sqrt(k * mEff);
+          S.vx += (dt * (fx - k * S.xc - c * S.vx)) / mEff;
+          S.vy += (dt * (fy - k * S.yc - c * S.vy)) / mEff;
+          S.xc += S.vx * dt; S.yc += S.vy * dt;
+          moved = true;
+        } else if (S.xc !== 0 || S.yc !== 0 || S.vx !== 0 || S.vy !== 0) {
+          S.xc = 0; S.yc = 0; S.vx = 0; S.vy = 0; moved = true;
+        }
+        if (moved) updateMask();
+      }
+
+      // ================= トレーサー粒子 =================
+      function updateParticles(dt) {
+        for (let k = 0; k < NUM_PARTICLES; k++) {
+          const x = px[k], y = py[k];
+          const fi = (x - XMIN) * INV_DX - 0.5, fj = (y - YMIN) * INV_DY - 0.5;
+          const i0 = Math.max(0, Math.min(NX - 2, Math.floor(fi)));
+          const j0 = Math.max(0, Math.min(NY - 2, Math.floor(fj)));
+          const tx = Math.max(0, Math.min(1, fi - i0)), ty = Math.max(0, Math.min(1, fj - j0));
+          const i00 = i0 * NY + j0, i10 = i00 + NY, i01 = i00 + 1, i11 = i10 + 1;
+          const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+          let nxPos = x + (w00 * uc[i00] + w10 * uc[i10] + w01 * uc[i01] + w11 * uc[i11]) * dt;
+          let nyPos = y + (w00 * vc[i00] + w10 * vc[i10] + w01 * vc[i01] + w11 * vc[i11]) * dt;
+          if (nxPos >= XMAX - 0.1 || nxPos < XMIN || nyPos <= YMIN + 0.05 || nyPos >= YMAX - 0.05 || sdf(nxPos, nyPos) < 0.0) {
+            nxPos = XMIN + Math.random() * 0.3;
+            nyPos = YMIN + 0.15 + Math.random() * (YMAX - YMIN - 0.3);
+          }
+          px[k] = nxPos; py[k] = nyPos;
+        }
+      }
+
+      // ================= 可視化用の派生量 =================
+      function computeDerived() {
+        for (let i = 0; i < NX; i++) {
+          const uL = i * NYU, uR = (i + 1) * NYU, vC = (i + 1) * NYV, cCol = i * NY;
+          for (let j = 0; j < NY; j++) {
+            const uVal = 0.5 * (u[uL + j + 1] + u[uR + j + 1]);
+            const vVal = 0.5 * (v[vC + j] + v[vC + j + 1]);
+            uc[cCol + j] = uVal; vc[cCol + j] = vVal;
+            speedArr[cCol + j] = Math.sqrt(uVal * uVal + vVal * vVal);
+          }
+        }
+        for (let i = 0; i < NX; i++) {
+          const iL = Math.max(0, i - 1), iR = Math.min(NX - 1, i + 1);
+          const inv2dx = 1.0 / ((iR - iL) * DX);
+          for (let j = 0; j < NY; j++) {
+            const jD = Math.max(0, j - 1), jU = Math.min(NY - 1, j + 1);
+            const inv2dy = 1.0 / ((jU - jD) * DY);
+            vort[i * NY + j] = (vc[iR * NY + j] - vc[iL * NY + j]) * inv2dx - (uc[i * NY + jU] - uc[i * NY + jD]) * inv2dy;
+          }
+        }
+      }
+      // 速度の発散の最大値（検証用）
+      function maxDivergence() {
+        let m = 0.0;
+        for (let i = 0; i < NX; i++) {
+          const uL = i * NYU, uR = (i + 1) * NYU, vC = (i + 1) * NYV;
+          for (let j = 0; j < NY; j++) {
+            const d = Math.abs((u[uR + j + 1] - u[uL + j + 1]) * INV_DX + (v[vC + j + 1] - v[vC + j]) * INV_DY);
+            if (d > m) m = d;
+          }
+        }
+        return m;
+      }
+
+      reset(0);
+      return {
+        NX, NY, DX, DY, XMIN, XMAX, YMIN, YMAX, NYU, NYV, NYP, NUM_PARTICLES,
+        P, S, G, u, v, p, uc, vc, vort, speedArr, px, py, maskU, maskV,
+        step, reset, setGeometry, updateMask, computeDerived, maxDivergence, sdf,
+        _test: { dct2, idct2, solvePressure, rhs },
+      };
+    }
+    // ==SIM-CORE-END==
+
+    /* ======================= ここから UI・描画 ======================= */
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      let sim = createSim(320, 128);
+
+      let stepsPerFrame = 6;
+      let fieldMode = "vorticity";
+      let showVectors = false;
+      let isRunning = true;
+      let activeShape = "savonius";
+      let alertUntil = 0;
+
+      const SHAPES = {
+        savonius: { shape: "rotor", nBlades: 2, camber: 1.0 },
+        three: { shape: "rotor", nBlades: 3, camber: 0.85 },
+        multi: { shape: "rotor", nBlades: 6, camber: 0.6 },
+        paddle: { shape: "rotor", nBlades: 4, camber: 0.0 },
+        plate: { shape: "rotor", nBlades: 2, camber: 0.0 },
+        cylinder: { shape: "cylinder" },
+      };
+
+      // ---- 履歴（無次元時間 0.05 ごとにサンプル） ----
+      const SAMPLE_DT = 0.05;
+      const MAX_HISTORY = 800;
+      const STAT_WINDOW = 20;        // 統計に使う無次元時間
+      const hist = { t: [], cd: [], cl: [], cm: [], lam: [], cp: [], disp: [] };
+      let nextSample = 0;
+      function clearHistory() {
+        for (const k in hist) hist[k].length = 0;
+        nextSample = 0;
+      }
+      function sampleHistory() {
+        const S = sim.S, P = sim.P;
+        if (S.tStar < nextSample) return;
+        nextSample = S.tStar + SAMPLE_DT;
+        const lam = (S.omega * P.radius) / P.Uinf;
+        hist.t.push(S.tStar); hist.cd.push(S.cdF); hist.cl.push(S.clF); hist.cm.push(S.cmF);
+        hist.lam.push(lam);
+        // 出力係数: 自由回転では発電機が取り出す仕事率 cΩ²、強制回転では流体がロータにする仕事率 TΩ
+        const power = P.rotMode === "free" ? P.load * S.omega * S.omega : P.rotMode === "driven" ? S.cmF * 0.5 * P.Uinf * P.Uinf * 2 * P.radius * P.radius * S.omega : 0;
+        hist.cp.push(power / (0.5 * Math.pow(P.Uinf, 3) * 2 * P.radius));
+        hist.disp.push(Math.hypot(S.xc, S.yc) / (2 * P.radius));
+        if (hist.t.length > MAX_HISTORY) for (const k in hist) hist[k].shift();
+      }
+
+      // ---- Canvas ----
+      const flowCanvas = $("flow-canvas"), flowCtx = flowCanvas.getContext("2d");
+      const forceCanvas = $("force-chart"), forceCtx = forceCanvas.getContext("2d");
+      const motionCanvas = $("motion-chart"), motionCtx = motionCanvas.getContext("2d");
+      let offCanvas, offCtx, imgData;
+      function setupOffscreen() {
+        offCanvas = document.createElement("canvas");
+        offCanvas.width = sim.NX; offCanvas.height = sim.NY;
+        offCtx = offCanvas.getContext("2d");
+        imgData = offCtx.createImageData(sim.NX, sim.NY);
+      }
+
+      // ---- カラーマップ（256 段の LUT） ----
+      function buildLut(fn) {
+        const lut = new Uint8ClampedArray(256 * 3);
+        for (let k = 0; k < 256; k++) { const c = fn(k / 255); lut[3 * k] = c[0]; lut[3 * k + 1] = c[1]; lut[3 * k + 2] = c[2]; }
+        return lut;
+      }
+      const lutDiverging = buildLut((s) => {      // s: 0..1 → 値 -1..+1
+        const c = 2 * s - 1;
+        if (c >= 0) return [16 + 239 * Math.pow(c, 0.75), 22 + 120 * Math.pow(c, 1.1) * (1 - 0.35 * c), 34 + 20 * (1 - c)];
+        const a = -c;
+        return [16 + 20 * (1 - a), 22 + 175 * Math.pow(a, 0.9), 34 + 221 * Math.pow(a, 0.7)];
+      });
+      const lutSpeed = buildLut((x) => [
+        255 * Math.min(1, Math.max(0, -0.1 + 1.3 * x * x)),
+        255 * Math.sin(x * Math.PI * 0.82),
+        255 * (0.25 + 0.55 * Math.sin(x * Math.PI * 1.15) * (1 - 0.5 * x)),
+      ]);
+      function fieldRange() {
+        const U = sim.P.Uinf;
+        return fieldMode === "vorticity" ? 4.0 * U : fieldMode === "speed" ? 2.0 * U : 1.0 * U * U;
+      }
+
+      function renderFlow() {
+        const { NX, NY, NYP, XMIN, XMAX, YMIN, YMAX, P, S, G } = sim;
+        sim.computeDerived();
+        const data = imgData.data;
+        const vmax = fieldRange();
+        const src = fieldMode === "vorticity" ? sim.vort : fieldMode === "speed" ? sim.speedArr : null;
+        const lut = fieldMode === "speed" ? lutSpeed : lutDiverging;
+        const diverging = fieldMode !== "speed";
+        for (let j = 0; j < NY; j++) {
+          const row = (NY - 1 - j) * NX * 4;
+          for (let i = 0; i < NX; i++) {
+            const val = (src ? src[i * NY + j] : sim.p[(i + 1) * NYP + j + 1]) / vmax;
+            let k = diverging ? (val * 0.5 + 0.5) * 255 : val * 255;
+            k = k < 0 ? 0 : k > 255 ? 255 : k | 0;
+            const o = row + i * 4;
+            data[o] = lut[3 * k]; data[o + 1] = lut[3 * k + 1]; data[o + 2] = lut[3 * k + 2]; data[o + 3] = 255;
+          }
+        }
+        offCtx.putImageData(imgData, 0, 0);
+
+        const w = flowCanvas.width, h = flowCanvas.height;
+        flowCtx.setTransform(1, 0, 0, 1, 0, 0);
+        flowCtx.imageSmoothingEnabled = true;
+        flowCtx.drawImage(offCanvas, 0, 0, w, h);
+        const sx = w / (XMAX - XMIN), sy = h / (YMAX - YMIN);
+        const toX = (x) => (x - XMIN) * sx, toY = (y) => (YMAX - y) * sy;
+        const pxScale = w / 1000;
+
+        if (showVectors) {
+          flowCtx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+          flowCtx.lineWidth = Math.max(1, pxScale);
+          const stepI = Math.round(NX / 30), stepJ = Math.round(NY / 16);
+          const scale = (0.45 * sx) / Math.max(P.Uinf, 0.5);
+          flowCtx.beginPath();
+          for (let i = stepI >> 1; i < NX; i += stepI) {
+            const x = XMIN + (i + 0.5) * sim.DX;
+            for (let j = stepJ >> 1; j < NY; j += stepJ) {
+              const y = YMIN + (j + 0.5) * sim.DY;
+              if (sim.sdf(x, y) < 0.02) continue;
+              const idx = i * NY + j, x0 = toX(x), y0 = toY(y);
+              flowCtx.moveTo(x0, y0);
+              flowCtx.lineTo(x0 + sim.uc[idx] * scale, y0 - sim.vc[idx] * scale);
+            }
+          }
+          flowCtx.stroke();
+        }
+
+        if (P.particles) {
+          flowCtx.fillStyle = "rgba(255, 255, 255, 0.78)";
+          const sz = Math.max(1.6, 2.2 * pxScale);
+          for (let k = 0; k < sim.NUM_PARTICLES; k++) flowCtx.fillRect(toX(sim.px[k]) - sz / 2, toY(sim.py[k]) - sz / 2, sz, sz);
+        }
+
+        // --- 支持（アンカーと変位） ---
+        const ax0 = toX(0), ay0 = toY(0);
+        if (S.xc !== 0 || S.yc !== 0) {
+          const freeNow = S.broken || P.mount === "free";
+          flowCtx.strokeStyle = freeNow ? "rgba(248, 81, 73, 0.9)" : "rgba(210, 168, 255, 0.95)";
+          flowCtx.lineWidth = 2 * pxScale;
+          flowCtx.setLineDash(freeNow ? [6 * pxScale, 6 * pxScale] : []);
+          flowCtx.beginPath();
+          if (!freeNow) { flowCtx.moveTo(ax0, ay0); flowCtx.lineTo(toX(S.xc), toY(S.yc)); }
+          flowCtx.moveTo(ax0 - 8 * pxScale, ay0); flowCtx.lineTo(ax0 + 8 * pxScale, ay0);
+          flowCtx.moveTo(ax0, ay0 - 8 * pxScale); flowCtx.lineTo(ax0, ay0 + 8 * pxScale);
+          flowCtx.stroke();
+          flowCtx.setLineDash([]);
+        }
+
+        // --- 物体（風車）本体: 物体座標系で描く ---
+        const outline = 2.0 * pxScale / sx;
+        flowCtx.save();
+        flowCtx.translate(toX(S.xc), toY(S.yc));
+        flowCtx.scale(sx, -sy);
+        flowCtx.rotate(S.theta);
+        if (P.shape === "cylinder") {
+          flowCtx.beginPath();
+          flowCtx.arc(0, 0, P.radius, 0, 2 * Math.PI);
+          flowCtx.fillStyle = "#161b22"; flowCtx.fill();
+          flowCtx.lineWidth = outline; flowCtx.strokeStyle = "#e6edf3"; flowCtx.stroke();
+          flowCtx.beginPath(); flowCtx.moveTo(0, 0); flowCtx.lineTo(P.radius, 0); flowCtx.stroke();
+        } else {
+          flowCtx.lineCap = "round";
+          const passes = [["#e6edf3", 2 * G.h + outline], ["#161b22", 2 * G.h - outline]];
+          for (const [color, lw] of passes) {
+            flowCtx.strokeStyle = color; flowCtx.fillStyle = color; flowCtx.lineWidth = lw;
+            for (let n = 0; n < P.nBlades; n++) {
+              flowCtx.save();
+              flowCtx.rotate((2 * Math.PI * n) / P.nBlades);
+              flowCtx.beginPath();
+              if (G.arc) flowCtx.arc(G.mx, G.cy, G.rho, Math.PI / 2 - G.alpha, Math.PI / 2 + G.alpha);
+              else { flowCtx.moveTo(G.ax, 0); flowCtx.lineTo(G.bx, 0); }
+              flowCtx.stroke();
+              flowCtx.restore();
+            }
+            flowCtx.beginPath();
+            flowCtx.arc(0, 0, G.hub + (color === "#e6edf3" ? outline / 2 : -outline / 2), 0, 2 * Math.PI);
+            flowCtx.fill();
+          }
+          // 回転が分かるように 1 枚目の翼端に印を付ける
+          flowCtx.beginPath();
+          flowCtx.arc(G.bx, 0, 0.5 * G.h, 0, 2 * Math.PI);
+          flowCtx.fillStyle = "#f0883e"; flowCtx.fill();
+        }
+        flowCtx.restore();
+      }
+
+      // ---- チャート ----
+      function niceStep(range) {
+        const raw = range / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+        const n = raw / mag;
+        return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * mag;
+      }
+      function drawChart(canvas, ctx, series) {
+        const w = canvas.width, h = canvas.height, dpr = window.devicePixelRatio || 1;
+        ctx.clearRect(0, 0, w, h);
+        const padL = 40 * dpr, padR = 6 * dpr, padT = 6 * dpr, padB = 16 * dpr;
+        let lo = -0.2, hi = 0.2;
+        const n = hist.t.length;
+        for (const s of series) for (let i = 0; i < n; i++) { const y = s.data[i]; if (y < lo) lo = y; if (y > hi) hi = y; }
+        const pad = 0.08 * (hi - lo); lo -= pad; hi += pad;
+        const step = niceStep(hi - lo);
+        const yOf = (y) => padT + ((hi - y) / (hi - lo)) * (h - padT - padB);
+        ctx.font = `${10 * dpr}px ui-monospace, Menlo, Consolas, monospace`;
+        ctx.textBaseline = "middle"; ctx.textAlign = "right";
+        for (let y = Math.ceil(lo / step) * step; y <= hi; y += step) {
+          const yy = yOf(y);
+          ctx.strokeStyle = Math.abs(y) < step * 1e-6 ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.07)";
+          ctx.lineWidth = dpr;
+          ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+          ctx.fillStyle = "#8b949e";
+          ctx.fillText((Math.abs(y) < step * 1e-6 ? 0 : y).toFixed(step < 0.1 ? 2 : step < 1 ? 1 : 0), padL - 5 * dpr, yy);
+        }
+        if (n < 2) return;
+        const tEnd = hist.t[n - 1], tSpan = MAX_HISTORY * SAMPLE_DT;
+        const xOf = (t) => padL + (1 - (tEnd - t) / tSpan) * (w - padL - padR);
+        ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = "#8b949e";
+        for (let t = Math.ceil((tEnd - tSpan) / 10) * 10; t <= tEnd; t += 10) {
+          if (t < 0) continue;
+          ctx.fillText(`t*=${t}`, Math.min(w - padR - 16 * dpr, Math.max(padL + 16 * dpr, xOf(t))), h - 3 * dpr);
+        }
+        ctx.lineJoin = "round";
+        for (const s of series) {
+          ctx.strokeStyle = s.color; ctx.lineWidth = 1.8 * dpr;
+          ctx.beginPath();
+          for (let i = 0; i < n; i++) { const x = xOf(hist.t[i]), y = yOf(s.data[i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+          ctx.stroke();
+        }
+      }
+      function renderCharts() {
+        drawChart(forceCanvas, forceCtx, [
+          { data: hist.cd, color: "#58a6ff" }, { data: hist.cl, color: "#f0883e" }, { data: hist.cm, color: "#3fb950" },
+        ]);
+        drawChart(motionCanvas, motionCtx, [
+          { data: hist.lam, color: "#d2a8ff" }, { data: hist.cp, color: "#3fb950" }, { data: hist.disp, color: "#f0883e" },
+        ]);
+      }
+
+      // ---- 統計 ----
+      function updateMeasures() {
+        const n = hist.t.length;
+        if (n < 10) return;
+        const tEnd = hist.t[n - 1];
+        let i0 = n - 1;
+        while (i0 > 0 && tEnd - hist.t[i0 - 1] <= STAT_WINDOW) i0--;
+        const m = n - i0;
+        const mean = (a) => { let s = 0; for (let i = i0; i < n; i++) s += a[i]; return s / m; };
+        const cdM = mean(hist.cd), clM = mean(hist.cl), lamM = mean(hist.lam), cpM = mean(hist.cp);
+        let clMin = Infinity, clMax = -Infinity;
+        for (let i = i0; i < n; i++) { if (hist.cl[i] < clMin) clMin = hist.cl[i]; if (hist.cl[i] > clMax) clMax = hist.cl[i]; }
+        const amp = 0.5 * (clMax - clMin);
+        // 上向きゼロ交差から卓越周波数を推定（ヒステリシス付き）
+        let first = NaN, last = NaN, count = 0, armed = false;
+        const thr = 0.2 * amp;
+        for (let i = i0 + 1; i < n; i++) {
+          const a = hist.cl[i - 1] - clM, b = hist.cl[i] - clM;
+          if (b < -thr) armed = true;
+          if (armed && a < 0 && b >= 0) {
+            const tc = hist.t[i - 1] + (hist.t[i] - hist.t[i - 1]) * (-a / (b - a));
+            if (count === 0) first = tc;
+            last = tc; count++; armed = false;
+          }
+        }
+        const st = count >= 3 && amp > 0.01 ? (count - 1) / (last - first) : NaN;
+        $("m-cd").textContent = cdM.toFixed(3);
+        $("m-cl").textContent = `${clM >= 0 ? "+" : ""}${clM.toFixed(2)} / ${amp.toFixed(2)}`;
+        $("m-st").textContent = Number.isFinite(st) ? st.toFixed(3) : "—（振動なし）";
+        $("m-lam").textContent = (lamM >= 0 ? "+" : "") + lamM.toFixed(3);
+        $("m-cp").textContent = (cpM >= 0 ? "+" : "") + cpM.toFixed(4);
+        $("m-f").textContent = `${sim.S.fMag.toFixed(2)} / ${Number.isFinite(sim.P.fmax) ? sim.P.fmax.toFixed(1) : "∞"}`;
+        $("m-blown").textContent = sim.S.blown;
+      }
+
+      function updateColorbarUI() {
+        const m = fieldRange();
+        if (fieldMode === "speed") {
+          $("cb-max").textContent = m.toFixed(1); $("cb-min").textContent = "0.0";
+          $("cb-gradient").style.background = "linear-gradient(to bottom, #ffc81e, #4fd89a, #24704a, #002a40)";
+        } else {
+          $("cb-max").textContent = `+${m.toFixed(fieldMode === "pressure" ? 2 : 1)}`;
+          $("cb-min").textContent = `-${m.toFixed(fieldMode === "pressure" ? 2 : 1)}`;
+          $("cb-gradient").style.background = "linear-gradient(to bottom, #ff7020, #101622, #14c5ff)";
+        }
+      }
+
+      function resizeCanvases() {
+        const dpr = window.devicePixelRatio || 1;
+        const r = flowCanvas.parentElement.getBoundingClientRect();
+        flowCanvas.width = Math.max(600, Math.floor(r.width * dpr));
+        flowCanvas.height = Math.max(240, Math.floor(r.height * dpr));
+        for (const c of [forceCanvas, motionCanvas]) {
+          const cr = c.getBoundingClientRect();
+          c.width = Math.max(300, Math.floor(cr.width * dpr));
+          c.height = Math.max(100, Math.floor(cr.height * dpr));
+        }
+      }
+
+      function showAlert(text, ms) {
+        $("alert-overlay").textContent = text;
+        $("alert-overlay").classList.add("show");
+        alertUntil = performance.now() + ms;
+      }
+
+      function fullReset() {
+        sim.reset(($("slider-angle").value * Math.PI) / 180);
+        clearHistory();
+        lastBlown = 0;
+        renderFlow(); renderCharts();
+      }
+
+      function refreshEnabled() {
+        const P = sim.P;
+        const rotor = P.shape === "rotor";
+        $("item-blades").classList.toggle("is-disabled", !rotor);
+        $("item-camber").classList.toggle("is-disabled", !rotor);
+        $("item-load").classList.toggle("is-disabled", P.rotMode !== "free");
+        $("item-lambda").classList.toggle("is-disabled", P.rotMode !== "driven");
+        $("item-stiff").classList.toggle("is-disabled", P.mount !== "spring");
+        $("item-fmax").classList.toggle("is-disabled", P.mount === "free");
+        document.querySelectorAll(".shape-preset").forEach((b) => b.classList.toggle("active", b.dataset.shape === activeShape));
+        document.querySelectorAll(".re-preset").forEach((b) => b.classList.toggle("active", Number(b.dataset.re) === P.Re));
+      }
+
+      function setupEvents() {
+        $("btn-play-pause").addEventListener("click", () => {
+          isRunning = !isRunning;
+          $("btn-play-pause").textContent = isRunning ? "一時停止" : "再開";
+        });
+        $("btn-perturb").addEventListener("click", () => { sim.S.perturb = 1.2; });
+        $("btn-reset").addEventListener("click", fullReset);
+
+        const setRe = (val) => {
+          sim.P.Re = val;
+          $("slider-re").value = val; $("label-re").textContent = val; $("val-re").textContent = val;
+          refreshEnabled();
+        };
+        $("slider-re").addEventListener("input", (e) => setRe(Number(e.target.value)));
+        document.querySelectorAll(".re-preset").forEach((btn) => btn.addEventListener("click", () => setRe(Number(btn.dataset.re))));
+
+        $("slider-u").addEventListener("input", (e) => {
+          sim.P.Uinf = Number(e.target.value);
+          $("label-u").textContent = sim.P.Uinf.toFixed(1);
+          updateColorbarUI();
+        });
+        $("slider-speed").addEventListener("input", (e) => {
+          stepsPerFrame = Number(e.target.value);
+          $("label-speed").textContent = stepsPerFrame;
+        });
+
+        const geometryChanged = () => { sim.setGeometry(); refreshEnabled(); if (!isRunning) renderFlow(); };
+        document.querySelectorAll(".shape-preset").forEach((btn) => btn.addEventListener("click", () => {
+          activeShape = btn.dataset.shape;
+          const s = SHAPES[activeShape];
+          sim.P.shape = s.shape;
+          if (s.shape === "rotor") {
+            sim.P.nBlades = s.nBlades; sim.P.camber = s.camber;
+            $("slider-blades").value = s.nBlades; $("label-blades").textContent = s.nBlades;
+            $("slider-camber").value = s.camber; $("label-camber").textContent = s.camber.toFixed(2);
+          }
+          geometryChanged();
+        }));
+        $("slider-blades").addEventListener("input", (e) => {
+          sim.P.nBlades = Number(e.target.value); sim.P.shape = "rotor"; activeShape = "";
+          $("label-blades").textContent = sim.P.nBlades; geometryChanged();
+        });
+        $("slider-camber").addEventListener("input", (e) => {
+          sim.P.camber = Number(e.target.value); sim.P.shape = "rotor"; activeShape = "";
+          $("label-camber").textContent = sim.P.camber.toFixed(2); geometryChanged();
+        });
+        $("slider-r").addEventListener("input", (e) => {
+          sim.P.radius = Number(e.target.value);
+          $("label-r").textContent = sim.P.radius.toFixed(2); geometryChanged();
+        });
+        $("slider-angle").addEventListener("input", (e) => {
+          sim.S.theta = (Number(e.target.value) * Math.PI) / 180;
+          $("label-angle").textContent = e.target.value;
+          sim.updateMask(); if (!isRunning) renderFlow();
+        });
+
+        $("select-rot").addEventListener("change", (e) => { sim.P.rotMode = e.target.value; refreshEnabled(); });
+        $("slider-load").addEventListener("input", (e) => { sim.P.load = Number(e.target.value); $("label-load").textContent = sim.P.load.toFixed(2); });
+        $("slider-lambda").addEventListener("input", (e) => {
+          sim.P.lambdaSet = Number(e.target.value);
+          $("label-lambda").textContent = (sim.P.lambdaSet >= 0 ? "+" : "") + sim.P.lambdaSet.toFixed(2);
+        });
+        $("slider-density").addEventListener("input", (e) => { sim.P.density = Number(e.target.value); $("label-density").textContent = sim.P.density; });
+        $("select-mount").addEventListener("change", (e) => {
+          sim.P.mount = e.target.value; sim.S.broken = false; sim.S.graceUntil = sim.S.tStar + 3; refreshEnabled();
+        });
+        $("slider-stiff").addEventListener("input", (e) => { sim.P.stiff = Number(e.target.value); $("label-stiff").textContent = sim.P.stiff.toFixed(1); });
+        $("slider-fmax").addEventListener("input", (e) => {
+          const val = Number(e.target.value);
+          sim.P.fmax = val > 8.25 ? Infinity : val;
+          $("label-fmax").textContent = Number.isFinite(sim.P.fmax) ? sim.P.fmax.toFixed(1) : "∞";
+        });
+
+        $("select-field").addEventListener("change", (e) => { fieldMode = e.target.value; updateColorbarUI(); renderFlow(); });
+        $("select-grid").addEventListener("change", (e) => {
+          const nx = Number(e.target.value);
+          const old = sim;
+          sim = createSim(nx, (nx * 2) / 5);
+          Object.assign(sim.P, old.P);
+          setupOffscreen();
+          fullReset();
+        });
+        $("chk-particles").addEventListener("change", (e) => { sim.P.particles = e.target.checked; if (!isRunning) renderFlow(); });
+        $("chk-vectors").addEventListener("change", (e) => { showVectors = e.target.checked; if (!isRunning) renderFlow(); });
+        window.addEventListener("resize", () => { resizeCanvases(); renderFlow(); renderCharts(); });
+      }
+
+      let frameCount = 0, lastFpsTime = performance.now(), lastBlown = 0, wasBroken = false;
+      function loop(now) {
+        if (isRunning) {
+          for (let s = 0; s < stepsPerFrame; s++) { sim.step(); sampleHistory(); }
+          const S = sim.S, P = sim.P;
+          if (!Number.isFinite(S.cd) || !Number.isFinite(S.cl)) {
+            showAlert("計算が発散したためリセットしました", 4000);
+            fullReset();
+          }
+          if (S.broken && !wasBroken) showAlert("支持が破断！ 風車が流れに飛ばされています", 6000);
+          wasBroken = S.broken;
+          if (S.blown !== lastBlown) { lastBlown = S.blown; showAlert("風車が流出端まで飛ばされました → 元の位置に再設置", 3500); }
+          renderFlow(); renderCharts();
+          $("val-time").textContent = S.tStar.toFixed(2);
+          $("val-cd").textContent = S.cdF.toFixed(3);
+          $("val-cl").textContent = (S.clF >= 0 ? "+" : "") + S.clF.toFixed(3);
+          const lam = (S.omega * P.radius) / P.Uinf;
+          $("val-lam").textContent = (lam >= 0 ? "+" : "") + lam.toFixed(3);
+          const cpNow = hist.cp.length ? hist.cp[hist.cp.length - 1] : 0;
+          $("val-cp").textContent = (cpNow >= 0 ? "+" : "") + cpNow.toFixed(3);
+        }
+        if (alertUntil && now > alertUntil) { $("alert-overlay").classList.remove("show"); alertUntil = 0; }
+        frameCount++;
+        if (now - lastFpsTime >= 500) {
+          $("val-fps").textContent = `${Math.round((frameCount * 1000) / (now - lastFpsTime))} FPS`;
+          $("val-dt").textContent = `Δt ${sim.S.dt.toFixed(4)}`;
+          frameCount = 0; lastFpsTime = now;
+          if (isRunning) updateMeasures();
+        }
+        requestAnimationFrame(loop);
+      }
+
+      // デバッグ・自動計測用にシミュレータへアクセスできるようにしておく
+      window.windmillSim = { get sim() { return sim; }, hist, fullReset };
+
+      resizeCanvases();
+      setupOffscreen();
+      setupEvents();
+      updateColorbarUI();
+      refreshEnabled();
+      fullReset();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

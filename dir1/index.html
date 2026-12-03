@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D 円筒周りの流れ — Navier-Stokes 方程式シミュレータ</title>
+  <style>
+    :root {
+      --bg-main: #0d1117;
+      --bg-panel: #161b22;
+      --bg-card: #1c222b;
+      --border-color: #30363d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent: #388bfd;
+      --accent-hover: #58a6ff;
+      --danger: #da3633;
+      --danger-hover: #f85149;
+      --cd-color: #58a6ff;
+      --cl-color: #f0883e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .app-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+    }
+
+    .header-title h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .header-title .subtitle {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      padding: 7px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s;
+      color: var(--text-primary);
+      background: var(--bg-card);
+    }
+
+    .btn:hover {
+      border-color: var(--text-secondary);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-secondary:hover {
+      background: #28313d;
+    }
+
+    .btn-danger {
+      background: rgba(218, 54, 51, 0.15);
+      border-color: rgba(248, 81, 73, 0.4);
+      color: #ff7b72;
+    }
+
+    .btn-danger:hover {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .canvas-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      background: #000;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      overflow: hidden;
+      aspect-ratio: 2.5 / 1;
+    }
+
+    #flow-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .stats-overlay {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      display: flex;
+      gap: 14px;
+      padding: 6px 12px;
+      background: rgba(13, 17, 23, 0.78);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      pointer-events: none;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+    }
+
+    .stat-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .colorbar-overlay {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 6px;
+      background: rgba(13, 17, 23, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.7rem;
+      pointer-events: none;
+    }
+
+    .colorbar-gradient {
+      width: 12px;
+      flex: 1;
+      margin: 4px 0;
+      border-radius: 3px;
+      background: linear-gradient(to bottom, #b2182b, #ef8a62, #f7f7f7, #67a9cf, #2166ac);
+    }
+
+    .chart-wrapper {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .legend-cd {
+      color: var(--cd-color);
+      font-weight: 600;
+    }
+
+    .legend-cl {
+      color: var(--cl-color);
+      font-weight: 600;
+    }
+
+    .fps-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem;
+      background: var(--bg-card);
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+    }
+
+    #force-chart {
+      width: 100%;
+      height: 130px;
+      display: block;
+    }
+
+    .control-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .control-group {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .control-group h2 {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 6px;
+    }
+
+    .control-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+    }
+
+    .control-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--accent-hover);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .range-hints {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+    }
+
+    .preset-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .btn-preset {
+      flex: 1;
+      padding: 4px 6px;
+      font-size: 0.72rem;
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-preset:hover {
+      color: var(--text-primary);
+      border-color: var(--accent);
+    }
+
+    .block-label {
+      font-size: 0.84rem;
+    }
+
+    .select-input {
+      width: 100%;
+      padding: 7px 10px;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .checkbox-item {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .checkbox-item input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .info-box .equation {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      background: var(--bg-card);
+      padding: 6px 8px;
+      border-radius: 5px;
+      border-left: 3px solid var(--accent);
+    }
+
+    .info-desc {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="header">
+      <div class="header-title">
+        <h1>2D 円筒周りの流れシミュレータ</h1>
+        <span class="subtitle">非圧縮性 Navier–Stokes 方程式（スタガード格子・Fractional Step 法・埋め込み境界法）</span>
+      </div>
+      <div class="header-actions">
+        <button id="btn-play-pause" class="btn btn-primary">一時停止</button>
+        <button id="btn-perturb" class="btn btn-secondary" title="流入に微小な非対称摂動を加えて渦放出を促します">渦トリガー</button>
+        <button id="btn-reset" class="btn btn-danger">リセット</button>
+      </div>
+    </header>
+
+    <main class="main-layout">
+      <section class="canvas-panel">
+        <div class="canvas-wrapper">
+          <canvas id="flow-canvas"></canvas>
+          <div class="colorbar-overlay" id="colorbar-overlay">
+            <span id="cb-max">+3.0</span>
+            <div class="colorbar-gradient" id="cb-gradient"></div>
+            <span id="cb-min">-3.0</span>
+          </div>
+          <div class="stats-overlay">
+            <div class="stat-item"><span class="stat-label">時刻 t*</span><span id="val-time" class="stat-value">0.00</span></div>
+            <div class="stat-item"><span class="stat-label">Re</span><span id="val-re" class="stat-value">100</span></div>
+            <div class="stat-item"><span class="stat-label">抗力係数 C<sub>D</sub></span><span id="val-cd" class="stat-value">0.000</span></div>
+            <div class="stat-item"><span class="stat-label">揚力係数 C<sub>L</sub></span><span id="val-cl" class="stat-value">+0.000</span></div>
+          </div>
+        </div>
+
+        <div class="chart-wrapper">
+          <div class="chart-header">
+            <span>流体力係数の時間履歴（<span class="legend-cd">― C<sub>D</sub> 抗力</span> / <span class="legend-cl">― C<sub>L</sub> 揚力</span>）</span>
+            <span id="val-fps" class="fps-badge">-- FPS</span>
+          </div>
+          <canvas id="force-chart"></canvas>
+        </div>
+      </section>
+
+      <aside class="control-panel">
+        <div class="control-group">
+          <h2>物理パラメータ</h2>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-re">レイノルズ数 (Re)</label>
+              <span id="label-re" class="control-val">100</span>
+            </div>
+            <input type="range" id="slider-re" min="5" max="400" step="1" value="100">
+            <div class="range-hints"><span>5 (粘性支配)</span><span>100 (カルマン渦)</span><span>400</span></div>
+            <div class="preset-row">
+              <button class="btn-preset" data-re="15">Re=15 (双子渦)</button>
+              <button class="btn-preset" data-re="100">Re=100 (カルマン渦)</button>
+              <button class="btn-preset" data-re="250">Re=250</button>
+            </div>
+          </div>
+
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-u">流入速度 (U<sub>∞</sub>)</label>
+              <span id="label-u" class="control-val">1.0</span>
+            </div>
+            <input type="range" id="slider-u" min="0.4" max="1.8" step="0.1" value="1.0">
+          </div>
+
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-r">円筒半径 (R / H)</label>
+              <span id="label-r" class="control-val">0.50</span>
+            </div>
+            <input type="range" id="slider-r" min="0.30" max="0.80" step="0.05" value="0.50">
+          </div>
+
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-speed">計算速度 (steps/frame)</label>
+              <span id="label-speed" class="control-val">4</span>
+            </div>
+            <input type="range" id="slider-speed" min="1" max="10" step="1" value="4">
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h2>可視化設定</h2>
+          <div class="control-item">
+            <label for="select-field" class="block-label">カラーマップ表示量</label>
+            <select id="select-field" class="select-input">
+              <option value="vorticity" selected>渦度 ωz (カルマン渦列)</option>
+              <option value="speed">流速大きさ |u|</option>
+              <option value="pressure">圧力場 p</option>
+            </select>
+          </div>
+
+          <div class="control-item checkbox-item">
+            <input type="checkbox" id="chk-particles" checked>
+            <label for="chk-particles">トレーサー粒子を表示</label>
+          </div>
+
+          <div class="control-item checkbox-item">
+            <input type="checkbox" id="chk-vectors">
+            <label for="chk-vectors">速度ベクトルを表示</label>
+          </div>
+        </div>
+
+        <div class="control-group info-box">
+          <h2>支配方程式</h2>
+          <p class="equation">∂<b>u</b>/∂t + (<b>u</b>·∇)<b>u</b> = −∇p + (1/Re)∇²<b>u</b></p>
+          <p class="equation">∇·<b>u</b> = 0</p>
+          <p class="info-desc">
+            Re ≈ 47 を超えると定常対称流が不安定化し、円筒後流に交互に渦が放出される<strong>カルマン渦列</strong>が形成されます。
+          </p>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    /**
+     * 2次元非圧縮性 Navier-Stokes 方程式 円筒周りの流れシミュレータ
+     * 手法: スタガード格子 + Fractional Step 法 + Direct Forcing 埋め込み境界法
+     */
+    (() => {
+      const NX = 240;
+      const NY = 96;
+      const XMIN = -4.0;
+      const XMAX = 16.0;
+      const YMIN = -4.0;
+      const YMAX = 4.0;
+      const DX = (XMAX - XMIN) / NX;
+      const DY = (YMAX - YMIN) / NY;
+      const INV_DX = 1.0 / DX;
+      const INV_DY = 1.0 / DY;
+      const INV_DX2 = INV_DX * INV_DX;
+      const INV_DY2 = INV_DY * INV_DY;
+      const CX = 0.0;
+      const CY = 0.0;
+
+      const NY_U = NY + 2;
+      const NY_V = NY + 1;
+      const NY_P = NY + 2;
+
+      let Re = 100.0;
+      let Uinf = 1.0;
+      let radius = 0.50;
+      let stepsPerFrame = 4;
+      let fieldMode = "vorticity";
+      let showParticles = true;
+      let showVectors = false;
+      let isRunning = true;
+      let simTime = 0.0;
+      let perturbTimer = 1.2;
+
+      const u = new Float64Array((NX + 1) * NY_U);
+      const v = new Float64Array((NX + 2) * NY_V);
+      const uStar = new Float64Array((NX + 1) * NY_U);
+      const vStar = new Float64Array((NX + 2) * NY_V);
+      const p = new Float64Array((NX + 2) * NY_P);
+      const rhs = new Float64Array(NX * NY);
+
+      const maskU = new Float64Array((NX + 1) * NY);
+      const maskV = new Float64Array(NX * (NY + 1));
+
+      const uc = new Float64Array(NX * NY);
+      const vc = new Float64Array(NX * NY);
+      const vort = new Float64Array(NX * NY);
+      const speedArr = new Float64Array(NX * NY);
+
+      const NUM_PARTICLES = 450;
+      const px = new Float64Array(NUM_PARTICLES);
+      const py = new Float64Array(NUM_PARTICLES);
+
+      const MAX_HISTORY = 300;
+      const cdHist = [];
+      const clHist = [];
+      let currentCd = 0.0;
+      let currentCl = 0.0;
+
+      const flowCanvas = document.getElementById("flow-canvas");
+      const flowCtx = flowCanvas.getContext("2d");
+      const chartCanvas = document.getElementById("force-chart");
+      const chartCtx = chartCanvas.getContext("2d");
+
+      const offCanvas = document.createElement("canvas");
+      offCanvas.width = NX;
+      offCanvas.height = NY;
+      const offCtx = offCanvas.getContext("2d");
+      const imgData = offCtx.createImageData(NX, NY);
+
+      const btnPlayPause = document.getElementById("btn-play-pause");
+      const btnPerturb = document.getElementById("btn-perturb");
+      const btnReset = document.getElementById("btn-reset");
+      const sliderRe = document.getElementById("slider-re");
+      const sliderU = document.getElementById("slider-u");
+      const sliderR = document.getElementById("slider-r");
+      const sliderSpeed = document.getElementById("slider-speed");
+      const selectField = document.getElementById("select-field");
+      const chkParticles = document.getElementById("chk-particles");
+      const chkVectors = document.getElementById("chk-vectors");
+
+      const labelRe = document.getElementById("label-re");
+      const labelU = document.getElementById("label-u");
+      const labelR = document.getElementById("label-r");
+      const labelSpeed = document.getElementById("label-speed");
+
+      const valTime = document.getElementById("val-time");
+      const valRe = document.getElementById("val-re");
+      const valCd = document.getElementById("val-cd");
+      const valCl = document.getElementById("val-cl");
+      const valFps = document.getElementById("val-fps");
+      const cbMax = document.getElementById("cb-max");
+      const cbMin = document.getElementById("cb-min");
+      const cbGradient = document.getElementById("cb-gradient");
+
+      function updateCylinderMask() {
+        const eps = 0.65 * DX;
+        for (let i = 0; i <= NX; i++) {
+          const x = XMIN + i * DX;
+          for (let j = 0; j < NY; j++) {
+            const y = YMIN + (j + 0.5) * DY;
+            const dist = Math.hypot(x - CX, y - CY) - radius;
+            maskU[i * NY + j] = 0.5 * (1.0 - Math.tanh(dist / eps));
+          }
+        }
+        for (let i = 0; i < NX; i++) {
+          const x = XMIN + (i + 0.5) * DX;
+          for (let j = 0; j <= NY; j++) {
+            const y = YMIN + j * DY;
+            const dist = Math.hypot(x - CX, y - CY) - radius;
+            maskV[i * (NY + 1) + j] = 0.5 * (1.0 - Math.tanh(dist / eps));
+          }
+        }
+      }
+
+      function initParticles() {
+        for (let k = 0; k < NUM_PARTICLES; k++) {
+          px[k] = XMIN + Math.random() * (XMAX - XMIN);
+          py[k] = YMIN + Math.random() * (YMAX - YMIN);
+          if (Math.hypot(px[k] - CX, py[k] - CY) < radius * 1.1) {
+            px[k] = XMIN + Math.random() * 2.0;
+          }
+        }
+      }
+
+      function resetSimulation() {
+        updateCylinderMask();
+        u.fill(0);
+        v.fill(0);
+        p.fill(0);
+        for (let i = 0; i <= NX; i++) {
+          for (let j = 1; j <= NY; j++) {
+            u[i * NY_U + j] = Uinf * (1.0 - maskU[i * NY + (j - 1)]);
+          }
+        }
+        simTime = 0.0;
+        perturbTimer = 1.2;
+        cdHist.length = 0;
+        clHist.length = 0;
+        currentCd = 0.0;
+        currentCl = 0.0;
+        initParticles();
+      }
+
+      function applyVelocityBC(uArr, vArr, tPerturb) {
+        for (let j = 1; j <= NY; j++) {
+          uArr[j] = Uinf;
+          if (tPerturb > 0.0) {
+            const y = YMIN + (j - 0.5) * DY;
+            const pert = 0.12 * Uinf * Math.sin(Math.PI * (tPerturb / 1.2)) * Math.sin((Math.PI * y) / 4.0);
+            vArr[j] = pert;
+          } else {
+            vArr[j] = -vArr[NY_V + j];
+          }
+        }
+        for (let i = 0; i <= NX; i++) {
+          const base = i * NY_U;
+          uArr[base] = uArr[base + 1];
+          uArr[base + NY + 1] = uArr[base + NY];
+        }
+        for (let i = 0; i <= NX + 1; i++) {
+          const base = i * NY_V;
+          vArr[base] = 0.0;
+          vArr[base + NY] = 0.0;
+        }
+        const lastV = (NX + 1) * NY_V;
+        const prevV = NX * NY_V;
+        for (let j = 1; j < NY; j++) {
+          vArr[lastV + j] = vArr[prevV + j];
+        }
+      }
+
+      function applyPressureBC() {
+        for (let j = 1; j <= NY; j++) {
+          p[j] = p[NY_P + j];
+          p[(NX + 1) * NY_P + j] = -p[NX * NY_P + j];
+        }
+        for (let i = 1; i <= NX; i++) {
+          const base = i * NY_P;
+          p[base] = p[base + 1];
+          p[base + NY + 1] = p[base + NY];
+        }
+      }
+
+      function stepSimulation() {
+        const D = 2.0 * radius;
+        const nu = (Uinf * D) / Re;
+
+        const dtAdv = (0.32 * DX) / Math.max(Uinf, 0.2);
+        const dtDiff = (0.18 * DX * DX) / Math.max(nu, 1e-5);
+        const dt = Math.min(0.012, dtAdv, dtDiff);
+
+        applyVelocityBC(u, v, perturbTimer);
+        if (perturbTimer > 0.0) {
+          perturbTimer = Math.max(0.0, perturbTimer - dt);
+        }
+
+        const uOutBase = NX * NY_U;
+        const uPrevBase = (NX - 1) * NY_U;
+        const vOutBase = NX * NY_V;
+        const vPrevBase = (NX - 1) * NY_V;
+
+        uStar.set(u);
+        vStar.set(v);
+
+        for (let j = 1; j <= NY; j++) {
+          uStar[uOutBase + j] = u[uOutBase + j] - Uinf * dt * INV_DX * (u[uOutBase + j] - u[uPrevBase + j]);
+        }
+        for (let j = 1; j < NY; j++) {
+          vStar[vOutBase + j] = v[vOutBase + j] - Uinf * dt * INV_DX * (v[vOutBase + j] - v[vPrevBase + j]);
+        }
+
+        for (let i = 1; i < NX; i++) {
+          const col = i * NY_U;
+          const colL = (i - 1) * NY_U;
+          const colR = (i + 1) * NY_U;
+          const colLL = i > 1 ? (i - 2) * NY_U : colL;
+          const colRR = i < NX - 1 ? (i + 2) * NY_U : colR;
+
+          const vL = i * NY_V;
+          const vR = (i + 1) * NY_V;
+
+          for (let j = 1; j <= NY; j++) {
+            const ucVal = u[col + j];
+            const vcVal = 0.25 * (v[vL + j - 1] + v[vR + j - 1] + v[vL + j] + v[vR + j]);
+
+            let dudx;
+            if (ucVal >= 0.0) {
+              dudx = i > 1
+                ? (3.0 * ucVal - 4.0 * u[colL + j] + u[colLL + j]) * 0.5 * INV_DX
+                : (ucVal - u[colL + j]) * INV_DX;
+            } else {
+              dudx = i < NX - 1
+                ? (-u[colRR + j] + 4.0 * u[colR + j] - 3.0 * ucVal) * 0.5 * INV_DX
+                : (u[colR + j] - ucVal) * INV_DX;
+            }
+
+            let dudy;
+            if (vcVal >= 0.0) {
+              dudy = j > 1
+                ? (3.0 * ucVal - 4.0 * u[col + j - 1] + u[col + j - 2]) * 0.5 * INV_DY
+                : (ucVal - u[col + j - 1]) * INV_DY;
+            } else {
+              dudy = j < NY
+                ? (-u[col + j + 2] + 4.0 * u[col + j + 1] - 3.0 * ucVal) * 0.5 * INV_DY
+                : (u[col + j + 1] - ucVal) * INV_DY;
+            }
+
+            const lap = (u[colL + j] - 2.0 * ucVal + u[colR + j]) * INV_DX2 +
+                        (u[col + j - 1] - 2.0 * ucVal + u[col + j + 1]) * INV_DY2;
+
+            uStar[col + j] = ucVal + dt * (-(ucVal * dudx + vcVal * dudy) + nu * lap);
+          }
+        }
+
+        for (let i = 1; i <= NX; i++) {
+          const col = i * NY_V;
+          const colL = (i - 1) * NY_V;
+          const colR = (i + 1) * NY_V;
+          const colLL = i > 1 ? (i - 2) * NY_V : colL;
+          const colRR = i < NX ? (i + 2) * NY_V : colR;
+
+          const uL = (i - 1) * NY_U;
+          const uR = i * NY_U;
+
+          for (let j = 1; j < NY; j++) {
+            const vcVal = v[col + j];
+            const ucVal = 0.25 * (u[uL + j] + u[uR + j] + u[uL + j + 1] + u[uR + j + 1]);
+
+            let dvdx;
+            if (ucVal >= 0.0) {
+              dvdx = i > 1
+                ? (3.0 * vcVal - 4.0 * v[colL + j] + v[colLL + j]) * 0.5 * INV_DX
+                : (vcVal - v[colL + j]) * INV_DX;
+            } else {
+              dvdx = i < NX
+                ? (-v[colRR + j] + 4.0 * v[colR + j] - 3.0 * vcVal) * 0.5 * INV_DX
+                : (v[colR + j] - vcVal) * INV_DX;
+            }
+
+            let dvdy;
+            if (vcVal >= 0.0) {
+              dvdy = j > 1
+                ? (3.0 * vcVal - 4.0 * v[col + j - 1] + v[col + j - 2]) * 0.5 * INV_DY
+                : (vcVal - v[col + j - 1]) * INV_DY;
+            } else {
+              dvdy = j < NY - 1
+                ? (-v[col + j + 2] + 4.0 * v[col + j + 1] - 3.0 * vcVal) * 0.5 * INV_DY
+                : (v[col + j + 1] - vcVal) * INV_DY;
+            }
+
+            const lap = (v[colL + j] - 2.0 * vcVal + v[colR + j]) * INV_DX2 +
+                        (v[col + j - 1] - 2.0 * vcVal + v[col + j + 1]) * INV_DY2;
+
+            vStar[col + j] = vcVal + dt * (-(ucVal * dvdx + vcVal * dvdy) + nu * lap);
+          }
+        }
+
+        applyVelocityBC(uStar, vStar, perturbTimer);
+
+        let fx = 0.0;
+        let fy = 0.0;
+        for (let i = 0; i <= NX; i++) {
+          const col = i * NY_U;
+          const mCol = i * NY;
+          for (let j = 1; j <= NY; j++) {
+            const m = maskU[mCol + j - 1];
+            if (m > 1e-6) {
+              const uOld = uStar[col + j];
+              const uNew = (1.0 - m) * uOld;
+              uStar[col + j] = uNew;
+              fx += (uOld - uNew) / dt;
+            }
+          }
+        }
+        for (let i = 1; i <= NX; i++) {
+          const col = i * NY_V;
+          const mCol = (i - 1) * (NY + 1);
+          for (let j = 0; j <= NY; j++) {
+            const m = maskV[mCol + j];
+            if (m > 1e-6) {
+              const vOld = vStar[col + j];
+              const vNew = (1.0 - m) * vOld;
+              vStar[col + j] = vNew;
+              fy += (vOld - vNew) / dt;
+            }
+          }
+        }
+        fx *= DX * DY;
+        fy *= DX * DY;
+        const dynPress = 0.5 * Uinf * Uinf * D;
+        currentCd = fx / dynPress;
+        currentCl = fy / dynPress;
+
+        applyVelocityBC(uStar, vStar, perturbTimer);
+
+        const invDt = 1.0 / dt;
+        for (let i = 0; i < NX; i++) {
+          const uL = i * NY_U;
+          const uR = (i + 1) * NY_U;
+          const vC = (i + 1) * NY_V;
+          const rCol = i * NY;
+          for (let j = 0; j < NY; j++) {
+            const div = (uStar[uR + j + 1] - uStar[uL + j + 1]) * INV_DX +
+                        (vStar[vC + j + 1] - vStar[vC + j]) * INV_DY;
+            rhs[rCol + j] = div * invDt;
+          }
+        }
+
+        const omega = 1.75;
+        const oneMinusOmega = 1.0 - omega;
+        const invDenom = 1.0 / (2.0 * (INV_DX2 + INV_DY2));
+        const maxIter = 48;
+
+        applyPressureBC();
+        for (let it = 0; it < maxIter; it++) {
+          for (let color = 0; color < 2; color++) {
+            for (let i = 1; i <= NX; i++) {
+              const pCol = i * NY_P;
+              const pL = (i - 1) * NY_P;
+              const pR = (i + 1) * NY_P;
+              const rCol = (i - 1) * NY;
+              const jStart = 1 + ((i + color) & 1);
+              for (let j = jStart; j <= NY; j += 2) {
+                const pTarget =
+                  ((p[pL + j] + p[pR + j]) * INV_DX2 +
+                    (p[pCol + j - 1] + p[pCol + j + 1]) * INV_DY2 -
+                    rhs[rCol + j - 1]) *
+                  invDenom;
+                p[pCol + j] = oneMinusOmega * p[pCol + j] + omega * pTarget;
+              }
+            }
+            applyPressureBC();
+          }
+        }
+
+        for (let i = 1; i < NX; i++) {
+          const uCol = i * NY_U;
+          const pL = i * NY_P;
+          const pR = (i + 1) * NY_P;
+          for (let j = 1; j <= NY; j++) {
+            u[uCol + j] = uStar[uCol + j] - dt * (p[pR + j] - p[pL + j]) * INV_DX;
+          }
+        }
+        for (let i = 1; i <= NX; i++) {
+          const vCol = i * NY_V;
+          const pCol = i * NY_P;
+          for (let j = 1; j < NY; j++) {
+            v[vCol + j] = vStar[vCol + j] - dt * (p[pCol + j + 1] - p[pCol + j]) * INV_DY;
+          }
+        }
+        for (let j = 1; j <= NY; j++) {
+          u[uOutBase + j] = uStar[uOutBase + j];
+        }
+        applyVelocityBC(u, v, perturbTimer);
+
+        simTime += dt;
+        updateParticles(dt);
+      }
+
+      function updateParticles(dt) {
+        for (let k = 0; k < NUM_PARTICLES; k++) {
+          const x = px[k];
+          const y = py[k];
+
+          const fi = (x - XMIN) * INV_DX - 0.5;
+          const fj = (y - YMIN) * INV_DY - 0.5;
+          const i0 = Math.max(0, Math.min(NX - 2, Math.floor(fi)));
+          const j0 = Math.max(0, Math.min(NY - 2, Math.floor(fj)));
+          const tx = Math.max(0, Math.min(1, fi - i0));
+          const ty = Math.max(0, Math.min(1, fj - j0));
+
+          const idx00 = i0 * NY + j0;
+          const idx10 = (i0 + 1) * NY + j0;
+          const idx01 = idx00 + 1;
+          const idx11 = idx10 + 1;
+
+          const uInterp =
+            (1 - tx) * (1 - ty) * uc[idx00] +
+            tx * (1 - ty) * uc[idx10] +
+            (1 - tx) * ty * uc[idx01] +
+            tx * ty * uc[idx11];
+          const vInterp =
+            (1 - tx) * (1 - ty) * vc[idx00] +
+            tx * (1 - ty) * vc[idx10] +
+            (1 - tx) * ty * vc[idx01] +
+            tx * ty * vc[idx11];
+
+          let nxPos = x + uInterp * dt;
+          let nyPos = y + vInterp * dt;
+
+          if (
+            nxPos >= XMAX - 0.1 ||
+            nxPos < XMIN ||
+            nyPos <= YMIN + 0.05 ||
+            nyPos >= YMAX - 0.05 ||
+            Math.hypot(nxPos - CX, nyPos - CY) < radius * 0.98
+          ) {
+            nxPos = XMIN + Math.random() * 0.3;
+            nyPos = YMIN + 0.15 + Math.random() * (YMAX - YMIN - 0.3);
+          }
+          px[k] = nxPos;
+          py[k] = nyPos;
+        }
+      }
+
+      function computeDerivedFields() {
+        for (let i = 0; i < NX; i++) {
+          const uL = i * NY_U;
+          const uR = (i + 1) * NY_U;
+          const vC = (i + 1) * NY_V;
+          const cCol = i * NY;
+          for (let j = 0; j < NY; j++) {
+            const uVal = 0.5 * (u[uL + j + 1] + u[uR + j + 1]);
+            const vVal = 0.5 * (v[vC + j] + v[vC + j + 1]);
+            uc[cCol + j] = uVal;
+            vc[cCol + j] = vVal;
+            speedArr[cCol + j] = Math.hypot(uVal, vVal);
+          }
+        }
+        for (let i = 0; i < NX; i++) {
+          const iL = Math.max(0, i - 1);
+          const iR = Math.min(NX - 1, i + 1);
+          const inv2dx = 1.0 / ((iR - iL) * DX);
+          for (let j = 0; j < NY; j++) {
+            const jD = Math.max(0, j - 1);
+            const jU = Math.min(NY - 1, j + 1);
+            const inv2dy = 1.0 / ((jU - jD) * DY);
+            const dvdx = (vc[iR * NY + j] - vc[iL * NY + j]) * inv2dx;
+            const dudy = (uc[i * NY + jU] - uc[i * NY + jD]) * inv2dy;
+            vort[i * NY + j] = dvdx - dudy;
+          }
+        }
+      }
+
+      function colormapDiverging(t) {
+        const c = Math.max(-1.0, Math.min(1.0, t));
+        if (c >= 0.0) {
+          const r = Math.round(16 + 239 * Math.pow(c, 0.75));
+          const g = Math.round(22 + 120 * Math.pow(c, 1.1) * (1.0 - 0.35 * c));
+          const b = Math.round(34 + 20 * (1.0 - c));
+          return [r, g, b];
+        } else {
+          const a = -c;
+          const r = Math.round(16 + 20 * (1.0 - a));
+          const g = Math.round(22 + 175 * Math.pow(a, 0.9));
+          const b = Math.round(34 + 221 * Math.pow(a, 0.7));
+          return [r, g, b];
+        }
+      }
+
+      function colormapSpeed(t) {
+        const x = Math.max(0.0, Math.min(1.0, t));
+        const r = Math.round(255 * Math.min(1.0, Math.max(0.0, -0.1 + 1.3 * x * x)));
+        const g = Math.round(255 * Math.sin(x * Math.PI * 0.82));
+        const b = Math.round(255 * (0.25 + 0.55 * Math.sin(x * Math.PI * 1.15) * (1.0 - 0.5 * x)));
+        return [r, g, b];
+      }
+
+      function renderFlow() {
+        computeDerivedFields();
+
+        const data = imgData.data;
+        const vmax = fieldMode === "vorticity" ? 3.0 * Uinf : fieldMode === "speed" ? 1.5 * Uinf : 0.6 * Uinf * Uinf;
+
+        for (let j = 0; j < NY; j++) {
+          const canvasRow = NY - 1 - j;
+          for (let i = 0; i < NX; i++) {
+            const idx = i * NY + j;
+            let rgb;
+            if (fieldMode === "vorticity") {
+              rgb = colormapDiverging(vort[idx] / vmax);
+            } else if (fieldMode === "speed") {
+              rgb = colormapSpeed(speedArr[idx] / vmax);
+            } else {
+              const pVal = p[(i + 1) * NY_P + (j + 1)];
+              rgb = colormapDiverging(pVal / vmax);
+            }
+            const pIdx = (canvasRow * NX + i) * 4;
+            data[pIdx] = rgb[0];
+            data[pIdx + 1] = rgb[1];
+            data[pIdx + 2] = rgb[2];
+            data[pIdx + 3] = 255;
+          }
+        }
+        offCtx.putImageData(imgData, 0, 0);
+
+        const w = flowCanvas.width;
+        const h = flowCanvas.height;
+        flowCtx.imageSmoothingEnabled = true;
+        flowCtx.drawImage(offCanvas, 0, 0, w, h);
+
+        const toCanvasX = (x) => ((x - XMIN) / (XMAX - XMIN)) * w;
+        const toCanvasY = (y) => ((YMAX - y) / (YMAX - YMIN)) * h;
+
+        if (showVectors) {
+          flowCtx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+          flowCtx.lineWidth = 1.0;
+          const stepI = 8;
+          const stepJ = 6;
+          const scale = 14.0 / Math.max(Uinf, 0.5);
+          flowCtx.beginPath();
+          for (let i = 4; i < NX; i += stepI) {
+            const x = XMIN + (i + 0.5) * DX;
+            for (let j = 3; j < NY; j += stepJ) {
+              const y = YMIN + (j + 0.5) * DY;
+              if (Math.hypot(x - CX, y - CY) < radius * 1.05) continue;
+              const cx0 = toCanvasX(x);
+              const cy0 = toCanvasY(y);
+              const idx = i * NY + j;
+              const dxVec = uc[idx] * scale;
+              const dyVec = -vc[idx] * scale;
+              flowCtx.moveTo(cx0, cy0);
+              flowCtx.lineTo(cx0 + dxVec, cy0 + dyVec);
+            }
+          }
+          flowCtx.stroke();
+        }
+
+        if (showParticles) {
+          flowCtx.fillStyle = "rgba(255, 255, 255, 0.78)";
+          for (let k = 0; k < NUM_PARTICLES; k++) {
+            flowCtx.fillRect(toCanvasX(px[k]) - 1, toCanvasY(py[k]) - 1, 2.2, 2.2);
+          }
+        }
+
+        const cylX = toCanvasX(CX);
+        const cylY = toCanvasY(CY);
+        const cylR = (radius / (XMAX - XMIN)) * w;
+        flowCtx.beginPath();
+        flowCtx.arc(cylX, cylY, cylR, 0, Math.PI * 2);
+        flowCtx.fillStyle = "#161b22";
+        flowCtx.fill();
+        flowCtx.lineWidth = 2.0;
+        flowCtx.strokeStyle = "#e6edf3";
+        flowCtx.stroke();
+      }
+
+      function renderChart() {
+        const w = chartCanvas.width;
+        const h = chartCanvas.height;
+        chartCtx.clearRect(0, 0, w, h);
+
+        chartCtx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+        chartCtx.lineWidth = 1;
+        const zeroY = h * 0.65;
+        chartCtx.beginPath();
+        chartCtx.moveTo(0, zeroY);
+        chartCtx.lineTo(w, zeroY);
+        chartCtx.stroke();
+
+        if (cdHist.length < 2) return;
+
+        const plotLine = (arr, color, scaleY) => {
+          chartCtx.strokeStyle = color;
+          chartCtx.lineWidth = 1.8;
+          chartCtx.beginPath();
+          for (let i = 0; i < arr.length; i++) {
+            const x = (i / (MAX_HISTORY - 1)) * w;
+            const y = zeroY - arr[i] * scaleY;
+            if (i === 0) chartCtx.moveTo(x, y);
+            else chartCtx.lineTo(x, y);
+          }
+          chartCtx.stroke();
+        };
+
+        const scaleY = h * 0.24;
+        plotLine(cdHist, "#58a6ff", scaleY);
+        plotLine(clHist, "#f0883e", scaleY);
+      }
+
+      function updateColorbarUI() {
+        if (fieldMode === "vorticity") {
+          const m = (3.0 * Uinf).toFixed(1);
+          cbMax.textContent = `+${m}`;
+          cbMin.textContent = `-${m}`;
+          cbGradient.style.background = "linear-gradient(to bottom, #ff7020, #101622, #14c5ff)";
+        } else if (fieldMode === "speed") {
+          const m = (1.5 * Uinf).toFixed(1);
+          cbMax.textContent = m;
+          cbMin.textContent = "0.0";
+          cbGradient.style.background = "linear-gradient(to bottom, #f5e625, #21918c, #24124d)";
+        } else {
+          const m = (0.6 * Uinf * Uinf).toFixed(2);
+          cbMax.textContent = `+${m}`;
+          cbMin.textContent = `-${m}`;
+          cbGradient.style.background = "linear-gradient(to bottom, #ff7020, #101622, #14c5ff)";
+        }
+      }
+
+      function resizeCanvases() {
+        const flowRect = flowCanvas.parentElement.getBoundingClientRect();
+        flowCanvas.width = Math.max(600, Math.floor(flowRect.width));
+        flowCanvas.height = Math.max(240, Math.floor(flowRect.height));
+
+        const chartRect = chartCanvas.getBoundingClientRect();
+        chartCanvas.width = Math.max(400, Math.floor(chartRect.width));
+        chartCanvas.height = Math.max(100, Math.floor(chartRect.height));
+      }
+
+      function setupEvents() {
+        btnPlayPause.addEventListener("click", () => {
+          isRunning = !isRunning;
+          btnPlayPause.textContent = isRunning ? "一時停止" : "再開";
+        });
+
+        btnPerturb.addEventListener("click", () => {
+          perturbTimer = 1.2;
+        });
+
+        btnReset.addEventListener("click", () => {
+          resetSimulation();
+          renderFlow();
+          renderChart();
+        });
+
+        const setReValue = (val) => {
+          Re = val;
+          sliderRe.value = val;
+          labelRe.textContent = val;
+          valRe.textContent = val;
+        };
+
+        sliderRe.addEventListener("input", (e) => {
+          setReValue(Number(e.target.value));
+        });
+
+        document.querySelectorAll(".btn-preset").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            setReValue(Number(btn.dataset.re));
+          });
+        });
+
+        sliderU.addEventListener("input", (e) => {
+          Uinf = Number(e.target.value);
+          labelU.textContent = Uinf.toFixed(1);
+          updateColorbarUI();
+        });
+
+        sliderR.addEventListener("input", (e) => {
+          radius = Number(e.target.value);
+          labelR.textContent = radius.toFixed(2);
+          updateCylinderMask();
+        });
+
+        sliderSpeed.addEventListener("input", (e) => {
+          stepsPerFrame = Number(e.target.value);
+          labelSpeed.textContent = stepsPerFrame;
+        });
+
+        selectField.addEventListener("change", (e) => {
+          fieldMode = e.target.value;
+          updateColorbarUI();
+          renderFlow();
+        });
+
+        chkParticles.addEventListener("change", (e) => {
+          showParticles = e.target.checked;
+          if (!isRunning) renderFlow();
+        });
+
+        chkVectors.addEventListener("change", (e) => {
+          showVectors = e.target.checked;
+          if (!isRunning) renderFlow();
+        });
+
+        window.addEventListener("resize", () => {
+          resizeCanvases();
+          renderFlow();
+          renderChart();
+        });
+      }
+
+      let frameCount = 0;
+      let lastFpsTime = performance.now();
+      let sampleCounter = 0;
+
+      function loop(now) {
+        if (isRunning) {
+          for (let s = 0; s < stepsPerFrame; s++) {
+            stepSimulation();
+          }
+          sampleCounter++;
+          if (sampleCounter % 2 === 0) {
+            cdHist.push(currentCd);
+            clHist.push(currentCl);
+            if (cdHist.length > MAX_HISTORY) {
+              cdHist.shift();
+              clHist.shift();
+            }
+          }
+
+          renderFlow();
+          renderChart();
+
+          valTime.textContent = simTime.toFixed(2);
+          valCd.textContent = currentCd.toFixed(3);
+          valCl.textContent = (currentCl >= 0 ? "+" : "") + currentCl.toFixed(3);
+        }
+
+        frameCount++;
+        if (now - lastFpsTime >= 500) {
+          const fps = Math.round((frameCount * 1000) / (now - lastFpsTime));
+          valFps.textContent = `${fps} FPS`;
+          frameCount = 0;
+          lastFpsTime = now;
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      resizeCanvases();
+      setupEvents();
+      updateColorbarUI();
+      resetSimulation();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
