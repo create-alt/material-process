@@ -1,0 +1,2741 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D 風車まわりの流れ — 遺伝的アルゴリズムによる形状最適化つきシミュレータ</title>
+  <style>
+    :root {
+      --bg-main: #0d1117;
+      --bg-panel: #161b22;
+      --bg-card: #1c222b;
+      --border-color: #30363d;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --accent: #388bfd;
+      --accent-hover: #58a6ff;
+      --danger: #da3633;
+      --cd-color: #58a6ff;
+      --cl-color: #f0883e;
+      --cm-color: #3fb950;
+      --lam-color: #d2a8ff;
+      --cp-color: #3fb950;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .app-container {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+    }
+
+    .header-title h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: 0.01em; }
+    .header-title .subtitle { font-size: 0.82rem; color: var(--text-secondary); }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      padding: 7px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s;
+      color: var(--text-primary);
+      background: var(--bg-card);
+    }
+    .btn:hover { border-color: var(--text-secondary); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-secondary:hover { background: #28313d; }
+    .btn-danger { background: rgba(218, 54, 51, 0.15); border-color: rgba(248, 81, 73, 0.4); color: #ff7b72; }
+    .btn-danger:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+    .main-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      .main-layout { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .canvas-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+    .canvas-wrapper {
+      position: relative;
+      background: #000;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      overflow: hidden;
+      aspect-ratio: 2.5 / 1;
+    }
+    #flow-canvas { width: 100%; height: 100%; display: block; }
+
+    .stats-overlay {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 14px;
+      max-width: calc(100% - 80px);
+      padding: 6px 12px;
+      background: rgba(13, 17, 23, 0.78);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      pointer-events: none;
+    }
+    .stat-item { display: flex; flex-direction: column; }
+    .stat-label { font-size: 0.7rem; color: var(--text-secondary); white-space: nowrap; }
+    .stat-value { font-family: var(--mono); font-weight: 600; color: var(--text-primary); }
+
+    .alert-overlay {
+      position: absolute;
+      left: 12px;
+      bottom: 10px;
+      padding: 5px 12px;
+      background: rgba(218, 54, 51, 0.85);
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      pointer-events: none;
+      display: none;
+    }
+    .alert-overlay.show { display: block; }
+
+    .colorbar-overlay {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 6px;
+      background: rgba(13, 17, 23, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      pointer-events: none;
+    }
+    .colorbar-gradient { width: 12px; flex: 1; margin: 4px 0; border-radius: 3px; }
+
+    .chart-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+    @media (max-width: 760px) { .chart-row { grid-template-columns: minmax(0, 1fr); } }
+
+    .chart-wrapper {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 14px;
+      min-width: 0;
+    }
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .legend-cd { color: var(--cd-color); font-weight: 600; }
+    .legend-cl { color: var(--cl-color); font-weight: 600; }
+    .legend-cm { color: var(--cm-color); font-weight: 600; }
+    .legend-lam { color: var(--lam-color); font-weight: 600; }
+    .fps-badge {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      background: var(--bg-card);
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+      white-space: nowrap;
+    }
+    .chart-canvas { width: 100%; height: 150px; display: block; }
+
+    .measure-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+      gap: 8px;
+    }
+    .measure-cell {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 6px 10px;
+    }
+    .measure-cell .m-label { font-size: 0.7rem; color: var(--text-secondary); }
+    .measure-cell .m-value { font-family: var(--mono); font-weight: 600; font-size: 0.95rem; }
+
+    .control-panel { display: flex; flex-direction: column; gap: 14px; }
+    .control-group {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .control-group h2 {
+      font-size: 0.92rem;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 6px;
+    }
+    .control-item { display: flex; flex-direction: column; gap: 4px; }
+    .control-label { display: flex; justify-content: space-between; font-size: 0.84rem; }
+    .control-val { font-family: var(--mono); color: var(--accent-hover); font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .range-hints { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-secondary); }
+    .preset-row { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+    .btn-preset {
+      flex: 1 1 30%;
+      padding: 5px 6px;
+      font-size: 0.74rem;
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn-preset:hover { color: var(--text-primary); border-color: var(--accent); }
+    .btn-preset.active { color: #fff; border-color: var(--accent); background: rgba(56, 139, 253, 0.25); }
+    .block-label { font-size: 0.84rem; }
+    .select-input {
+      width: 100%;
+      padding: 7px 10px;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .checkbox-item { flex-direction: row; align-items: center; gap: 8px; font-size: 0.85rem; cursor: pointer; }
+    .checkbox-item input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+    .hint { font-size: 0.72rem; color: var(--text-secondary); }
+    .is-disabled { opacity: 0.4; }
+    .info-box .equation {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      background: var(--bg-card);
+      padding: 6px 8px;
+      border-radius: 5px;
+      border-left: 3px solid var(--accent);
+    }
+    .info-desc { font-size: 0.78rem; color: var(--text-secondary); }
+
+    /* ---- 遺伝的アルゴリズム（GA）モード ---- */
+    .btn-ga { background: rgba(63, 185, 80, 0.15); border-color: rgba(63, 185, 80, 0.5); color: #56d364; }
+    .btn-ga:hover { background: rgba(63, 185, 80, 0.3); border-color: #3fb950; }
+    .btn-ga.active { background: #238636; border-color: #2ea043; color: #fff; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .ga-panel {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--bg-panel);
+      border: 1px solid rgba(63, 185, 80, 0.45);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    body.ga-mode .ga-panel { display: flex; }
+    .ga-panel h2 { font-size: 0.98rem; font-weight: 600; }
+    .ga-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; }
+    .ga-field { display: flex; flex-direction: column; gap: 3px; font-size: 0.76rem; color: var(--text-secondary); }
+    .ga-field .select-input { padding: 5px 8px; font-size: 0.82rem; }
+    .ga-checks { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+    .ga-checks .checkbox-item { display: flex; }
+    .ga-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .ga-progress { height: 6px; background: var(--bg-card); border-radius: 3px; overflow: hidden; }
+    .ga-progress > div { height: 100%; width: 0; background: #3fb950; transition: width 0.2s; }
+    .ga-status { font-size: 0.8rem; font-family: var(--mono); color: var(--text-primary); }
+    .ga-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
+    @media (max-width: 760px) { .ga-body { grid-template-columns: minmax(0, 1fr); } }
+    .ga-box { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+    .ga-box .chart-header { margin-bottom: 4px; }
+    #ga-chart { width: 100%; height: 190px; display: block; }
+    .legend-best { color: #58a6ff; font-weight: 600; }
+    .legend-mean { color: #f0883e; font-weight: 600; }
+    .ga-best { display: flex; gap: 12px; align-items: flex-start; }
+    .ga-best canvas { width: 170px; height: 170px; flex: none; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px; }
+    .ga-best-info { font-size: 0.78rem; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .ga-best-info .ga-k { color: var(--text-secondary); }
+    .ga-best-info b { font-family: var(--mono); font-weight: 600; }
+    .ga-genes { font-family: var(--mono); font-size: 0.68rem; color: var(--text-secondary); line-height: 1.5; overflow-wrap: anywhere; }
+    .ga-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+    .ga-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      padding: 4px 4px 3px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font: inherit;
+      cursor: pointer;
+    }
+    .ga-card:hover { border-color: var(--accent); }
+    .ga-card.best { border-color: #3fb950; box-shadow: 0 0 0 1px #3fb950 inset; }
+    .ga-card.pending canvas { opacity: 0.55; }
+    .ga-card canvas { width: 100%; aspect-ratio: 1; display: block; }
+    .ga-card .ga-rank { position: absolute; top: 3px; left: 6px; font-size: 0.64rem; color: var(--text-secondary); }
+    .ga-card .ga-fit { font-family: var(--mono); font-size: 0.68rem; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="header">
+      <div class="header-title">
+        <h1>2D 風車まわりの流れシミュレータ ＋ 遺伝的アルゴリズムによる形状最適化</h1>
+        <span class="subtitle">非圧縮性 Navier–Stokes 方程式（スタガード格子・Fractional Step 法・回転/移動する埋め込み境界法）— 垂直軸風車を軸方向から見た断面</span>
+      </div>
+      <div class="header-actions">
+        <button id="btn-ga" class="btn btn-ga" title="遺伝的アルゴリズムで、表面の細かな形状まで含めて風車の形を最適化します">GA 形状最適化モード</button>
+        <button id="btn-play-pause" class="btn btn-primary">一時停止</button>
+        <button id="btn-perturb" class="btn btn-secondary" title="流入に微小な非対称摂動を加えて渦放出を促します">渦トリガー</button>
+        <button id="btn-reset" class="btn btn-danger">リセット</button>
+      </div>
+    </header>
+
+    <main class="main-layout">
+      <section class="canvas-panel">
+        <div class="canvas-wrapper">
+          <canvas id="flow-canvas"></canvas>
+          <div class="colorbar-overlay">
+            <span id="cb-max">+4.0</span>
+            <div class="colorbar-gradient" id="cb-gradient"></div>
+            <span id="cb-min">-4.0</span>
+          </div>
+          <div class="stats-overlay">
+            <div class="stat-item"><span class="stat-label">時刻 t*</span><span id="val-time" class="stat-value">0.00</span></div>
+            <div class="stat-item"><span class="stat-label">Re</span><span id="val-re" class="stat-value">200</span></div>
+            <div class="stat-item"><span class="stat-label">抗力係数 C<sub>D</sub></span><span id="val-cd" class="stat-value">0.000</span></div>
+            <div class="stat-item"><span class="stat-label">揚力係数 C<sub>L</sub></span><span id="val-cl" class="stat-value">+0.000</span></div>
+            <div class="stat-item"><span class="stat-label">周速比 λ=ΩR/U</span><span id="val-lam" class="stat-value">+0.000</span></div>
+            <div class="stat-item"><span class="stat-label">出力係数 C<sub>P</sub></span><span id="val-cp" class="stat-value">+0.000</span></div>
+          </div>
+          <div class="alert-overlay" id="alert-overlay"></div>
+        </div>
+
+        <section class="ga-panel" id="ga-panel" aria-label="遺伝的アルゴリズムによる形状最適化">
+          <h2>遺伝的アルゴリズム（GA）で風車の形を最適化</h2>
+          <p class="hint">
+            <strong>円から出発</strong>して、輪郭の制御点（半径と周方向のずれ）を遺伝子として少しずつ変形させ、たくさんの形を実際に流れの中に置いて、<strong>回転しやすい</strong>形どうしを掛け合わせていきます。
+            回転しやすさ ＝ 静止状態から無負荷で自由回転させ、評価時間のあいだに正味で回った角度を平均の周速比 |λ| に直した値（早く回り始め、速く回るほど大きい）。
+            評価は<strong>右のパネルで今設定されている条件</strong>（Re・U<sub>∞</sub>・半径 R・密度比・導風板の有無）で行います。表面の凹凸を格子で表せるように、このモードを最初に開いたとき半径を R = 0.8 にします。
+          </p>
+          <div class="ga-settings">
+            <label class="ga-field">出発点（形の表し方）
+              <select id="ga-genome" class="select-input">
+                <option value="outline" selected>円から出発（輪郭を変形）</option>
+                <option value="blade">サボニウス型から出発（翼の中心線＋表面）</option>
+              </select>
+            </label>
+            <label class="ga-field">目的（適応度）
+              <select id="ga-objective" class="select-input">
+                <option value="spin" selected>回転しやすさ（無負荷）</option>
+                <option value="power">発電出力 C_P を最大に</option>
+                <option value="power_per_load">出力 ÷ 支持にかかる力 を最大に</option>
+              </select>
+            </label>
+            <label class="ga-field">個体数（1 世代の形の数）
+              <select id="ga-pop" class="select-input">
+                <option value="8">8</option><option value="12">12</option><option value="16" selected>16</option><option value="24">24</option><option value="32">32</option>
+              </select>
+            </label>
+            <label class="ga-field">世代数
+              <select id="ga-gen" class="select-input">
+                <option value="4">4</option><option value="8" selected>8</option><option value="14">14</option><option value="20">20</option><option value="30">30</option>
+              </select>
+            </label>
+            <label class="ga-field">1 個体の評価時間
+              <select id="ga-time" class="select-input">
+                <option value="20">短い（t* = 20、粗い）</option>
+                <option value="40" selected>標準（t* = 40）</option>
+                <option value="60">長い（t* = 60）</option>
+              </select>
+            </label>
+            <label class="ga-field">評価に使う格子
+              <select id="ga-grid" class="select-input">
+                <option value="1" selected>標準（Δx = 0.0625）</option>
+                <option value="2">高精細（Δx = 0.03125、約 8 倍遅い）</option>
+              </select>
+            </label>
+            <label class="ga-field">乱数のシード
+              <input id="ga-seed" class="select-input" type="number" min="1" max="99999" step="1" value="1">
+            </label>
+          </div>
+          <div class="ga-checks">
+            <label class="control-item checkbox-item"><input type="checkbox" id="ga-opt-surface" checked><span>表面の細かな形状も最適化（制御点を 2 倍に）</span></label>
+            <label class="control-item checkbox-item"><input type="checkbox" id="ga-opt-blades" checked><span>対称（翼）の数も最適化（2〜4）</span></label>
+            <label class="control-item checkbox-item"><input type="checkbox" id="ga-opt-load" checked><span>発電機の負荷も最適化（発電出力が目的のとき）</span></label>
+            <label class="control-item checkbox-item"><input type="checkbox" id="ga-auto-apply" checked><span>最良の形を自動で上の流れに置く</span></label>
+          </div>
+          <div class="ga-actions">
+            <button id="ga-start" class="btn btn-primary">最適化を開始</button>
+            <button id="ga-stop" class="btn btn-danger" disabled>停止</button>
+            <button id="ga-apply" class="btn btn-secondary" disabled>最良の形を流れに置く</button>
+            <button id="ga-export" class="btn btn-secondary" disabled>形状を保存 (JSON)</button>
+            <button id="ga-import" class="btn btn-secondary">形状を読み込む</button>
+            <input id="ga-file" type="file" accept=".json,application/json" hidden>
+            <span class="hint">流れの計算回数: <span id="ga-evals">--</span>（1 回あたり数十秒。CPU のコア数だけ並列に進みます）</span>
+          </div>
+          <div class="ga-progress"><div id="ga-progress-bar"></div></div>
+          <div class="ga-status" id="ga-status">未実行</div>
+          <div class="ga-body">
+            <div class="ga-box">
+              <div class="chart-header">
+                <span>世代ごとの適応度（<span class="legend-best">― 最良</span> / <span class="legend-mean">― 平均</span> / ・各個体 / ┄ 出発点の形）</span>
+              </div>
+              <canvas id="ga-chart"></canvas>
+            </div>
+            <div class="ga-box">
+              <div class="chart-header"><span>これまでの最良の形（灰色の板は導風板）</span></div>
+              <div class="ga-best">
+                <canvas id="ga-best-canvas"></canvas>
+                <div class="ga-best-info" id="ga-best-info"></div>
+              </div>
+            </div>
+          </div>
+          <div class="chart-header" style="margin-bottom:0"><span>いまの世代の個体（成績順。★ = 前の世代から残したエリート。クリックするとその形を上の流れに置きます）</span></div>
+          <div class="ga-gallery" id="ga-gallery"></div>
+        </section>
+
+        <div class="chart-row">
+          <div class="chart-wrapper">
+            <div class="chart-header">
+              <span>流体力係数（<span class="legend-cd">― C<sub>D</sub> 抗力</span> / <span class="legend-cl">― C<sub>L</sub> 揚力</span> / <span class="legend-cm">― C<sub>M</sub> トルク</span>）</span>
+              <span id="val-fps" class="fps-badge">-- FPS</span>
+            </div>
+            <canvas id="force-chart" class="chart-canvas"></canvas>
+          </div>
+          <div class="chart-wrapper">
+            <div class="chart-header">
+              <span>風車の動き（<span class="legend-lam">― 周速比 λ</span> / <span class="legend-cm">― 出力係数 C<sub>P</sub></span> / <span class="legend-cl">― 支持変位 |δ|/D（上限 2）</span>）</span>
+              <span id="val-dt" class="fps-badge">Δt --</span>
+            </div>
+            <canvas id="motion-chart" class="chart-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-wrapper">
+          <div class="chart-header"><span>計測値（直近 <span id="val-window">20</span> 無次元時間の統計。t* = tU<sub>∞</sub>/D、D = 2R）</span></div>
+          <div class="measure-grid">
+            <div class="measure-cell"><div class="m-label">平均 C<sub>D</sub></div><div class="m-value" id="m-cd">--</div></div>
+            <div class="measure-cell"><div class="m-label">C<sub>L</sub> 平均 / 振幅</div><div class="m-value" id="m-cl">--</div></div>
+            <div class="measure-cell"><div class="m-label">C<sub>L</sub> 周波数 St=fD/U</div><div class="m-value" id="m-st">--</div></div>
+            <div class="measure-cell"><div class="m-label">平均 周速比 λ</div><div class="m-value" id="m-lam">--</div></div>
+            <div class="measure-cell"><div class="m-label">平均 C<sub>P</sub>（発電出力）</div><div class="m-value" id="m-cp">--</div></div>
+            <div class="measure-cell"><div class="m-label">荷重 |F| / 破断荷重</div><div class="m-value" id="m-f">--</div></div>
+            <div class="measure-cell"><div class="m-label">飛ばされた回数</div><div class="m-value" id="m-blown">0</div></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="control-panel">
+        <div class="control-group">
+          <h2>流れのパラメータ</h2>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-re">レイノルズ数 Re = U<sub>∞</sub>D/ν</label>
+              <span id="label-re" class="control-val">200</span>
+            </div>
+            <input type="range" id="slider-re" min="5" max="400" step="1" value="200">
+            <div class="range-hints"><span>5 (粘性支配)</span><span>400</span></div>
+            <div class="preset-row">
+              <button class="btn-preset re-preset" data-re="15">Re=15</button>
+              <button class="btn-preset re-preset" data-re="50">Re=50</button>
+              <button class="btn-preset re-preset" data-re="100">Re=100</button>
+              <button class="btn-preset re-preset" data-re="200">Re=200</button>
+              <button class="btn-preset re-preset" data-re="400">Re=400</button>
+            </div>
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-u">流入速度 U<sub>∞</sub></label>
+              <span id="label-u" class="control-val">1.0</span>
+            </div>
+            <input type="range" id="slider-u" min="0.4" max="1.8" step="0.1" value="1.0">
+            <div class="hint">Re を固定したまま U<sub>∞</sub> を変えると流れの形は相似（力は U<sub>∞</sub>² に比例）。</div>
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-speed">計算速度 (steps/frame)</label>
+              <span id="label-speed" class="control-val">6</span>
+            </div>
+            <input type="range" id="slider-speed" min="1" max="16" step="1" value="6">
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h2>風車（物体）の形状</h2>
+          <div class="control-item">
+            <div class="preset-row" style="margin-top:0">
+              <button class="btn-preset shape-preset" data-shape="savonius">サボニウス型(2枚)</button>
+              <button class="btn-preset shape-preset" data-shape="three">3枚バケット型</button>
+              <button class="btn-preset shape-preset" data-shape="multi">多翼型(6枚)</button>
+              <button class="btn-preset shape-preset" data-shape="paddle">十字パドル型</button>
+              <button class="btn-preset shape-preset" data-shape="plate">平板</button>
+              <button class="btn-preset shape-preset" data-shape="cylinder">円筒(比較用)</button>
+              <button class="btn-preset shape-preset" data-shape="gabest" title="円から出発した遺伝的アルゴリズムで求めた、回転しやすい形（R = 0.8、導風板つき、無負荷）">GA 最適形状</button>
+              <button class="btn-preset shape-preset" data-shape="freeform" title="GA が出発点にする基準形状。自由形状の遺伝子でサボニウス型を表したもの">自由形状(基準)</button>
+            </div>
+          </div>
+          <div class="control-item" id="item-blades">
+            <div class="control-label">
+              <label for="slider-blades">翼の枚数 N</label>
+              <span id="label-blades" class="control-val">2</span>
+            </div>
+            <input type="range" id="slider-blades" min="2" max="6" step="1" value="2">
+          </div>
+          <div class="control-item" id="item-camber">
+            <div class="control-label">
+              <label for="slider-camber">翼の反り（0=直線, 1=半円バケット）</label>
+              <span id="label-camber" class="control-val">1.00</span>
+            </div>
+            <input type="range" id="slider-camber" min="0" max="1" step="0.05" value="1">
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-r">サイズ: ロータ半径 R（D = 2R）</label>
+              <span id="label-r" class="control-val">0.60</span>
+            </div>
+            <input type="range" id="slider-r" min="0.40" max="1.00" step="0.05" value="0.60">
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-angle">向き: 取付角 θ [deg]</label>
+              <span id="label-angle" class="control-val">0</span>
+            </div>
+            <input type="range" id="slider-angle" min="0" max="355" step="5" value="0">
+            <div class="hint">回転を「固定」にすると、この角度で静止した物体まわりの流れになります。</div>
+          </div>
+          <label class="control-item checkbox-item">
+            <input type="checkbox" id="chk-deflector" checked>
+            <span>導風板を置く（戻り側の翼を風から隠す）</span>
+          </label>
+          <div class="hint">導風板なしの風車は、この Re 範囲では回り続けられず「つり合い角」のまわりで揺れるだけになります。</div>
+        </div>
+
+        <div class="control-group">
+          <h2>風車の動き</h2>
+          <div class="control-item">
+            <label for="select-rot" class="block-label">回転</label>
+            <select id="select-rot" class="select-input">
+              <option value="free" selected>自由回転（流れのトルクで回る）</option>
+              <option value="fixed">固定（回らない）</option>
+              <option value="driven">強制回転（周速比を指定）</option>
+            </select>
+          </div>
+          <div class="control-item" id="item-load">
+            <div class="control-label">
+              <label for="slider-load">発電機の負荷 c（負荷トルク = cΩ）</label>
+              <span id="label-load" class="control-val">0.05</span>
+            </div>
+            <input type="range" id="slider-load" min="0" max="1" step="0.01" value="0.05">
+            <button id="btn-kick" class="btn-preset" title="自由回転中のロータに周速比 0.6 相当の初速を与えます">はずみを付ける（λ = +0.6 の初速）</button>
+          </div>
+          <div class="control-item" id="item-lambda">
+            <div class="control-label">
+              <label for="slider-lambda">強制回転の周速比 λ</label>
+              <span id="label-lambda" class="control-val">+0.50</span>
+            </div>
+            <input type="range" id="slider-lambda" min="-2" max="2" step="0.1" value="0.5">
+          </div>
+          <div class="control-item">
+            <div class="control-label">
+              <label for="slider-density">風車の重さ（密度比 ρ<sub>s</sub>/ρ<sub>f</sub>）</label>
+              <span id="label-density" class="control-val">10</span>
+            </div>
+            <input type="range" id="slider-density" min="2" max="30" step="1" value="10">
+          </div>
+          <div class="control-item">
+            <label for="select-mount" class="block-label">支持（タワー・軸受）</label>
+            <select id="select-mount" class="select-input">
+              <option value="fixed" selected>剛支持（位置は動かない）</option>
+              <option value="spring">ばね支持（流体力で揺れる）</option>
+              <option value="free">支持なし（流れに飛ばされる）</option>
+            </select>
+          </div>
+          <div class="control-item" id="item-stiff">
+            <div class="control-label">
+              <label for="slider-stiff">ばね剛性 k</label>
+              <span id="label-stiff" class="control-val">10.0</span>
+            </div>
+            <input type="range" id="slider-stiff" min="0.5" max="40" step="0.5" value="10">
+          </div>
+          <div class="control-item" id="item-fmax">
+            <div class="control-label">
+              <label for="slider-fmax">支持の破断荷重 F<sub>max</sub></label>
+              <span id="label-fmax" class="control-val">∞</span>
+            </div>
+            <input type="range" id="slider-fmax" min="0.5" max="8.5" step="0.5" value="8.5">
+            <div class="hint">荷重 |F| がこの値を超えると支持が壊れ、風車が下流へ飛ばされます（右端で ∞ ＝壊れない）。</div>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h2>可視化設定</h2>
+          <div class="control-item">
+            <label for="select-field" class="block-label">カラーマップ表示量</label>
+            <select id="select-field" class="select-input">
+              <option value="vorticity" selected>渦度 ωz</option>
+              <option value="speed">流速大きさ |u|</option>
+              <option value="pressure">圧力場 p</option>
+            </select>
+          </div>
+          <div class="control-item">
+            <label for="select-grid" class="block-label">格子解像度</label>
+            <select id="select-grid" class="select-input">
+              <option value="320" selected>標準 320 × 128（Δx = 0.0625）</option>
+              <option value="640">高精細 640 × 256（Δx = 0.03125、重い）</option>
+            </select>
+          </div>
+          <label class="control-item checkbox-item">
+            <input type="checkbox" id="chk-particles" checked>
+            <span>トレーサー粒子を表示</span>
+          </label>
+          <label class="control-item checkbox-item">
+            <input type="checkbox" id="chk-vectors">
+            <span>速度ベクトルを表示</span>
+          </label>
+        </div>
+
+        <div class="control-group info-box">
+          <h2>支配方程式とモデル</h2>
+          <p class="equation">∂<b>u</b>/∂t + (<b>u</b>·∇)<b>u</b> = −∇p + (1/Re)∇²<b>u</b> + <b>f</b><sub>IB</sub></p>
+          <p class="equation">∇·<b>u</b> = 0</p>
+          <p class="equation">I dΩ/dt = T<sub>流体</sub> − cΩ,　m d<b>V</b>/dt = <b>F</b><sub>流体</sub> − k<b>δ</b></p>
+          <p class="info-desc">
+            2 次元計算なので、風車は<strong>回転軸に垂直な断面</strong>（サボニウス型などの垂直軸風車を真上から見た図）として表現しています。
+            翼の凹面は風を受け止めて大きな抗力を、凸面は小さな抗力を受けるため、その差がトルクになり反時計回りに回ります。
+            翼表面での境界層剥離が後流の渦を作り、後流の低圧が抗力（圧力抵抗）になります。
+          </p>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    // ==SIM-CORE-BEGIN==
+    /**
+     * 2 次元非圧縮性 Navier–Stokes ソルバ（DOM 非依存の計算コア）
+     *   - スタガード (MAC) 格子、Fractional Step（射影）法
+     *   - 移流: 2 次精度風上差分 + 2 次 Adams–Bashforth、粘性: 2 次中心差分（陽的 Euler）
+     *   - 圧力ポアソン方程式: y 方向 DCT + x 方向三重対角（Thomas 法）による直接解法
+     *   - 物体: Direct Forcing 埋め込み境界法。回転・並進する剛体（風車ロータ）に対応
+     * 元の円筒シミュレータ (dir1) の配列レイアウト・境界条件・流体力の定義を踏襲している。
+     * NY は 2 のべき乗であること（FFT ベースの DCT を使うため）。
+     * opts.xmax で計算領域の下流端を変えられる（GA の形状評価では短い領域を使って計算を速くする）。
+     */
+    function createSim(NX, NY, opts) {
+      "use strict";
+      const XMIN = -4.0, XMAX = (opts && opts.xmax) || 16.0, YMIN = -4.0, YMAX = 4.0;
+      const DX = (XMAX - XMIN) / NX;
+      const DY = (YMAX - YMIN) / NY;
+      const INV_DX = 1.0 / DX, INV_DY = 1.0 / DY;
+      const INV_DX2 = INV_DX * INV_DX, INV_DY2 = INV_DY * INV_DY;
+      const NYU = NY + 2, NYV = NY + 1, NYP = NY + 2;
+      const EPS = 0.65 * DX;            // マスク関数の遷移幅
+      const DT_MAX = 0.012;
+      const PERTURB_TIME = 1.2;
+
+      // ---- パラメータ（UI から書き換える） ----
+      const P = {
+        Re: 200, Uinf: 1.0,
+        shape: "rotor",        // "rotor" | "cylinder" | "custom"（自由形状。custom に形状を入れる）
+        custom: null,
+        nBlades: 2, camber: 1.0, radius: 0.6, thickness: 0.14,
+        rotMode: "free",       // "fixed" | "free" | "driven"
+        lambdaSet: 0.5,        // 強制回転時の周速比
+        load: 0.05,            // 発電機負荷係数 c  (T_load = c * Omega)
+        density: 10,           // 密度比 rho_s / rho_f
+        deflector: true,       // 導風板（戻り側の翼を風から隠す固定板）
+        defA: [-1.75, 1.3], defB: [-1.1, 0.15],   // 導風板の両端（ロータ半径 R を単位とした位置）
+        mount: "fixed",        // "fixed" | "spring" | "free"
+        stiff: 10, fmax: Infinity,
+        particles: true,
+      };
+
+      // ---- 状態 ----
+      const S = {
+        t: 0, tStar: 0, dt: 0, steps: 0,
+        theta: 0, omega: 0, xc: 0, yc: 0, vx: 0, vy: 0,
+        angle: 0,                      // 回転角の積算値（何回転したかを数える。theta は ±π に折り返す）
+        broken: false, blown: 0, graceUntil: 3,
+        fx: 0, fy: 0, tq: 0,           // 瞬時の流体力（有次元, rho = 1）
+        cd: 0, cl: 0, cm: 0,           // 瞬時の係数
+        cdF: 0, clF: 0, cmF: 0, fMag: 0, // 表示用に平滑化した値
+        perturb: PERTURB_TIME, umax: 1, vmax: 0, maxDiv: 0,
+      };
+
+      // ---- 形状から決まる量 ----
+      const G = {
+        h: 0, hub: 0, ax: 0, bx: 0, arc: false, mx: 0, cy: 0, rho: 0, alpha: 0, cosN: [], sinN: [], area: 1, inertia: 1,
+        // 自由形状（P.shape === "custom"）: 物体座標での符号付き距離の表と、描画用の輪郭
+        tab: null, tabN: 0, tabL: 0, tabInv: 0, tabKey: "", outline: null,
+      };
+
+      const u = new Float64Array((NX + 1) * NYU);
+      const v = new Float64Array((NX + 2) * NYV);
+      const us = new Float64Array((NX + 1) * NYU);
+      const vs = new Float64Array((NX + 2) * NYV);
+      let au = new Float64Array((NX + 1) * NYU), auOld = new Float64Array((NX + 1) * NYU);
+      let av = new Float64Array((NX + 2) * NYV), avOld = new Float64Array((NX + 2) * NYV);
+      const p = new Float64Array((NX + 2) * NYP);
+      const rhs = new Float64Array(NX * NY);
+      const maskU = new Float64Array((NX + 1) * NY);
+      const maskV = new Float64Array(NX * (NY + 1));
+      const maskU2 = new Float64Array((NX + 1) * NY);   // 導風板（静止物体）用
+      const maskV2 = new Float64Array(NX * (NY + 1));
+      const bb2 = { i0: 1, i1: 0, j0: 0, j1: -1 };
+      const uc = new Float64Array(NX * NY), vc = new Float64Array(NX * NY);
+      const vort = new Float64Array(NX * NY), speedArr = new Float64Array(NX * NY);
+      let hasHist = false, dtOld = 0;
+      const bb = { i0: 1, i1: 0, j0: 0, j1: -1 };   // マスクが非ゼロになり得る範囲
+
+      const NUM_PARTICLES = Math.round(450 * NX / 240);
+      const px = new Float64Array(NUM_PARTICLES), py = new Float64Array(NUM_PARTICLES);
+
+      // ================= 高速コサイン変換 (FFT ベース) =================
+      // 長さ NY の DCT-II を、長さ NY/2 の複素 FFT 1 回で計算する（Makhoul の方法 + 実数列 FFT の半長化）。
+      const LOG2N = Math.round(Math.log2(NY));
+      if ((1 << LOG2N) !== NY || NY < 8) throw new Error("NY must be a power of two");
+      const M = NY >> 1, LOG2M = LOG2N - 1;
+      const zr = new Float64Array(M), zi = new Float64Array(M);
+      const vr = new Float64Array(NY), vi = new Float64Array(NY);
+      const rev = new Uint16Array(M);
+      for (let i = 0; i < M; i++) {
+        let r = 0;
+        for (let b = 0; b < LOG2M; b++) if (i & (1 << b)) r |= 1 << (LOG2M - 1 - b);
+        rev[i] = r;
+      }
+      // 各ステージの回転因子を連続に並べたテーブル（長さ len のステージは位置 len/2 から len/2 個）
+      const stC = new Float64Array(M), stS = new Float64Array(M);
+      for (let len = 2; len <= M; len <<= 1) {
+        const half = len >> 1;
+        for (let k = 0; k < half; k++) { stC[half + k] = Math.cos((2 * Math.PI * k) / len); stS[half + k] = Math.sin((2 * Math.PI * k) / len); }
+      }
+      const wC = new Float64Array(M), wS = new Float64Array(M);       // exp(-2 pi i k / NY)
+      for (let k = 0; k < M; k++) { wC[k] = Math.cos((2 * Math.PI * k) / NY); wS[k] = Math.sin((2 * Math.PI * k) / NY); }
+      const hwC = new Float64Array(NY), hwS = new Float64Array(NY);   // exp(-i pi k / (2 NY))
+      for (let k = 0; k < NY; k++) { hwC[k] = Math.cos((Math.PI * k) / (2 * NY)); hwS[k] = Math.sin((Math.PI * k) / (2 * NY)); }
+      // 並べ替え v[n] = x[2n], v[NY-1-n] = x[2n+1] と z[m] = v[2m] + i v[2m+1] をまとめた添字表
+      const idxE = new Uint16Array(M), idxO = new Uint16Array(M);
+      const vToX = (q) => (q < M ? 2 * q : 2 * (NY - 1 - q) + 1);
+      for (let m = 0; m < M; m++) { idxE[m] = vToX(2 * m); idxO[m] = vToX(2 * m + 1); }
+
+      function fftM(sign) {          // 長さ M の複素 FFT（sign = -1: 順, +1: 逆。正規化なし）
+        for (let i = 0; i < M; i++) {
+          const r = rev[i];
+          if (i < r) { let t = zr[i]; zr[i] = zr[r]; zr[r] = t; t = zi[i]; zi[i] = zi[r]; zi[r] = t; }
+        }
+        for (let i = 0; i < M; i += 2) {
+          const ar = zr[i], ai = zi[i], br = zr[i + 1], bi = zi[i + 1];
+          zr[i] = ar + br; zi[i] = ai + bi; zr[i + 1] = ar - br; zi[i + 1] = ai - bi;
+        }
+        for (let len = 4; len <= M; len <<= 1) {
+          const half = len >> 1;
+          for (let i = 0; i < M; i += len) {
+            for (let k = 0; k < half; k++) {
+              const wr = stC[half + k], wi = sign * stS[half + k];
+              const a = i + k, b = a + half;
+              const br = zr[b], bi = zi[b];
+              const xr = br * wr - bi * wi, xi = br * wi + bi * wr;
+              zr[b] = zr[a] - xr; zi[b] = zi[a] - xi;
+              zr[a] += xr; zi[a] += xi;
+            }
+          }
+        }
+      }
+      // X[k] = sum_n x[n] cos(pi (n + 1/2) k / NY)   (arr[off .. off+NY) をその場で変換)
+      function dct2(arr, off) {
+        for (let m = 0; m < M; m++) { zr[m] = arr[off + idxE[m]]; zi[m] = arr[off + idxO[m]]; }
+        fftM(-1);
+        for (let k = 0; k < M; k++) {
+          const k2 = k === 0 ? 0 : M - k;
+          const a = zr[k], b = zi[k], c = zr[k2], d = zi[k2];
+          const er = 0.5 * (a + c), ei = 0.5 * (b - d), or = 0.5 * (b + d), oi = -0.5 * (a - c);
+          const tr = or * wC[k] + oi * wS[k], ti = oi * wC[k] - or * wS[k];
+          arr[off + k] = (er + tr) * hwC[k] + (ei + ti) * hwS[k];
+          arr[off + k + M] = (er - tr) * hwC[k + M] + (ei - ti) * hwS[k + M];
+        }
+      }
+      // dct2 の厳密な逆変換。結果を out[outOff .. outOff+NY) に書く
+      function idct2(arr, off, out, outOff) {
+        vr[0] = arr[off]; vi[0] = 0.0;
+        for (let k = 1; k < NY; k++) {
+          const a = arr[off + k], b = -arr[off + NY - k];
+          vr[k] = a * hwC[k] - b * hwS[k];
+          vi[k] = a * hwS[k] + b * hwC[k];
+        }
+        for (let k = 0; k < M; k++) {
+          const er = 0.5 * (vr[k] + vr[k + M]), ei = 0.5 * (vi[k] + vi[k + M]);
+          const dr = 0.5 * (vr[k] - vr[k + M]), di = 0.5 * (vi[k] - vi[k + M]);
+          const or = dr * wC[k] - di * wS[k], oi = dr * wS[k] + di * wC[k];
+          zr[k] = er - oi; zi[k] = ei + or;
+        }
+        fftM(1);
+        const inv = 1.0 / M;
+        for (let m = 0; m < M; m++) { out[outOff + idxE[m]] = zr[m] * inv; out[outOff + idxO[m]] = zi[m] * inv; }
+      }
+
+      // ================= 圧力ポアソン方程式の直接解法 =================
+      // 境界条件: 左・上下は ∂p/∂n = 0、右（流出）は p = 0。
+      // y 方向を DCT で対角化し、各モードについて x 方向の三重対角系を Thomas 法で解く。
+      const thCp = new Float64Array(NX * NY), thInv = new Float64Array(NX * NY);
+      for (let k = 0; k < NY; k++) {
+        const mu = (2.0 * Math.cos((Math.PI * k) / NY) - 2.0) * INV_DY2;
+        let cpPrev = 0.0;
+        for (let i = 0; i < NX; i++) {
+          let b = -2.0 * INV_DX2 + mu;
+          if (i === 0) b += INV_DX2;         // 左: ノイマン
+          if (i === NX - 1) b -= INV_DX2;    // 右: ディリクレ (ゴースト = -p)
+          const den = b - (i > 0 ? INV_DX2 * cpPrev : 0.0);
+          thInv[k * NX + i] = 1.0 / den;
+          cpPrev = INV_DX2 / den;
+          thCp[k * NX + i] = cpPrev;
+        }
+      }
+      function solvePressure() {
+        for (let i = 0; i < NX; i++) dct2(rhs, i * NY);
+        for (let k = 0; k < NY; k++) {
+          const kb = k * NX;
+          let prev = rhs[k] * thInv[kb];
+          rhs[k] = prev;
+          for (let i = 1; i < NX; i++) {
+            prev = (rhs[i * NY + k] - INV_DX2 * prev) * thInv[kb + i];
+            rhs[i * NY + k] = prev;
+          }
+          for (let i = NX - 2; i >= 0; i--) {
+            prev = rhs[i * NY + k] - thCp[kb + i] * prev;
+            rhs[i * NY + k] = prev;
+          }
+        }
+        for (let i = 0; i < NX; i++) idct2(rhs, i * NY, p, (i + 1) * NYP + 1);
+        // ゴーストセル
+        for (let j = 1; j <= NY; j++) {
+          p[j] = p[NYP + j];
+          p[(NX + 1) * NYP + j] = -p[NX * NYP + j];
+        }
+        for (let i = 1; i <= NX; i++) {
+          const base = i * NYP;
+          p[base] = p[base + 1];
+          p[base + NY + 1] = p[base + NY];
+        }
+      }
+
+      // ================= 物体形状（符号付き距離） =================
+      function setGeometry() {
+        const R = P.radius;
+        G.h = Math.max(0.5 * P.thickness, 1.1 * DX);   // 翼の半厚（格子で解像できる下限あり）
+        G.hub = Math.max(0.17 * R, 1.6 * DX);          // 軸（ハブ）半径
+        G.ax = 0.5 * G.hub;
+        G.bx = R - G.h;
+        const L = G.bx - G.ax;
+        const sag = P.camber * 0.5 * L;           // 反り（矢高）
+        G.mx = 0.5 * (G.ax + G.bx);
+        G.arc = sag > 0.02 * L;
+        if (G.arc) {
+          G.rho = (0.25 * L * L + sag * sag) / (2.0 * sag);
+          G.cy = sag - G.rho;
+          G.alpha = Math.asin(Math.min(1.0, (0.5 * L) / G.rho));
+        }
+        G.cosN = []; G.sinN = [];
+        for (let n = 0; n < P.nBlades; n++) {
+          G.cosN.push(Math.cos((2 * Math.PI * n) / P.nBlades));
+          G.sinN.push(Math.sin((2 * Math.PI * n) / P.nBlades));
+        }
+        if (P.shape === "custom") buildCustomTable();
+        updateMask();
+        updateDeflector();
+        // 物体が排除する流体の面積と慣性モーメント（rho_f = 1）
+        let area = 0.0, inertia = 0.0;
+        for (let i = bb.i0; i <= bb.i1; i++) {
+          const x = XMIN + i * DX - S.xc;
+          for (let jj = bb.j0; jj <= bb.j1; jj++) {
+            const y = YMIN + (jj + 0.5) * DY - S.yc;
+            const m = maskU[i * NY + jj];
+            area += m; inertia += m * (x * x + y * y);
+          }
+        }
+        G.area = Math.max(area * DX * DY, 1e-3);
+        G.inertia = Math.max(inertia * DX * DY, 1e-5);
+      }
+
+      // 自由形状: 翼の輪郭多角形から、物体座標の格子（間隔 Δx/4）上に符号付き距離の表を作っておく。
+      // 毎ステップのマスク更新では、この表を双一次補間して引くだけなので速い。
+      function buildCustomTable() {
+        const d = P.custom, R = P.radius;
+        const key = R + "|" + P.nBlades + "|" + JSON.stringify(d);
+        if (G.tabKey === key && G.tab) return;
+        const B = buildBladeShape(d, R, 1.1 * DX);
+        const hs = 0.25 * DX;
+        const L = R + 6.0 * EPS + 3.0 * hs;
+        const N = Math.ceil((2.0 * L) / hs) + 1;
+        const tab = new Float32Array(N * N);
+        const rOut = R + 6.0 * EPS + 2.0 * hs;
+        for (let i = 0; i < N; i++) {
+          const qx = -L + i * hs;
+          for (let j = 0; j < N; j++) {
+            const qy = -L + j * hs;
+            const r = Math.hypot(qx, qy);
+            let dist = r - G.hub;
+            if (r > rOut) { tab[i * N + j] = r - R; continue; }
+            for (let n = 0; n < B.copies; n++) {
+              const cn = Math.cos((2 * Math.PI * n) / B.copies), sn = Math.sin((2 * Math.PI * n) / B.copies);
+              const dl = polygonSDF(B.px, B.py, B.n, qx * cn + qy * sn, -qx * sn + qy * cn);
+              if (dl < dist) dist = dl;
+            }
+            tab[i * N + j] = dist;
+          }
+        }
+        G.tab = tab; G.tabN = N; G.tabL = L; G.tabInv = 1.0 / hs; G.tabKey = key;
+        G.outline = B;
+      }
+
+      // 物体固定座標での符号付き距離（負 = 物体内部）
+      function sdfLocal(qx, qy) {
+        const r = Math.hypot(qx, qy);
+        if (P.shape === "cylinder") return r - P.radius;
+        if (r > P.radius + 6.0 * EPS) return r - P.radius;
+        if (P.shape === "custom") {
+          const N = G.tabN, tab = G.tab;
+          const fx = (qx + G.tabL) * G.tabInv, fy = (qy + G.tabL) * G.tabInv;
+          let i = fx | 0, j = fy | 0;
+          if (i < 0) i = 0; else if (i > N - 2) i = N - 2;
+          if (j < 0) j = 0; else if (j > N - 2) j = N - 2;
+          const tx = fx - i, ty = fy - j, k = i * N + j;
+          return (1 - tx) * ((1 - ty) * tab[k] + ty * tab[k + 1]) + tx * ((1 - ty) * tab[k + N] + ty * tab[k + N + 1]);
+        }
+        let d = r - G.hub;
+        const ax = G.ax, bx = G.bx, h = G.h;
+        for (let n = 0; n < P.nBlades; n++) {
+          const cn = G.cosN[n], sn = G.sinN[n];
+          const x = qx * cn + qy * sn, y = -qx * sn + qy * cn;
+          let dl;
+          if (G.arc) {
+            const wx = x - G.mx, wy = y - G.cy;
+            if (Math.abs(Math.atan2(wx, wy)) <= G.alpha) {
+              dl = Math.abs(Math.hypot(wx, wy) - G.rho);
+            } else {
+              dl = Math.min(Math.hypot(x - ax, y), Math.hypot(x - bx, y));
+            }
+          } else {
+            const tx = x < ax ? ax : x > bx ? bx : x;
+            dl = Math.hypot(x - tx, y);
+          }
+          if (dl - h < d) d = dl - h;
+        }
+        return d;
+      }
+      function sdf(x, y) {
+        const rx = x - S.xc, ry = y - S.yc;
+        const c = Math.cos(S.theta), s = Math.sin(S.theta);
+        return sdfLocal(rx * c + ry * s, -rx * s + ry * c);
+      }
+      // 導風板（地面に固定された直線板）の符号付き距離
+      function sdfDeflector(x, y) {
+        if (!P.deflector) return 1e9;
+        const R = P.radius;
+        const x0 = P.defA[0] * R, y0 = P.defA[1] * R, ex = (P.defB[0] - P.defA[0]) * R, ey = (P.defB[1] - P.defA[1]) * R;
+        let t = ((x - x0) * ex + (y - y0) * ey) / (ex * ex + ey * ey);
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        return Math.hypot(x - x0 - t * ex, y - y0 - t * ey) - G.h;
+      }
+      function updateDeflector() {
+        for (let i = bb2.i0; i <= bb2.i1; i++) for (let jj = bb2.j0; jj <= bb2.j1; jj++) maskU2[i * NY + jj] = 0.0;
+        for (let ic = Math.max(1, bb2.i0); ic <= Math.min(NX, bb2.i1 + 1); ic++) {
+          for (let j = Math.max(1, bb2.j0); j <= Math.min(NY - 1, bb2.j1 + 1); j++) maskV2[(ic - 1) * (NY + 1) + j] = 0.0;
+        }
+        bb2.i0 = 1; bb2.i1 = 0; bb2.j0 = 0; bb2.j1 = -1;
+        if (!P.deflector) return;
+        const R = P.radius, pad = G.h + 6.0 * EPS;
+        const xa = Math.min(P.defA[0], P.defB[0]) * R - pad, xb = Math.max(P.defA[0], P.defB[0]) * R + pad;
+        const ya = Math.min(P.defA[1], P.defB[1]) * R - pad, yb = Math.max(P.defA[1], P.defB[1]) * R + pad;
+        bb2.i0 = Math.max(1, Math.floor((xa - XMIN) * INV_DX) - 1);
+        bb2.i1 = Math.min(NX - 1, Math.ceil((xb - XMIN) * INV_DX) + 1);
+        bb2.j0 = Math.max(0, Math.floor((ya - YMIN) * INV_DY) - 1);
+        bb2.j1 = Math.min(NY - 1, Math.ceil((yb - YMIN) * INV_DY) + 1);
+        for (let i = bb2.i0; i <= bb2.i1; i++) {
+          for (let jj = bb2.j0; jj <= bb2.j1; jj++) maskU2[i * NY + jj] = maskValue(sdfDeflector(XMIN + i * DX, YMIN + (jj + 0.5) * DY));
+        }
+        for (let ic = Math.max(1, bb2.i0); ic <= Math.min(NX, bb2.i1 + 1); ic++) {
+          for (let j = Math.max(1, bb2.j0); j <= Math.min(NY - 1, bb2.j1 + 1); j++) {
+            maskV2[(ic - 1) * (NY + 1) + j] = maskValue(sdfDeflector(XMIN + (ic - 0.5) * DX, YMIN + j * DY));
+          }
+        }
+      }
+      function maskValue(d) {
+        if (d > 5.0 * EPS) return 0.0;
+        if (d < -5.0 * EPS) return 1.0;
+        return 0.5 * (1.0 - Math.tanh(d / EPS));
+      }
+
+      function updateMask() {
+        // 前回の範囲を消去
+        for (let i = bb.i0; i <= bb.i1; i++) {
+          for (let jj = bb.j0; jj <= bb.j1; jj++) maskU[i * NY + jj] = 0.0;
+        }
+        for (let ic = Math.max(1, bb.i0); ic <= Math.min(NX, bb.i1 + 1); ic++) {
+          for (let j = Math.max(1, bb.j0); j <= Math.min(NY - 1, bb.j1 + 1); j++) maskV[(ic - 1) * (NY + 1) + j] = 0.0;
+        }
+        const rb = P.radius + 6.0 * EPS;
+        bb.i0 = Math.max(1, Math.floor((S.xc - rb - XMIN) * INV_DX) - 1);
+        bb.i1 = Math.min(NX - 1, Math.ceil((S.xc + rb - XMIN) * INV_DX) + 1);
+        bb.j0 = Math.max(0, Math.floor((S.yc - rb - YMIN) * INV_DY) - 1);
+        bb.j1 = Math.min(NY - 1, Math.ceil((S.yc + rb - YMIN) * INV_DY) + 1);
+        const c = Math.cos(S.theta), s = Math.sin(S.theta);
+        for (let i = bb.i0; i <= bb.i1; i++) {
+          const rx = XMIN + i * DX - S.xc;
+          for (let jj = bb.j0; jj <= bb.j1; jj++) {
+            const ry = YMIN + (jj + 0.5) * DY - S.yc;
+            maskU[i * NY + jj] = maskValue(sdfLocal(rx * c + ry * s, -rx * s + ry * c));
+          }
+        }
+        for (let ic = Math.max(1, bb.i0); ic <= Math.min(NX, bb.i1 + 1); ic++) {
+          const rx = XMIN + (ic - 0.5) * DX - S.xc;
+          for (let j = Math.max(1, bb.j0); j <= Math.min(NY - 1, bb.j1 + 1); j++) {
+            const ry = YMIN + j * DY - S.yc;
+            maskV[(ic - 1) * (NY + 1) + j] = maskValue(sdfLocal(rx * c + ry * s, -rx * s + ry * c));
+          }
+        }
+      }
+
+      // ================= 境界条件 =================
+      function applyVelocityBC(uArr, vArr, tPerturb) {
+        const Uinf = P.Uinf;
+        for (let j = 1; j <= NY; j++) {
+          uArr[j] = Uinf;
+          if (tPerturb > 0.0) {
+            const y = YMIN + (j - 0.5) * DY;
+            vArr[j] = 0.12 * Uinf * Math.sin(Math.PI * (tPerturb / PERTURB_TIME)) * Math.sin((Math.PI * y) / 4.0);
+          } else {
+            vArr[j] = -vArr[NYV + j];
+          }
+        }
+        for (let i = 0; i <= NX; i++) {            // 上下: 滑り壁
+          const base = i * NYU;
+          uArr[base] = uArr[base + 1];
+          uArr[base + NY + 1] = uArr[base + NY];
+        }
+        for (let i = 0; i <= NX + 1; i++) {
+          const base = i * NYV;
+          vArr[base] = 0.0;
+          vArr[base + NY] = 0.0;
+        }
+        const lastV = (NX + 1) * NYV, prevV = NX * NYV;   // 流出: v は勾配ゼロ
+        for (let j = 1; j < NY; j++) vArr[lastV + j] = vArr[prevV + j];
+      }
+
+      // ================= 初期化 =================
+      function initParticles() {
+        for (let k = 0; k < NUM_PARTICLES; k++) {
+          px[k] = XMIN + Math.random() * (XMAX - XMIN);
+          py[k] = YMIN + Math.random() * (YMAX - YMIN);
+          if (Math.hypot(px[k] - S.xc, py[k] - S.yc) < P.radius * 1.1) px[k] = XMIN + Math.random() * 2.0;
+        }
+      }
+      function reset(theta0, omega0) {
+        S.t = 0; S.tStar = 0; S.steps = 0; S.dt = 0;
+        S.theta = theta0 || 0; S.omega = omega0 || 0; S.angle = 0;
+        S.xc = 0; S.yc = 0; S.vx = 0; S.vy = 0;
+        S.broken = false; S.blown = 0; S.graceUntil = 3;
+        S.fx = S.fy = S.tq = 0; S.cd = S.cl = S.cm = 0; S.cdF = S.clF = S.cmF = 0; S.fMag = 0;
+        S.perturb = PERTURB_TIME; S.umax = P.Uinf; S.vmax = 0;
+        hasHist = false;
+        setGeometry();
+        u.fill(0); v.fill(0); p.fill(0); au.fill(0); av.fill(0); auOld.fill(0); avOld.fill(0);
+        for (let i = 0; i <= NX; i++) {
+          for (let j = 1; j <= NY; j++) u[i * NYU + j] = P.Uinf * (1.0 - maskU[i * NY + (j - 1)]) * (1.0 - maskU2[i * NY + (j - 1)]);
+        }
+        applyVelocityBC(u, v, 0);
+        initParticles();
+      }
+
+      // ================= 1 タイムステップ =================
+      function step() {
+        const Uinf = P.Uinf;
+        const R = P.radius, D = 2.0 * R;
+        const nu = (Uinf * D) / P.Re;
+
+        // --- 時間刻み: AB2 + 2次風上 + 陽的粘性の安定条件  (cx + cy) + nu*dt*(1/dx^2 + 1/dy^2)/2 < 1/4 ---
+        const bodySpeed = Math.abs(S.omega) * R + Math.hypot(S.vx, S.vy);
+        const um = Math.max(S.umax, Uinf, bodySpeed), vm = Math.max(S.vmax, 0.2 * Uinf, bodySpeed);
+        const dt = Math.min(DT_MAX, 0.2 / (um * INV_DX + vm * INV_DY + 0.5 * nu * (INV_DX2 + INV_DY2)));
+        const ratio = hasHist ? dt / dtOld : 0.0;
+        const c1 = 1.0 + 0.5 * ratio, c2 = -0.5 * ratio;
+
+        applyVelocityBC(u, v, S.perturb);
+        if (S.perturb > 0.0) S.perturb = Math.max(0.0, S.perturb - dt);
+
+        const uOut = NX * NYU, uPrev = (NX - 1) * NYU;
+        us.set(u); vs.set(v);
+        // 流出境界: 対流流出条件 du/dt + U du/dx = 0
+        for (let j = 1; j <= NY; j++) {
+          us[uOut + j] = u[uOut + j] - Uinf * dt * INV_DX * (u[uOut + j] - u[uPrev + j]);
+        }
+
+        // --- 仮速度 u** ---
+        const A = au, Ao = auOld;
+        for (let i = 1; i < NX; i++) {
+          const col = i * NYU, colL = col - NYU, colR = col + NYU;
+          const colLL = i > 1 ? col - 2 * NYU : colL;
+          const colRR = i < NX - 1 ? col + 2 * NYU : colR;
+          const vL = i * NYV, vR = (i + 1) * NYV;
+          for (let j = 1; j <= NY; j++) {
+            const ucVal = u[col + j];
+            const vcVal = 0.25 * (v[vL + j - 1] + v[vR + j - 1] + v[vL + j] + v[vR + j]);
+            let dudx, dudy;
+            if (ucVal >= 0.0) {
+              dudx = i > 1 ? (3.0 * ucVal - 4.0 * u[colL + j] + u[colLL + j]) * 0.5 * INV_DX : (ucVal - u[colL + j]) * INV_DX;
+            } else {
+              dudx = i < NX - 1 ? (-u[colRR + j] + 4.0 * u[colR + j] - 3.0 * ucVal) * 0.5 * INV_DX : (u[colR + j] - ucVal) * INV_DX;
+            }
+            if (vcVal >= 0.0) {
+              dudy = j > 1 ? (3.0 * ucVal - 4.0 * u[col + j - 1] + u[col + j - 2]) * 0.5 * INV_DY : (ucVal - u[col + j - 1]) * INV_DY;
+            } else {
+              dudy = j < NY ? (-u[col + j + 2] + 4.0 * u[col + j + 1] - 3.0 * ucVal) * 0.5 * INV_DY : (u[col + j + 1] - ucVal) * INV_DY;
+            }
+            const lap = (u[colL + j] - 2.0 * ucVal + u[colR + j]) * INV_DX2 + (u[col + j - 1] - 2.0 * ucVal + u[col + j + 1]) * INV_DY2;
+            const adv = -(ucVal * dudx + vcVal * dudy);
+            A[col + j] = adv;
+            us[col + j] = ucVal + dt * (c1 * adv + c2 * Ao[col + j] + nu * lap);
+          }
+        }
+        const B = av, Bo = avOld;
+        for (let i = 1; i <= NX; i++) {
+          const col = i * NYV, colL = col - NYV, colR = col + NYV;
+          const colLL = i > 1 ? col - 2 * NYV : colL;
+          const colRR = i < NX ? col + 2 * NYV : colR;
+          const uL = (i - 1) * NYU, uR = i * NYU;
+          for (let j = 1; j < NY; j++) {
+            const vcVal = v[col + j];
+            const ucVal = 0.25 * (u[uL + j] + u[uR + j] + u[uL + j + 1] + u[uR + j + 1]);
+            let dvdx, dvdy;
+            if (ucVal >= 0.0) {
+              dvdx = i > 1 ? (3.0 * vcVal - 4.0 * v[colL + j] + v[colLL + j]) * 0.5 * INV_DX : (vcVal - v[colL + j]) * INV_DX;
+            } else {
+              dvdx = i < NX ? (-v[colRR + j] + 4.0 * v[colR + j] - 3.0 * vcVal) * 0.5 * INV_DX : (v[colR + j] - vcVal) * INV_DX;
+            }
+            if (vcVal >= 0.0) {
+              dvdy = j > 1 ? (3.0 * vcVal - 4.0 * v[col + j - 1] + v[col + j - 2]) * 0.5 * INV_DY : (vcVal - v[col + j - 1]) * INV_DY;
+            } else {
+              dvdy = j < NY - 1 ? (-v[col + j + 2] + 4.0 * v[col + j + 1] - 3.0 * vcVal) * 0.5 * INV_DY : (v[col + j + 1] - vcVal) * INV_DY;
+            }
+            const lap = (v[colL + j] - 2.0 * vcVal + v[colR + j]) * INV_DX2 + (v[col + j - 1] - 2.0 * vcVal + v[col + j + 1]) * INV_DY2;
+            const adv = -(ucVal * dvdx + vcVal * dvdy);
+            B[col + j] = adv;
+            vs[col + j] = vcVal + dt * (c1 * adv + c2 * Bo[col + j] + nu * lap);
+          }
+        }
+        au = Ao; auOld = A; av = Bo; avOld = B;
+        hasHist = true; dtOld = dt;
+
+        applyVelocityBC(us, vs, S.perturb);
+
+        // --- 埋め込み境界 (Direct Forcing): u* = u** + chi (u_body - u**) と流体力 ---
+        const xc = S.xc, yc = S.yc, om = S.omega, bvx = S.vx, bvy = S.vy;
+        let fx = 0.0, fy = 0.0, tq = 0.0;
+        for (let i = bb.i0; i <= bb.i1; i++) {
+          const col = i * NYU, mCol = i * NY;
+          for (let jj = bb.j0; jj <= bb.j1; jj++) {
+            const m = maskU[mCol + jj];
+            if (m > 1e-6) {
+              const ry = YMIN + (jj + 0.5) * DY - yc;
+              const du = m * (us[col + jj + 1] - (bvx - om * ry));
+              us[col + jj + 1] -= du;
+              fx += du; tq -= ry * du;
+            }
+          }
+        }
+        for (let ic = Math.max(1, bb.i0); ic <= Math.min(NX, bb.i1 + 1); ic++) {
+          const col = ic * NYV, mCol = (ic - 1) * (NY + 1);
+          const rx = XMIN + (ic - 0.5) * DX - xc;
+          for (let j = Math.max(1, bb.j0); j <= Math.min(NY - 1, bb.j1 + 1); j++) {
+            const m = maskV[mCol + j];
+            if (m > 1e-6) {
+              const dv = m * (vs[col + j] - (bvy + om * rx));
+              vs[col + j] -= dv;
+              fy += dv; tq += rx * dv;
+            }
+          }
+        }
+        const fScale = (DX * DY) / dt;
+        fx *= fScale; fy *= fScale; tq *= fScale;
+        // 導風板（静止）: 速度をゼロに強制。ロータの流体力には含めない
+        for (let i = bb2.i0; i <= bb2.i1; i++) {
+          const col = i * NYU, mCol = i * NY;
+          for (let jj = bb2.j0; jj <= bb2.j1; jj++) us[col + jj + 1] *= 1.0 - maskU2[mCol + jj];
+        }
+        for (let ic = Math.max(1, bb2.i0); ic <= Math.min(NX, bb2.i1 + 1); ic++) {
+          const col = ic * NYV, mCol = (ic - 1) * (NY + 1);
+          for (let j = Math.max(1, bb2.j0); j <= Math.min(NY - 1, bb2.j1 + 1); j++) vs[col + j] *= 1.0 - maskV2[mCol + j];
+        }
+        applyVelocityBC(us, vs, S.perturb);
+
+        // --- 圧力ポアソン方程式 ---
+        const invDt = 1.0 / dt;
+        for (let i = 0; i < NX; i++) {
+          const uL = i * NYU, uR = (i + 1) * NYU, vC = (i + 1) * NYV, rCol = i * NY;
+          for (let j = 0; j < NY; j++) {
+            rhs[rCol + j] = ((us[uR + j + 1] - us[uL + j + 1]) * INV_DX + (vs[vC + j + 1] - vs[vC + j]) * INV_DY) * invDt;
+          }
+        }
+        solvePressure();
+
+        // --- 速度の修正 ---
+        let umax = 0.0, vmax = 0.0;
+        for (let i = 1; i <= NX; i++) {
+          const uCol = i * NYU, pL = i * NYP, pR = (i + 1) * NYP;
+          for (let j = 1; j <= NY; j++) {
+            const val = us[uCol + j] - dt * (p[pR + j] - p[pL + j]) * INV_DX;
+            u[uCol + j] = val;
+            const a = val < 0 ? -val : val;
+            if (a > umax) umax = a;
+          }
+        }
+        for (let i = 1; i <= NX; i++) {
+          const vCol = i * NYV, pCol = i * NYP;
+          for (let j = 1; j < NY; j++) {
+            const val = vs[vCol + j] - dt * (p[pCol + j + 1] - p[pCol + j]) * INV_DY;
+            v[vCol + j] = val;
+            const a = val < 0 ? -val : val;
+            if (a > vmax) vmax = a;
+          }
+        }
+        applyVelocityBC(u, v, S.perturb);
+        S.umax = umax; S.vmax = vmax;
+
+        // --- 係数 ---
+        const q = 0.5 * Uinf * Uinf * D;
+        S.fx = fx; S.fy = fy; S.tq = tq;
+        S.cd = fx / q; S.cl = fy / q; S.cm = tq / (q * R);
+        const alpha = dt / (0.15 * D / Uinf + dt);     // 表示用の一次遅れフィルタ（時定数 0.15 D/U）
+        S.cdF += alpha * (S.cd - S.cdF); S.clF += alpha * (S.cl - S.clF); S.cmF += alpha * (S.cm - S.cmF);
+        S.fMag = Math.hypot(S.cdF, S.clF) * q;
+
+        S.t += dt; S.tStar += (dt * Uinf) / D; S.dt = dt; S.steps++;
+        updateBody(dt, fx, fy, tq);
+        if (P.particles) updateParticles(dt);
+      }
+
+      // ================= 剛体（風車）の運動 =================
+      // 物体内部の流体も剛体運動させているので、有効質量は (rho_s/rho_f - 1) × 排除流体の質量になる。
+      function updateBody(dt, fx, fy, tq) {
+        const Uinf = P.Uinf, R = P.radius;
+        const mEff = (P.density - 1.0) * G.area, iEff = (P.density - 1.0) * G.inertia;
+        let moved = false;
+
+        if (P.rotMode === "fixed") {
+          S.omega = 0.0;
+        } else if (P.rotMode === "driven") {
+          S.omega = (P.lambdaSet * Uinf) / R;
+        } else {
+          S.omega = (S.omega + (dt * tq) / iEff) / (1.0 + (dt * P.load) / iEff);
+        }
+        if (S.omega !== 0.0) { S.theta += S.omega * dt; S.angle += S.omega * dt; moved = true; }
+        if (S.theta > Math.PI) S.theta -= 2 * Math.PI; else if (S.theta < -Math.PI) S.theta += 2 * Math.PI;
+
+        if (!S.broken && P.mount !== "free" && S.tStar > S.graceUntil && S.fMag > P.fmax) S.broken = true;
+        const isFree = S.broken || P.mount === "free";
+        if (isFree) {
+          S.vx += (dt * fx) / mEff; S.vy += (dt * fy) / mEff;
+          S.xc += S.vx * dt; S.yc += S.vy * dt;
+          const yLim = YMAX - R - 0.25;
+          if (S.yc > yLim) { S.yc = yLim; S.vy = -0.5 * Math.abs(S.vy); }
+          if (S.yc < -yLim) { S.yc = -yLim; S.vy = 0.5 * Math.abs(S.vy); }
+          if (S.xc < XMIN + R + 0.5) { S.xc = XMIN + R + 0.5; S.vx = 0.0; }
+          if (S.xc > XMAX - R - 1.0) {       // 流出端まで飛ばされた → 元の位置に再設置
+            S.xc = 0; S.yc = 0; S.vx = 0; S.vy = 0; S.omega = P.rotMode === "driven" ? S.omega : 0;
+            S.broken = false; S.blown++; S.graceUntil = S.tStar + 3;
+          }
+          moved = true;
+        } else if (P.mount === "spring") {
+          const k = P.stiff, c = 2.0 * 0.03 * Math.sqrt(k * mEff);
+          S.vx += (dt * (fx - k * S.xc - c * S.vx)) / mEff;
+          S.vy += (dt * (fy - k * S.yc - c * S.vy)) / mEff;
+          S.xc += S.vx * dt; S.yc += S.vy * dt;
+          moved = true;
+        } else if (S.xc !== 0 || S.yc !== 0 || S.vx !== 0 || S.vy !== 0) {
+          S.xc = 0; S.yc = 0; S.vx = 0; S.vy = 0; moved = true;
+        }
+        if (moved) updateMask();
+      }
+
+      // ================= トレーサー粒子 =================
+      function updateParticles(dt) {
+        for (let k = 0; k < NUM_PARTICLES; k++) {
+          const x = px[k], y = py[k];
+          const fi = (x - XMIN) * INV_DX - 0.5, fj = (y - YMIN) * INV_DY - 0.5;
+          const i0 = Math.max(0, Math.min(NX - 2, Math.floor(fi)));
+          const j0 = Math.max(0, Math.min(NY - 2, Math.floor(fj)));
+          const tx = Math.max(0, Math.min(1, fi - i0)), ty = Math.max(0, Math.min(1, fj - j0));
+          const i00 = i0 * NY + j0, i10 = i00 + NY, i01 = i00 + 1, i11 = i10 + 1;
+          const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+          let nxPos = x + (w00 * uc[i00] + w10 * uc[i10] + w01 * uc[i01] + w11 * uc[i11]) * dt;
+          let nyPos = y + (w00 * vc[i00] + w10 * vc[i10] + w01 * vc[i01] + w11 * vc[i11]) * dt;
+          if (nxPos >= XMAX - 0.1 || nxPos < XMIN || nyPos <= YMIN + 0.05 || nyPos >= YMAX - 0.05 || sdf(nxPos, nyPos) < 0.0 || sdfDeflector(nxPos, nyPos) < 0.0) {
+            nxPos = XMIN + Math.random() * 0.3;
+            nyPos = YMIN + 0.15 + Math.random() * (YMAX - YMIN - 0.3);
+          }
+          px[k] = nxPos; py[k] = nyPos;
+        }
+      }
+
+      // ================= 可視化用の派生量 =================
+      function computeDerived() {
+        for (let i = 0; i < NX; i++) {
+          const uL = i * NYU, uR = (i + 1) * NYU, vC = (i + 1) * NYV, cCol = i * NY;
+          for (let j = 0; j < NY; j++) {
+            const uVal = 0.5 * (u[uL + j + 1] + u[uR + j + 1]);
+            const vVal = 0.5 * (v[vC + j] + v[vC + j + 1]);
+            uc[cCol + j] = uVal; vc[cCol + j] = vVal;
+            speedArr[cCol + j] = Math.sqrt(uVal * uVal + vVal * vVal);
+          }
+        }
+        for (let i = 0; i < NX; i++) {
+          const iL = Math.max(0, i - 1), iR = Math.min(NX - 1, i + 1);
+          const inv2dx = 1.0 / ((iR - iL) * DX);
+          for (let j = 0; j < NY; j++) {
+            const jD = Math.max(0, j - 1), jU = Math.min(NY - 1, j + 1);
+            const inv2dy = 1.0 / ((jU - jD) * DY);
+            vort[i * NY + j] = (vc[iR * NY + j] - vc[iL * NY + j]) * inv2dx - (uc[i * NY + jU] - uc[i * NY + jD]) * inv2dy;
+          }
+        }
+      }
+      // 速度の発散の最大値（検証用）
+      function maxDivergence() {
+        let m = 0.0;
+        for (let i = 0; i < NX; i++) {
+          const uL = i * NYU, uR = (i + 1) * NYU, vC = (i + 1) * NYV;
+          for (let j = 0; j < NY; j++) {
+            const d = Math.abs((u[uR + j + 1] - u[uL + j + 1]) * INV_DX + (v[vC + j + 1] - v[vC + j]) * INV_DY);
+            if (d > m) m = d;
+          }
+        }
+        return m;
+      }
+
+      reset(0);
+      return {
+        NX, NY, DX, DY, XMIN, XMAX, YMIN, YMAX, NYU, NYV, NYP, NUM_PARTICLES, EPS,
+        P, S, G, u, v, p, uc, vc, vort, speedArr, px, py, maskU, maskV,
+        step, reset, setGeometry, updateMask, computeDerived, maxDivergence, sdf, sdfDeflector,
+        _test: { dct2, idct2, solvePressure, rhs },
+      };
+    }
+
+    // ====================================================================================
+    //  自由形状の翼（遺伝的アルゴリズム用）
+    // ------------------------------------------------------------------------------------
+    //  1 枚の翼を「中心線」と「表・裏それぞれの表面までの距離」で表す。
+    //    design = {
+    //      nBlades : 翼の枚数,
+    //      kappa[] : 中心線の曲率の制御値（根元→先端。翼の全長を 1 としたときの rad。正 = 左へ曲がる）,
+    //      hU[]    : 中心線から表（進行方向左）側の表面までの距離の制御値（R を単位）,
+    //      hL[]    : 同じく裏（右）側,
+    //      root    : 翼の根元を軸からずらす距離（R を単位）,
+    //      heading : 根元での中心線の向き [rad]（半径方向から測る）,
+    //      loadStar: 無次元の発電機負荷 c* = c / (U∞ R³),
+    //    }
+    //  中心線は、輪郭のいちばん外側がちょうど半径 R に届くように拡大・縮小する。
+    //  戻り値: 翼 1 枚（0 番）の輪郭多角形 px, py（物体座標・閉曲線）と中心線 cx, cy。
+    // ====================================================================================
+    function buildBladeShape(design, R, hMin) {
+      "use strict";
+      if (design.type === "outline") return buildOutlineShape(design, R);
+      const M = 40;                               // 中心線の分割数
+      const kap = design.kappa, hU = design.hU, hL = design.hL;
+      const lerp = (arr, s) => {
+        const n = arr.length;
+        if (n === 1) return arr[0];
+        const x = s * (n - 1), i = Math.min(n - 2, Math.floor(x)), t = x - i;
+        return arr[i] * (1 - t) + arr[i + 1] * t;
+      };
+      const smooth = (arr, s) => {                // Catmull–Rom 補間（表面をなめらかにつなぐ）
+        const n = arr.length;
+        if (n === 1) return arr[0];
+        const x = s * (n - 1), i = Math.min(n - 2, Math.floor(x)), t = x - i;
+        const p0 = arr[Math.max(0, i - 1)], p1 = arr[i], p2 = arr[i + 1], p3 = arr[Math.min(n - 1, i + 2)];
+        return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+      };
+      // --- 長さ 1 の中心線（曲率を積分） ---
+      const ux = new Float64Array(M + 1), uy = new Float64Array(M + 1), psi = new Float64Array(M + 1), kn = new Float64Array(M + 1);
+      let a = design.heading || 0, x = 0, y = 0;
+      const ds = 1 / M;
+      for (let i = 0; i <= M; i++) {
+        ux[i] = x; uy[i] = y; psi[i] = a; kn[i] = lerp(kap, i / M);
+        if (i === M) break;
+        const k = lerp(kap, (i + 0.5) / M);
+        const am = a + 0.5 * k * ds;
+        x += Math.cos(am) * ds; y += Math.sin(am) * ds;
+        a += k * ds;
+      }
+      const hmax = 0.26 * R;
+      const hu = new Float64Array(M + 1), hl = new Float64Array(M + 1);
+      const rootX = (design.root || 0) * R;
+      const cx = new Float64Array(M + 1), cy = new Float64Array(M + 1);
+      const NC = 5;                               // 端を丸める点の数
+      const NP = 2 * (M + 1) + 2 * NC;
+      const px = new Float64Array(NP), py = new Float64Array(NP);
+      // 中心線の長さ Lc を与えて輪郭を作り、最大半径を返す
+      function outline(Lc) {
+        let rmax = 0, n = 0;
+        for (let i = 0; i <= M; i++) {
+          const s = i / M;
+          let a1 = Math.min(hmax, Math.max(hMin, smooth(hU, s) * R));
+          let a2 = Math.min(hmax, Math.max(hMin, smooth(hL, s) * R));
+          // 曲がりの内側では、表面が自分自身と重ならないように厚さを制限する
+          const k = kn[i] / Lc;
+          if (k > 1e-9) a1 = Math.max(hMin, Math.min(a1, 0.7 / k));
+          else if (k < -1e-9) a2 = Math.max(hMin, Math.min(a2, -0.7 / k));
+          hu[i] = a1; hl[i] = a2;
+          cx[i] = rootX + Lc * ux[i]; cy[i] = Lc * uy[i];
+        }
+        const put = (X, Y) => { px[n] = X; py[n] = Y; n++; const r = Math.hypot(X, Y); if (r > rmax) rmax = r; };
+        for (let i = 0; i <= M; i++) put(cx[i] - Math.sin(psi[i]) * hu[i], cy[i] + Math.cos(psi[i]) * hu[i]);       // 表側: 根元 → 先端
+        for (let c = 1; c <= NC; c++) {                                                                                // 先端の丸め
+          const f = Math.PI / 2 - (c * Math.PI) / (NC + 1), w = 0.5 * (1 + Math.sin(f));
+          const r = hu[M] * w + hl[M] * (1 - w);
+          put(cx[M] + r * Math.cos(psi[M] + f), cy[M] + r * Math.sin(psi[M] + f));
+        }
+        for (let i = M; i >= 0; i--) put(cx[i] + Math.sin(psi[i]) * hl[i], cy[i] - Math.cos(psi[i]) * hl[i]);        // 裏側: 先端 → 根元
+        for (let c = 1; c <= NC; c++) {                                                                                // 根元の丸め
+          const f = -Math.PI / 2 - (c * Math.PI) / (NC + 1), w = 0.5 * (1 - Math.sin(f + Math.PI));
+          const r = hl[0] * w + hu[0] * (1 - w);
+          put(cx[0] + r * Math.cos(psi[0] + f), cy[0] + r * Math.sin(psi[0] + f));
+        }
+        return rmax;
+      }
+      // 最大半径が R になる Lc を二分法で求める
+      let lo = 0.02 * R, hi = 3.0 * R;
+      for (let it = 0; it < 6 && outline(hi) < R; it++) hi *= 1.6;
+      if (outline(lo) >= R) hi = lo;
+      else {
+        for (let it = 0; it < 40; it++) {
+          const mid = 0.5 * (lo + hi);
+          if (outline(mid) < R) lo = mid; else hi = mid;
+        }
+      }
+      const Lc = lo;
+      const rmax = outline(Lc);
+      return { px, py, cx, cy, hu, hl, n: NP, Lc, rmax, M, copies: design.nBlades, mark: [cx[M], cy[M], 0.6 * Math.min(hu[M], hl[M])] };
+    }
+
+    // ====================================================================================
+    //  円から出発する輪郭（遺伝的アルゴリズム用・その 2）
+    // ------------------------------------------------------------------------------------
+    //  物体の輪郭を、中心のまわりに並べた制御点で表す。
+    //    design = { type: "outline", nBlades: 回転対称の回数 N, r[]: 制御点の半径（R を単位, 最大 1）,
+    //               lean[]: 制御点を周方向へずらす量（制御点の間隔を単位）, loadStar }
+    //  1/N 周ぶんの制御点 (r[j], lean[j]) を N 回くり返して 1 周の閉じた輪郭にする。
+    //  r がすべて 1、lean がすべて 0 なら円。lean を付けると、のこぎりの歯や鉤（かぎ）のように傾いた凹凸になる。
+    //  制御点の間は Catmull–Rom でなめらかにつなぎ、いちばん外側が半径 R になるように拡大・縮小する。
+    // ====================================================================================
+    function buildOutlineShape(design, R) {
+      "use strict";
+      const N = design.nBlades, n = design.r.length, T = N * n, SUB = 5;
+      const qx = new Float64Array(T), qy = new Float64Array(T);
+      for (let k = 0; k < T; k++) {
+        const j = k % n, a = (2 * Math.PI * (k + 0.5 + design.lean[j])) / T;
+        qx[k] = design.r[j] * Math.cos(a); qy[k] = design.r[j] * Math.sin(a);
+      }
+      const NP = T * SUB, px = new Float64Array(NP), py = new Float64Array(NP);
+      let rmax = 0, m = 0, im = 0;
+      for (let k = 0; k < T; k++) {
+        const k0 = (k + T - 1) % T, k2 = (k + 1) % T, k3 = (k + 2) % T;
+        for (let s = 0; s < SUB; s++) {
+          const t = s / SUB, t2 = t * t, t3 = t2 * t;
+          const x = 0.5 * (2 * qx[k] + (-qx[k0] + qx[k2]) * t + (2 * qx[k0] - 5 * qx[k] + 4 * qx[k2] - qx[k3]) * t2 + (-qx[k0] + 3 * qx[k] - 3 * qx[k2] + qx[k3]) * t3);
+          const y = 0.5 * (2 * qy[k] + (-qy[k0] + qy[k2]) * t + (2 * qy[k0] - 5 * qy[k] + 4 * qy[k2] - qy[k3]) * t2 + (-qy[k0] + 3 * qy[k] - 3 * qy[k2] + qy[k3]) * t3);
+          px[m] = x; py[m] = y;
+          const r = Math.hypot(x, y);
+          if (r > rmax) { rmax = r; im = m; }
+          m++;
+        }
+      }
+      const sc = R / rmax;
+      for (let i = 0; i < NP; i++) { px[i] *= sc; py[i] *= sc; }
+      // 回転が見えるように付ける印の位置（いちばん外側の点の少し内側）
+      return { px, py, n: NP, rmax: R, copies: 1, outline: true, mark: [0.88 * px[im], 0.88 * py[im], 0.045 * R] };
+    }
+
+    // 多角形（閉曲線）への符号付き距離。内部（回転数 ≠ 0）で負。
+    function polygonSDF(px, py, n, x, y) {
+      "use strict";
+      let d2 = Infinity, wn = 0;
+      let x0 = px[n - 1], y0 = py[n - 1];
+      for (let i = 0; i < n; i++) {
+        const x1 = px[i], y1 = py[i];
+        const ex = x1 - x0, ey = y1 - y0, wx = x - x0, wy = y - y0;
+        const ee = ex * ex + ey * ey;
+        let t = ee > 0 ? (wx * ex + wy * ey) / ee : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const dx = wx - t * ex, dy = wy - t * ey;
+        const dd = dx * dx + dy * dy;
+        if (dd < d2) d2 = dd;
+        const cr = ex * wy - ey * wx;
+        if (y0 <= y) { if (y1 > y && cr > 0) wn++; }
+        else if (y1 <= y && cr < 0) wn--;
+        x0 = x1; y0 = y1;
+      }
+      const d = Math.sqrt(d2);
+      return wn !== 0 ? -d : d;
+    }
+
+    // ====================================================================================
+    //  形状の評価: 静止状態から自由回転させ、発電機が取り出す平均仕事率（出力係数 C_P）を測る
+    // ------------------------------------------------------------------------------------
+    //  cfg = { Re, Uinf, radius, density, deflector, tSpin, tEnd, objective }
+    //  少しずつ進められるようにしてある（ブラウザを止めないため）: advance(steps) が true を返したら終了。
+    // ====================================================================================
+    function createEvaluation(sim, design, cfg) {
+      "use strict";
+      const P = sim.P, S = sim.S;
+      const R = cfg.radius, U = cfg.Uinf, D = 2 * R;
+      Object.assign(P, {
+        Re: cfg.Re, Uinf: U, radius: R, density: cfg.density, deflector: !!cfg.deflector,
+        rotMode: "free", mount: "fixed", fmax: Infinity, particles: false,
+        shape: "custom", custom: design, nBlades: design.nBlades,
+        load: cfg.objective === "spin" ? 0 : design.loadStar * U * R * R * R,   // 「回転しやすさ」は無負荷で測る
+      });
+      sim.reset(0, 0);
+      let w = 0, sCd = 0, sCl = 0, sF2 = 0, sO2 = 0, a0 = 0, t0 = 0, started = false, failed = false, done = false;
+      function advance(maxSteps) {
+        if (done) return true;
+        for (let n = 0; n < maxSteps; n++) {
+          sim.step();
+          if (!Number.isFinite(S.cd) || !Number.isFinite(S.omega)) { failed = true; done = true; return true; }
+          if (S.tStar >= cfg.tSpin) {
+            if (!started) { started = true; a0 = S.angle; t0 = S.t; }
+            const dt = S.dt;
+            w += dt; sCd += dt * S.cd; sCl += dt * S.cl; sF2 += dt * (S.cd * S.cd + S.cl * S.cl); sO2 += dt * S.omega * S.omega;
+          }
+          if (S.tStar >= cfg.tEnd) { done = true; return true; }
+        }
+        return false;
+      }
+      function result() {
+        if (failed || w <= 0) return { fitness: 0, failed: true, cp: 0, lam: 0, revs: 0, cd: 0, cfRms: 0, area: sim.G.area };
+        const omegaMean = (S.angle - a0) / (S.t - t0);
+        const revs = (S.angle - a0) / (2 * Math.PI);
+        const cp = (P.load * (sO2 / w)) / (0.5 * U * U * U * D);        // 発電機が取り出した平均仕事率
+        const cfRms = Math.sqrt(sF2 / w);                                 // 支持にかかる流体力の実効値（係数）
+        const gate = Math.min(1, Math.abs(revs));                         // 統計区間で 1 回転もしない（揺れるだけの）形は減点
+        let fitness = cp * gate;
+        if (cfg.objective === "power_per_load") fitness = (cp * gate) / Math.max(cfRms, 0.05);
+        // 回転しやすさ: 静止状態から評価の終わりまでに正味で回った角度を、平均の周速比 |λ| に直したもの。
+        // 回り始めるのが早いほど、また速く回るほど大きい。行ったり来たり揺れるだけの形は 0 に近い。
+        if (cfg.objective === "spin") fitness = (Math.abs(S.angle) * R) / (U * S.t);
+        return {
+          fitness, failed: false, cp, gate, revs, lam: (omegaMean * R) / U, lamRms: (Math.sqrt(sO2 / w) * R) / U,
+          cd: sCd / w, cl: sCl / w, cfRms, area: sim.G.area, load: P.load, revsTotal: S.angle / (2 * Math.PI),
+        };
+      }
+      return { advance, result, progress: () => Math.min(1, S.tStar / cfg.tEnd) };
+    }
+
+    // ====================================================================================
+    //  遺伝的アルゴリズム（実数値 GA）
+    // ------------------------------------------------------------------------------------
+    //  遺伝子はすべて 0〜1 に正規化した実数。decode() で形状 design に変換する。
+    //    選択: トーナメント、交叉: BLX-α、突然変異: 正規乱数、エリート保存あり。
+    //  opts = { pop, elite, seed, optBlades, optSurface, optLoad, nBlades, loadStar, generations }
+    // ====================================================================================
+    function createGA(opts) {
+      "use strict";
+      const NK = 5, NH = 6;
+      const KMAX = 1.5 * Math.PI;                 // 曲率の範囲（±。半円バケットは π）
+      const HLO = 0.085, HHI = 0.24;              // 表面までの距離の範囲（R を単位）
+      const LLO = 0.08, LHI = 1.6;                // 無次元負荷 c* の範囲（対数で振る）
+      if (opts.genome === "outline") return createOutlineGA(opts);
+      const names = [];
+      if (opts.optBlades) names.push("nb");
+      for (let i = 0; i < NK; i++) names.push("k" + i);
+      if (opts.optSurface) { for (let i = 0; i < NH; i++) names.push("u" + i); for (let i = 0; i < NH; i++) names.push("l" + i); }
+      else names.push("th");
+      names.push("root", "head");
+      if (opts.optLoad) names.push("load");
+      const NG = names.length, idx = {};
+      names.forEach((n, i) => { idx[n] = i; });
+
+      // 再現できる乱数（mulberry32）
+      let seed = (opts.seed >>> 0) || 1;
+      const rnd = () => {
+        seed = (seed + 0x6d2b79f5) >>> 0;
+        let t = seed;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+      const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+      function decode(g) {
+        const kappa = [], hU = [], hL = [];
+        for (let i = 0; i < NK; i++) kappa.push((2 * g[idx["k" + i]] - 1) * KMAX);
+        for (let i = 0; i < NH; i++) {
+          if (opts.optSurface) { hU.push(HLO + g[idx["u" + i]] * (HHI - HLO)); hL.push(HLO + g[idx["l" + i]] * (HHI - HLO)); }
+          else { const h = HLO + g[idx.th] * (HHI - HLO); hU.push(h); hL.push(h); }
+        }
+        return {
+          nBlades: opts.optBlades ? Math.min(4, 2 + Math.floor(g[idx.nb] * 3)) : opts.nBlades,
+          kappa, hU, hL,
+          root: g[idx.root] * 0.35,
+          heading: (2 * g[idx.head] - 1) * (100 * Math.PI) / 180,
+          loadStar: opts.optLoad ? LLO * Math.pow(LHI / LLO, g[idx.load]) : opts.loadStar,
+        };
+      }
+      // 形状 design → 遺伝子（初期集団に既知の形を入れるため）
+      function encode(d) {
+        const g = new Array(NG).fill(0.5);
+        if (opts.optBlades) g[idx.nb] = clamp01((d.nBlades - 2 + 0.5) / 3);
+        const at = (arr, i, n) => arr[Math.min(arr.length - 1, Math.round((i * (arr.length - 1)) / Math.max(1, n - 1)))];
+        for (let i = 0; i < NK; i++) g[idx["k" + i]] = clamp01(0.5 + (0.5 * at(d.kappa, i, NK)) / KMAX);
+        if (opts.optSurface) {
+          for (let i = 0; i < NH; i++) {
+            g[idx["u" + i]] = clamp01((at(d.hU, i, NH) - HLO) / (HHI - HLO));
+            g[idx["l" + i]] = clamp01((at(d.hL, i, NH) - HLO) / (HHI - HLO));
+          }
+        } else {
+          let m = 0;
+          for (let i = 0; i < d.hU.length; i++) m += 0.5 * (d.hU[i] + d.hL[i]) / d.hU.length;
+          g[idx.th] = clamp01((m - HLO) / (HHI - HLO));
+        }
+        g[idx.root] = clamp01((d.root || 0) / 0.35);
+        g[idx.head] = clamp01(0.5 + (0.5 * (d.heading || 0)) / ((100 * Math.PI) / 180));
+        if (opts.optLoad) g[idx.load] = clamp01(Math.log((d.loadStar || 0.23) / LLO) / Math.log(LHI / LLO));
+        return g;
+      }
+      // 既知の形: 一定の曲率 k の円弧翼（k = −π が半円バケット＝サボニウス型）
+      function arcDesign(k, nBlades, h, loadStar) {
+        // 根元での向きを −k/2 にすると、円弧の弦がちょうど半径方向を向く
+        return { nBlades, kappa: new Array(NK).fill(k), hU: new Array(NH).fill(h), hL: new Array(NH).fill(h), root: 0, heading: -0.5 * k, loadStar };
+      }
+      function seeds() {
+        const nb = opts.nBlades || 2, ls = opts.loadStar || 0.23, h = 0.117;
+        return [arcDesign(-Math.PI, nb, h, ls), arcDesign(-1.85, nb, h, ls), arcDesign(0, nb, h, ls), arcDesign(Math.PI, nb, h, ls)];
+      }
+      function mutate(g, rate, sigma) {
+        const c = g.slice();
+        let changed = false;
+        for (let i = 0; i < NG; i++) if (rnd() < rate) { c[i] = clamp01(c[i] + sigma * gauss()); changed = true; }
+        if (!changed) { const i = Math.floor(rnd() * NG); c[i] = clamp01(c[i] + sigma * gauss()); }
+        return c;
+      }
+      // 初期集団: 既知の形 + それを大きく崩したもの + 完全にランダムなもの
+      function initial() {
+        const out = seeds().map(encode).slice(0, Math.max(1, Math.min(4, Math.floor(opts.pop / 3))));
+        const base = out.map((g) => g.slice());
+        while (out.length < opts.pop) {
+          if (out.length % 2 === 0) out.push(mutate(base[Math.floor(rnd() * base.length)], 0.8, 0.22));
+          else out.push(Array.from({ length: NG }, () => rnd()));
+        }
+        return out;
+      }
+      // 次の世代を作る。scored = [{ g, fitness }]（評価済み）。戻り値の先頭 elite 個は親のコピー（再評価不要）。
+      function next(scored, gen) {
+        const sorted = scored.slice().sort((a, b) => b.fitness - a.fitness);
+        const out = sorted.slice(0, opts.elite).map((s) => ({ g: s.g.slice(), parent: s }));
+        const prog = Math.min(1, gen / Math.max(1, (opts.generations || 10) - 1));
+        const sigma = 0.16 * (1 - 0.6 * prog);        // 世代が進むほど小さな変異にして仕上げる
+        const pick = () => {
+          let best = null;
+          for (let k = 0; k < 3; k++) { const c = sorted[Math.floor(rnd() * sorted.length)]; if (!best || c.fitness > best.fitness) best = c; }
+          return best;
+        };
+        while (out.length < opts.pop) {
+          const a = pick().g, b = pick().g;
+          let c = new Array(NG);
+          if (rnd() < 0.85) {
+            for (let i = 0; i < NG; i++) {            // BLX-α 交叉（α = 0.3）
+              const lo = Math.min(a[i], b[i]), hi = Math.max(a[i], b[i]), d = hi - lo;
+              c[i] = clamp01(lo - 0.3 * d + rnd() * 1.6 * d);
+            }
+          } else c = a.slice();
+          c = mutate(c, 2.5 / NG, sigma);
+          out.push({ g: c, parent: null });
+        }
+        return out;
+      }
+      return { NG, names, decode, encode, initial, next, seeds, arcDesign, random: rnd };
+    }
+
+    // 円から出発する GA。遺伝子は「1/N 周ぶんの制御点の半径と周方向のずれ」(+ 対称の回数 N)。
+    // 初期集団は、円そのもの 1 個と、円を乱数で変形したものだけで作る（既知の風車の形は入れない）。
+    function createOutlineGA(opts) {
+      "use strict";
+      const NPT = opts.optSurface ? 12 : 6;       // 1/N 周あたりの制御点の数（細かな表面形状を扱うときは 12）
+      const RLO = 0.3, LEAN = 1.5;                // 半径の下限（R を単位）と、周方向のずれの上限（制御点の間隔を単位）
+      const names = [];
+      if (opts.optBlades) names.push("nb");
+      for (let i = 0; i < NPT; i++) names.push("r" + i);
+      for (let i = 0; i < NPT; i++) names.push("a" + i);
+      const NG = names.length, idx = {};
+      names.forEach((n, i) => { idx[n] = i; });
+      let seed = (opts.seed >>> 0) || 1;
+      const rnd = () => {
+        seed = (seed + 0x6d2b79f5) >>> 0;
+        let t = seed;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+      const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+      function decode(g) {
+        const r = [], lean = [];
+        for (let i = 0; i < NPT; i++) { r.push(RLO + g[idx["r" + i]] * (1 - RLO)); lean.push((2 * g[idx["a" + i]] - 1) * LEAN); }
+        return { type: "outline", nBlades: opts.optBlades ? Math.min(4, 2 + Math.floor(g[idx.nb] * 3)) : Math.max(1, opts.nBlades || 2), r, lean, loadStar: opts.loadStar || 0 };
+      }
+      function circle() {                         // 円: 半径の遺伝子がすべて 1、ずれの遺伝子がすべて中央
+        const g = new Array(NG).fill(0.5);
+        for (let i = 0; i < NPT; i++) g[idx["r" + i]] = 1;
+        return g;
+      }
+      function mutate(g, rate, sigma) {
+        const c = g.slice();
+        let changed = false;
+        for (let i = 0; i < NG; i++) if (rnd() < rate) { c[i] = clamp01(c[i] + sigma * gauss()); changed = true; }
+        if (!changed) { const i = Math.floor(rnd() * NG); c[i] = clamp01(c[i] + sigma * gauss()); }
+        return c;
+      }
+      function initial() {
+        const out = [circle()];
+        while (out.length < opts.pop) {
+          const c = mutate(circle(), 0.7, 0.12 + 0.3 * rnd());   // 変形の大きさも個体ごとに変える
+          if (opts.optBlades) c[idx.nb] = rnd();
+          out.push(c);
+        }
+        return out;
+      }
+      function next(scored, gen) {
+        const sorted = scored.slice().sort((a, b) => b.fitness - a.fitness);
+        const out = sorted.slice(0, opts.elite).map((s) => ({ g: s.g.slice(), parent: s }));
+        const prog = Math.min(1, gen / Math.max(1, (opts.generations || 10) - 1));
+        const sigma = 0.18 * (1 - 0.6 * prog);
+        const pick = () => {
+          let best = null;
+          for (let k = 0; k < 3; k++) { const c = sorted[Math.floor(rnd() * sorted.length)]; if (!best || c.fitness > best.fitness) best = c; }
+          return best;
+        };
+        while (out.length < opts.pop) {
+          const a = pick().g, b = pick().g;
+          let c = new Array(NG);
+          if (rnd() < 0.85) {
+            for (let i = 0; i < NG; i++) {
+              const lo = Math.min(a[i], b[i]), hi = Math.max(a[i], b[i]), d = hi - lo;
+              c[i] = clamp01(lo - 0.3 * d + rnd() * 1.6 * d);
+            }
+          } else c = a.slice();
+          c = mutate(c, 3 / NG, sigma);
+          out.push({ g: c, parent: null });
+        }
+        return out;
+      }
+      return { NG, names, decode, initial, next, seeds: () => [decode(circle())], random: rnd };
+    }
+    // ==SIM-CORE-END==
+
+    /* ======================= ここから UI・描画 ======================= */
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      let sim = createSim(320, 128);
+
+      let stepsPerFrame = 6;
+      let fieldMode = "vorticity";
+      let showVectors = false;
+      let isRunning = true;
+      let activeShape = "savonius";
+      let alertUntil = 0;
+
+      const SHAPES = {
+        savonius: { shape: "rotor", nBlades: 2, camber: 1.0 },
+        three: { shape: "rotor", nBlades: 3, camber: 0.85 },
+        multi: { shape: "rotor", nBlades: 6, camber: 0.6 },
+        paddle: { shape: "rotor", nBlades: 4, camber: 0.0 },
+        plate: { shape: "rotor", nBlades: 2, camber: 0.0 },
+        cylinder: { shape: "cylinder" },
+        gabest: { shape: "custom" },
+        freeform: { shape: "custom" },
+      };
+
+      // ---- 履歴（無次元時間 0.05 ごとにサンプル） ----
+      const SAMPLE_DT = 0.05;
+      const MAX_HISTORY = 800;
+      const STAT_WINDOW = 20;        // 統計に使う無次元時間
+      const hist = { t: [], cd: [], cl: [], cm: [], lam: [], cp: [], disp: [] };
+      let nextSample = 0;
+      function clearHistory() {
+        for (const k in hist) hist[k].length = 0;
+        nextSample = 0;
+      }
+      function sampleHistory() {
+        const S = sim.S, P = sim.P;
+        if (S.tStar < nextSample) return;
+        nextSample = S.tStar + SAMPLE_DT;
+        const lam = (S.omega * P.radius) / P.Uinf;
+        hist.t.push(S.tStar); hist.cd.push(S.cdF); hist.cl.push(S.clF); hist.cm.push(S.cmF);
+        hist.lam.push(lam);
+        // 出力係数: 自由回転では発電機が取り出す仕事率 cΩ²、強制回転では流体がロータにする仕事率 TΩ
+        const power = P.rotMode === "free" ? P.load * S.omega * S.omega : P.rotMode === "driven" ? S.cmF * 0.5 * P.Uinf * P.Uinf * 2 * P.radius * P.radius * S.omega : 0;
+        hist.cp.push(power / (0.5 * Math.pow(P.Uinf, 3) * 2 * P.radius));
+        hist.disp.push(Math.min(2, Math.hypot(S.xc, S.yc) / (2 * P.radius)));   // 飛ばされたときにグラフが潰れないよう 2 で頭打ち
+        if (hist.t.length > MAX_HISTORY) for (const k in hist) hist[k].shift();
+      }
+
+      // ---- Canvas ----
+      const flowCanvas = $("flow-canvas"), flowCtx = flowCanvas.getContext("2d");
+      const forceCanvas = $("force-chart"), forceCtx = forceCanvas.getContext("2d");
+      const motionCanvas = $("motion-chart"), motionCtx = motionCanvas.getContext("2d");
+      let offCanvas, offCtx, imgData;
+      function setupOffscreen() {
+        offCanvas = document.createElement("canvas");
+        offCanvas.width = sim.NX; offCanvas.height = sim.NY;
+        offCtx = offCanvas.getContext("2d");
+        imgData = offCtx.createImageData(sim.NX, sim.NY);
+      }
+
+      // ---- カラーマップ（256 段の LUT） ----
+      function buildLut(fn) {
+        const lut = new Uint8ClampedArray(256 * 3);
+        for (let k = 0; k < 256; k++) { const c = fn(k / 255); lut[3 * k] = c[0]; lut[3 * k + 1] = c[1]; lut[3 * k + 2] = c[2]; }
+        return lut;
+      }
+      const lutDiverging = buildLut((s) => {      // s: 0..1 → 値 -1..+1
+        const c = 2 * s - 1;
+        // 元のカラーマップは値 0 の前後で色が不連続（±0 の符号だけで背景が青/茶に分かれる）だったので、0 で連続になるよう直した
+        if (c >= 0) return [20 + 235 * Math.pow(c, 0.75), 24 + 118 * Math.pow(c, 1.1) * (1 - 0.35 * c), 40 - 6 * c];
+        const a = -c;
+        return [20 - 4 * a, 24 + 173 * Math.pow(a, 0.9), 40 + 215 * Math.pow(a, 0.7)];
+      });
+      const lutSpeed = buildLut((x) => [
+        255 * Math.min(1, Math.max(0, -0.1 + 1.3 * x * x)),
+        255 * Math.sin(x * Math.PI * 0.82),
+        255 * (0.25 + 0.55 * Math.sin(x * Math.PI * 1.15) * (1 - 0.5 * x)),
+      ]);
+      function fieldRange() {
+        const U = sim.P.Uinf;
+        return fieldMode === "vorticity" ? 4.0 * U : fieldMode === "speed" ? 2.0 * U : 1.0 * U * U;
+      }
+
+      function renderFlow() {
+        const { NX, NY, NYP, XMIN, XMAX, YMIN, YMAX, P, S, G } = sim;
+        sim.computeDerived();
+        const data = imgData.data;
+        const vmax = fieldRange();
+        const src = fieldMode === "vorticity" ? sim.vort : fieldMode === "speed" ? sim.speedArr : null;
+        const lut = fieldMode === "speed" ? lutSpeed : lutDiverging;
+        const diverging = fieldMode !== "speed";
+        for (let j = 0; j < NY; j++) {
+          const row = (NY - 1 - j) * NX * 4;
+          for (let i = 0; i < NX; i++) {
+            const val = (src ? src[i * NY + j] : sim.p[(i + 1) * NYP + j + 1]) / vmax;
+            let k = diverging ? (val * 0.5 + 0.5) * 255 : val * 255;
+            k = k < 0 ? 0 : k > 255 ? 255 : k | 0;
+            const o = row + i * 4;
+            data[o] = lut[3 * k]; data[o + 1] = lut[3 * k + 1]; data[o + 2] = lut[3 * k + 2]; data[o + 3] = 255;
+          }
+        }
+        offCtx.putImageData(imgData, 0, 0);
+
+        const w = flowCanvas.width, h = flowCanvas.height;
+        flowCtx.setTransform(1, 0, 0, 1, 0, 0);
+        flowCtx.imageSmoothingEnabled = true;
+        flowCtx.drawImage(offCanvas, 0, 0, w, h);
+        const sx = w / (XMAX - XMIN), sy = h / (YMAX - YMIN);
+        const toX = (x) => (x - XMIN) * sx, toY = (y) => (YMAX - y) * sy;
+        const pxScale = w / 1000;
+
+        if (showVectors) {
+          flowCtx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+          flowCtx.lineWidth = Math.max(1, pxScale);
+          const stepI = Math.round(NX / 30), stepJ = Math.round(NY / 16);
+          const scale = (0.45 * sx) / Math.max(P.Uinf, 0.5);
+          flowCtx.beginPath();
+          for (let i = stepI >> 1; i < NX; i += stepI) {
+            const x = XMIN + (i + 0.5) * sim.DX;
+            for (let j = stepJ >> 1; j < NY; j += stepJ) {
+              const y = YMIN + (j + 0.5) * sim.DY;
+              if (sim.sdf(x, y) < 0.02 || sim.sdfDeflector(x, y) < 0.02) continue;
+              const idx = i * NY + j, x0 = toX(x), y0 = toY(y);
+              flowCtx.moveTo(x0, y0);
+              flowCtx.lineTo(x0 + sim.uc[idx] * scale, y0 - sim.vc[idx] * scale);
+            }
+          }
+          flowCtx.stroke();
+        }
+
+        if (P.particles) {
+          flowCtx.fillStyle = "rgba(255, 255, 255, 0.78)";
+          const sz = Math.max(1.6, 2.2 * pxScale);
+          for (let k = 0; k < sim.NUM_PARTICLES; k++) flowCtx.fillRect(toX(sim.px[k]) - sz / 2, toY(sim.py[k]) - sz / 2, sz, sz);
+        }
+
+        // --- 支持（アンカーと変位） ---
+        const ax0 = toX(0), ay0 = toY(0);
+        if (S.xc !== 0 || S.yc !== 0) {
+          const freeNow = S.broken || P.mount === "free";
+          flowCtx.strokeStyle = freeNow ? "rgba(248, 81, 73, 0.9)" : "rgba(210, 168, 255, 0.95)";
+          flowCtx.lineCap = "butt";
+          flowCtx.lineWidth = 2 * pxScale;
+          flowCtx.setLineDash(freeNow ? [6 * pxScale, 6 * pxScale] : []);
+          flowCtx.beginPath();
+          if (!freeNow) { flowCtx.moveTo(ax0, ay0); flowCtx.lineTo(toX(S.xc), toY(S.yc)); }
+          flowCtx.stroke();
+          flowCtx.setLineDash([]);
+          // 元の設置位置（アンカー）の印
+          flowCtx.beginPath();
+          flowCtx.moveTo(ax0 - 11 * pxScale, ay0); flowCtx.lineTo(ax0 + 11 * pxScale, ay0);
+          flowCtx.moveTo(ax0, ay0 - 11 * pxScale); flowCtx.lineTo(ax0, ay0 + 11 * pxScale);
+          flowCtx.moveTo(ax0 + 6 * pxScale, ay0); flowCtx.arc(ax0, ay0, 6 * pxScale, 0, 2 * Math.PI);
+          flowCtx.stroke();
+        }
+
+        const outline = 2.0 * pxScale / sx;
+        // --- 導風板（固定） ---
+        if (P.deflector) {
+          const R = P.radius;
+          flowCtx.save();
+          flowCtx.translate(toX(0), toY(0));
+          flowCtx.scale(sx, -sy);
+          flowCtx.lineCap = "round";
+          for (const [color, lw] of [["#e6edf3", 2 * G.h + outline], ["#3d444d", 2 * G.h - outline]]) {
+            flowCtx.strokeStyle = color; flowCtx.lineWidth = lw;
+            flowCtx.beginPath();
+            flowCtx.moveTo(P.defA[0] * R, P.defA[1] * R); flowCtx.lineTo(P.defB[0] * R, P.defB[1] * R);
+            flowCtx.stroke();
+          }
+          flowCtx.restore();
+        }
+
+        // --- 物体（風車）本体: 物体座標系で描く ---
+        flowCtx.save();
+        flowCtx.translate(toX(S.xc), toY(S.yc));
+        flowCtx.scale(sx, -sy);
+        flowCtx.rotate(S.theta);
+        if (P.shape === "cylinder") {
+          flowCtx.beginPath();
+          flowCtx.arc(0, 0, P.radius, 0, 2 * Math.PI);
+          flowCtx.fillStyle = "#161b22"; flowCtx.fill();
+          flowCtx.lineWidth = outline; flowCtx.strokeStyle = "#e6edf3"; flowCtx.stroke();
+          flowCtx.beginPath(); flowCtx.moveTo(0, 0); flowCtx.lineTo(P.radius, 0); flowCtx.stroke();
+        } else if (P.shape === "custom" && G.outline) {
+          // 自由形状: 翼の輪郭多角形をそのまま描く（縁取り → 塗りの順にして、重なった部分に線が残らないようにする）
+          const B = G.outline;
+          const path = () => {
+            flowCtx.beginPath();
+            for (let n = 0; n < B.copies; n++) {
+              const cn = Math.cos((2 * Math.PI * n) / B.copies), sn = Math.sin((2 * Math.PI * n) / B.copies);
+              for (let i = 0; i < B.n; i++) {
+                const x = B.px[i] * cn - B.py[i] * sn, y = B.px[i] * sn + B.py[i] * cn;
+                if (i === 0) flowCtx.moveTo(x, y); else flowCtx.lineTo(x, y);
+              }
+              flowCtx.closePath();
+            }
+            flowCtx.moveTo(G.hub, 0); flowCtx.arc(0, 0, G.hub, 0, 2 * Math.PI);
+          };
+          flowCtx.lineJoin = "round";
+          path(); flowCtx.strokeStyle = "#e6edf3"; flowCtx.lineWidth = 2 * outline; flowCtx.stroke();
+          path(); flowCtx.fillStyle = "#161b22"; flowCtx.fill("nonzero");
+          flowCtx.beginPath();
+          flowCtx.arc(B.mark[0], B.mark[1], B.mark[2], 0, 2 * Math.PI);
+          flowCtx.fillStyle = "#f0883e"; flowCtx.fill();
+        } else {
+          flowCtx.lineCap = "round";
+          const passes = [["#e6edf3", 2 * G.h + outline], ["#161b22", 2 * G.h - outline]];
+          for (const [color, lw] of passes) {
+            flowCtx.strokeStyle = color; flowCtx.fillStyle = color; flowCtx.lineWidth = lw;
+            for (let n = 0; n < P.nBlades; n++) {
+              flowCtx.save();
+              flowCtx.rotate((2 * Math.PI * n) / P.nBlades);
+              flowCtx.beginPath();
+              if (G.arc) flowCtx.arc(G.mx, G.cy, G.rho, Math.PI / 2 - G.alpha, Math.PI / 2 + G.alpha);
+              else { flowCtx.moveTo(G.ax, 0); flowCtx.lineTo(G.bx, 0); }
+              flowCtx.stroke();
+              flowCtx.restore();
+            }
+            flowCtx.beginPath();
+            flowCtx.arc(0, 0, G.hub + (color === "#e6edf3" ? outline / 2 : -outline / 2), 0, 2 * Math.PI);
+            flowCtx.fill();
+          }
+          // 回転が分かるように 1 枚目の翼端に印を付ける
+          flowCtx.beginPath();
+          flowCtx.arc(G.bx, 0, 0.5 * G.h, 0, 2 * Math.PI);
+          flowCtx.fillStyle = "#f0883e"; flowCtx.fill();
+        }
+        flowCtx.restore();
+      }
+
+      // ---- チャート ----
+      function niceStep(range) {
+        const raw = range / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+        const n = raw / mag;
+        return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * mag;
+      }
+      function drawChart(canvas, ctx, series) {
+        const w = canvas.width, h = canvas.height, dpr = window.devicePixelRatio || 1;
+        ctx.clearRect(0, 0, w, h);
+        const padL = 40 * dpr, padR = 6 * dpr, padT = 6 * dpr, padB = 16 * dpr;
+        let lo = -0.2, hi = 0.2;
+        const n = hist.t.length;
+        for (const s of series) for (let i = 0; i < n; i++) {
+          if (hist.t[i] < 1.5) continue;            // 起動直後の衝撃的な値はスケール決定から除く
+          const y = s.data[i]; if (y < lo) lo = y; if (y > hi) hi = y;
+        }
+        const pad = 0.08 * (hi - lo); lo -= pad; hi += pad;
+        const step = niceStep(hi - lo);
+        const yOf = (y) => padT + ((hi - y) / (hi - lo)) * (h - padT - padB);
+        ctx.font = `${10 * dpr}px ui-monospace, Menlo, Consolas, monospace`;
+        ctx.textBaseline = "middle"; ctx.textAlign = "right";
+        for (let y = Math.ceil(lo / step) * step; y <= hi; y += step) {
+          const yy = yOf(y);
+          ctx.strokeStyle = Math.abs(y) < step * 1e-6 ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.07)";
+          ctx.lineWidth = dpr;
+          ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+          ctx.fillStyle = "#8b949e";
+          ctx.fillText((Math.abs(y) < step * 1e-6 ? 0 : y).toFixed(step < 0.1 ? 2 : step < 1 ? 1 : 0), padL - 5 * dpr, yy);
+        }
+        if (n < 2) return;
+        const tEnd = hist.t[n - 1], tSpan = MAX_HISTORY * SAMPLE_DT;
+        const xOf = (t) => padL + (1 - (tEnd - t) / tSpan) * (w - padL - padR);
+        ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = "#8b949e";
+        for (let t = Math.ceil((tEnd - tSpan) / 10) * 10; t <= tEnd; t += 10) {
+          if (t < 0) continue;
+          ctx.fillText(`t*=${t}`, Math.min(w - padR - 16 * dpr, Math.max(padL + 16 * dpr, xOf(t))), h - 3 * dpr);
+        }
+        ctx.lineJoin = "round";
+        ctx.save();                                  // 目盛り範囲の外へはみ出す線は切り取る
+        ctx.beginPath(); ctx.rect(padL, padT, w - padL - padR, h - padT - padB); ctx.clip();
+        for (const s of series) {
+          ctx.strokeStyle = s.color; ctx.lineWidth = 1.8 * dpr;
+          ctx.beginPath();
+          for (let i = 0; i < n; i++) { const x = xOf(hist.t[i]), y = yOf(s.data[i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      function renderCharts() {
+        drawChart(forceCanvas, forceCtx, [
+          { data: hist.cd, color: "#58a6ff" }, { data: hist.cl, color: "#f0883e" }, { data: hist.cm, color: "#3fb950" },
+        ]);
+        drawChart(motionCanvas, motionCtx, [
+          { data: hist.lam, color: "#d2a8ff" }, { data: hist.cp, color: "#3fb950" }, { data: hist.disp, color: "#f0883e" },
+        ]);
+      }
+
+      // ---- 統計 ----
+      function updateMeasures() {
+        const n = hist.t.length;
+        if (n < 10) return;
+        const tEnd = hist.t[n - 1];
+        let i0 = n - 1;
+        while (i0 > 0 && tEnd - hist.t[i0 - 1] <= STAT_WINDOW) i0--;
+        const m = n - i0;
+        const mean = (a) => { let s = 0; for (let i = i0; i < n; i++) s += a[i]; return s / m; };
+        const cdM = mean(hist.cd), clM = mean(hist.cl), lamM = mean(hist.lam), cpM = mean(hist.cp);
+        let clMin = Infinity, clMax = -Infinity;
+        for (let i = i0; i < n; i++) { if (hist.cl[i] < clMin) clMin = hist.cl[i]; if (hist.cl[i] > clMax) clMax = hist.cl[i]; }
+        const amp = 0.5 * (clMax - clMin);
+        // 上向きゼロ交差から卓越周波数を推定（ヒステリシス付き）
+        let first = NaN, last = NaN, count = 0, armed = false;
+        const thr = 0.2 * amp;
+        for (let i = i0 + 1; i < n; i++) {
+          const a = hist.cl[i - 1] - clM, b = hist.cl[i] - clM;
+          if (b < -thr) armed = true;
+          if (armed && a < 0 && b >= 0) {
+            const tc = hist.t[i - 1] + (hist.t[i] - hist.t[i - 1]) * (-a / (b - a));
+            if (count === 0) first = tc;
+            last = tc; count++; armed = false;
+          }
+        }
+        const st = count >= 2 && amp > 0.01 ? (count - 1) / (last - first) : NaN;
+        $("m-cd").textContent = cdM.toFixed(3);
+        $("m-cl").textContent = `${clM >= 0 ? "+" : ""}${clM.toFixed(2)} / ${amp.toFixed(2)}`;
+        $("m-st").textContent = Number.isFinite(st) ? st.toFixed(3) : amp > 0.01 ? "—（周期が長い）" : "—（振動なし）";
+        $("m-lam").textContent = (lamM >= 0 ? "+" : "") + lamM.toFixed(3);
+        $("m-cp").textContent = (cpM >= 0 ? "+" : "") + cpM.toFixed(4);
+        $("m-f").textContent = `${sim.S.fMag.toFixed(2)} / ${Number.isFinite(sim.P.fmax) ? sim.P.fmax.toFixed(1) : "∞"}`;
+        $("m-blown").textContent = sim.S.blown;
+      }
+
+      function updateColorbarUI() {
+        const m = fieldRange();
+        if (fieldMode === "speed") {
+          $("cb-max").textContent = m.toFixed(1); $("cb-min").textContent = "0.0";
+          $("cb-gradient").style.background = "linear-gradient(to bottom, #ffc81e, #4fd89a, #24704a, #002a40)";
+        } else {
+          $("cb-max").textContent = `+${m.toFixed(fieldMode === "pressure" ? 2 : 1)}`;
+          $("cb-min").textContent = `-${m.toFixed(fieldMode === "pressure" ? 2 : 1)}`;
+          $("cb-gradient").style.background = "linear-gradient(to bottom, #ff7622, #141828, #10c5ff)";
+        }
+      }
+
+      function resizeCanvases() {
+        const dpr = window.devicePixelRatio || 1;
+        const r = flowCanvas.parentElement.getBoundingClientRect();
+        flowCanvas.width = Math.max(600, Math.floor(r.width * dpr));
+        flowCanvas.height = Math.max(240, Math.floor(r.height * dpr));
+        for (const c of [forceCanvas, motionCanvas]) {
+          const cr = c.getBoundingClientRect();
+          c.width = Math.max(300, Math.floor(cr.width * dpr));
+          c.height = Math.max(100, Math.floor(cr.height * dpr));
+        }
+      }
+
+      function showAlert(text, ms) {
+        $("alert-overlay").textContent = text;
+        $("alert-overlay").classList.add("show");
+        alertUntil = performance.now() + ms;
+      }
+
+      function fullReset() {
+        sim.reset(($("slider-angle").value * Math.PI) / 180);
+        clearHistory();
+        lastBlown = 0;
+        renderFlow(); renderCharts();
+      }
+
+      function refreshEnabled() {
+        const P = sim.P;
+        $("item-blades").classList.toggle("is-disabled", P.shape === "cylinder");
+        $("item-camber").classList.toggle("is-disabled", P.shape !== "rotor");
+        $("item-load").classList.toggle("is-disabled", P.rotMode !== "free");
+        $("item-lambda").classList.toggle("is-disabled", P.rotMode !== "driven");
+        $("item-stiff").classList.toggle("is-disabled", P.mount !== "spring");
+        $("item-fmax").classList.toggle("is-disabled", P.mount === "free");
+        document.querySelectorAll(".shape-preset").forEach((b) => b.classList.toggle("active", b.dataset.shape === activeShape));
+        document.querySelectorAll(".re-preset").forEach((b) => b.classList.toggle("active", Number(b.dataset.re) === P.Re));
+      }
+
+      function setupEvents() {
+        $("btn-play-pause").addEventListener("click", () => {
+          isRunning = !isRunning;
+          $("btn-play-pause").textContent = isRunning ? "一時停止" : "再開";
+        });
+        $("btn-perturb").addEventListener("click", () => { sim.S.perturb = 1.2; });
+        $("btn-reset").addEventListener("click", fullReset);
+
+        const setRe = (val) => {
+          sim.P.Re = val;
+          $("slider-re").value = val; $("label-re").textContent = val; $("val-re").textContent = val;
+          refreshEnabled();
+        };
+        $("slider-re").addEventListener("input", (e) => setRe(Number(e.target.value)));
+        document.querySelectorAll(".re-preset").forEach((btn) => btn.addEventListener("click", () => setRe(Number(btn.dataset.re))));
+
+        $("slider-u").addEventListener("input", (e) => {
+          sim.P.Uinf = Number(e.target.value);
+          $("label-u").textContent = sim.P.Uinf.toFixed(1);
+          updateColorbarUI();
+        });
+        $("slider-speed").addEventListener("input", (e) => {
+          stepsPerFrame = Number(e.target.value);
+          $("label-speed").textContent = stepsPerFrame;
+        });
+
+        const geometryChanged = () => { sim.setGeometry(); refreshEnabled(); if (!isRunning) renderFlow(); };
+        document.querySelectorAll(".shape-preset").forEach((btn) => btn.addEventListener("click", () => {
+          activeShape = btn.dataset.shape;
+          const s = SHAPES[activeShape];
+          if (s.shape === "custom") {
+            // 自由形状のプリセット: GA で求めた形（R = 0.8）か、GA の出発点にするサボニウス相当の形
+            if (activeShape === "gabest") applyDesign(GA_PRESET.design, { radius: GA_PRESET.radius, deflector: GA_PRESET.deflector, preset: "gabest" });
+            else applyDesign(createGA({ pop: 4, elite: 1, seed: 1, optSurface: true, optBlades: true, optLoad: true, nBlades: 2, loadStar: 0.2315 }).seeds()[0], { deflector: true, preset: "freeform" });
+            return;
+          }
+          sim.P.shape = s.shape;
+          if (s.shape === "rotor") {
+            sim.P.nBlades = s.nBlades; sim.P.camber = s.camber;
+            $("slider-blades").value = s.nBlades; $("label-blades").textContent = s.nBlades;
+            $("slider-camber").value = s.camber; $("label-camber").textContent = s.camber.toFixed(2);
+          }
+          // 円筒は「単一円筒」との比較用なので導風板を外す。風車のプリセットでは付け直す
+          sim.P.deflector = s.shape === "rotor";
+          $("chk-deflector").checked = sim.P.deflector;
+          geometryChanged();
+        }));
+        $("slider-blades").addEventListener("input", (e) => {
+          sim.P.nBlades = Number(e.target.value);
+          if (sim.P.shape === "custom") sim.P.custom = Object.assign({}, sim.P.custom, { nBlades: sim.P.nBlades });   // 自由形状のまま枚数だけ変える
+          else sim.P.shape = "rotor";
+          activeShape = "";
+          $("label-blades").textContent = sim.P.nBlades; geometryChanged();
+        });
+        $("slider-camber").addEventListener("input", (e) => {
+          sim.P.camber = Number(e.target.value); sim.P.shape = "rotor"; activeShape = "";
+          $("label-camber").textContent = sim.P.camber.toFixed(2); geometryChanged();
+        });
+        $("slider-r").addEventListener("input", (e) => {
+          sim.P.radius = Number(e.target.value);
+          $("label-r").textContent = sim.P.radius.toFixed(2); geometryChanged();
+        });
+        $("slider-angle").addEventListener("input", (e) => {
+          sim.S.theta = (Number(e.target.value) * Math.PI) / 180;
+          $("label-angle").textContent = e.target.value;
+          sim.updateMask(); if (!isRunning) renderFlow();
+        });
+
+        $("chk-deflector").addEventListener("change", (e) => { sim.P.deflector = e.target.checked; geometryChanged(); });
+        $("btn-kick").addEventListener("click", () => {
+          if (sim.P.rotMode === "free") sim.S.omega = (0.6 * sim.P.Uinf) / sim.P.radius;
+        });
+        $("select-rot").addEventListener("change", (e) => { sim.P.rotMode = e.target.value; refreshEnabled(); });
+        $("slider-load").addEventListener("input", (e) => { sim.P.load = Number(e.target.value); $("label-load").textContent = sim.P.load.toFixed(2); });
+        $("slider-lambda").addEventListener("input", (e) => {
+          sim.P.lambdaSet = Number(e.target.value);
+          $("label-lambda").textContent = (sim.P.lambdaSet >= 0 ? "+" : "") + sim.P.lambdaSet.toFixed(2);
+        });
+        $("slider-density").addEventListener("input", (e) => { sim.P.density = Number(e.target.value); $("label-density").textContent = sim.P.density; });
+        $("select-mount").addEventListener("change", (e) => {
+          sim.P.mount = e.target.value; sim.S.broken = false; sim.S.graceUntil = sim.S.tStar + 3; refreshEnabled();
+        });
+        $("slider-stiff").addEventListener("input", (e) => { sim.P.stiff = Number(e.target.value); $("label-stiff").textContent = sim.P.stiff.toFixed(1); });
+        $("slider-fmax").addEventListener("input", (e) => {
+          const val = Number(e.target.value);
+          sim.P.fmax = val > 8.25 ? Infinity : val;
+          $("label-fmax").textContent = Number.isFinite(sim.P.fmax) ? sim.P.fmax.toFixed(1) : "∞";
+        });
+
+        $("select-field").addEventListener("change", (e) => { fieldMode = e.target.value; updateColorbarUI(); renderFlow(); });
+        $("select-grid").addEventListener("change", (e) => {
+          const nx = Number(e.target.value);
+          const old = sim;
+          sim = createSim(nx, (nx * 2) / 5);
+          Object.assign(sim.P, old.P);
+          setupOffscreen();
+          fullReset();
+        });
+        $("chk-particles").addEventListener("change", (e) => { sim.P.particles = e.target.checked; if (!isRunning) renderFlow(); });
+        $("chk-vectors").addEventListener("change", (e) => { showVectors = e.target.checked; if (!isRunning) renderFlow(); });
+        window.addEventListener("resize", () => { resizeCanvases(); renderFlow(); renderCharts(); if (gaState.open) drawGaChart(); });
+      }
+
+      let frameCount = 0, lastFpsTime = performance.now(), lastBlown = 0, blownMsgUntil = 0;
+      function loop(now) {
+        if (isRunning) {
+          for (let s = 0; s < stepsPerFrame; s++) { sim.step(); sampleHistory(); }
+          const S = sim.S, P = sim.P;
+          if (!Number.isFinite(S.cd) || !Number.isFinite(S.cl)) {
+            showAlert("計算が発散したためリセットしました", 4000);
+            fullReset();
+          }
+          if (now > blownMsgUntil) {
+            if (S.broken) showAlert("支持が破断！ 風車が流れに飛ばされています", 800);
+            else if (P.mount === "free" && S.tStar > 0.5) showAlert("支持なし: 風車は流れに運ばれます", 800);
+          }
+          if (S.blown !== lastBlown) {
+            lastBlown = S.blown; blownMsgUntil = now + 3500;
+            showAlert("風車が流出端まで飛ばされました → 元の位置に再設置", 3500);
+          }
+          renderFlow(); renderCharts();
+          $("val-time").textContent = S.tStar.toFixed(2);
+          $("val-cd").textContent = S.cdF.toFixed(3);
+          $("val-cl").textContent = (S.clF >= 0 ? "+" : "") + S.clF.toFixed(3);
+          const lam = (S.omega * P.radius) / P.Uinf;
+          $("val-lam").textContent = (lam >= 0 ? "+" : "") + lam.toFixed(3);
+          const cpNow = hist.cp.length ? hist.cp[hist.cp.length - 1] : 0;
+          $("val-cp").textContent = (cpNow >= 0 ? "+" : "") + cpNow.toFixed(3);
+        }
+        if (gaState.open && (gaState.dirty || (gaState.running && frameCount % 30 === 0))) gaRefresh(true);
+        if (alertUntil && now > alertUntil) { $("alert-overlay").classList.remove("show"); alertUntil = 0; }
+        frameCount++;
+        if (now - lastFpsTime >= 500) {
+          $("val-fps").textContent = `${Math.round((frameCount * 1000) / (now - lastFpsTime))} FPS`;
+          $("val-dt").textContent = `Δt ${sim.S.dt.toFixed(4)}`;
+          frameCount = 0; lastFpsTime = now;
+          if (isRunning) updateMeasures();
+        }
+        requestAnimationFrame(loop);
+      }
+
+      // ====================================================================================
+      //  遺伝的アルゴリズム（GA）モード
+      //    形状の評価（createEvaluation）は Web Worker で並列に行う。Worker のソースは、このページの
+      //    計算コアの関数を文字列化して作るので、ファイルを直接開いた場合（file://）でも動く。
+      // ====================================================================================
+      const GA_DX = 0.0625;                       // 評価用格子の基準の格子幅（サムネイルの最小厚さに使う）
+      // 計算済みの最適形状（dir4/tools/ga.js で求めたもの。「GA 最適形状」ボタンで呼び出す）
+      const GA_PRESET = /*GA_PRESET_BEGIN*/{"radius":0.8,"deflector":true,"label":"16 個体 × 8 世代, 適応度 0.2928","design":{"type":"outline","nBlades":3,"r":[0.3,0.883,0.8462,0.8402,0.8608,0.8146,0.7356,0.9999,0.9365,0.7456,0.934,0.8565],"lean":[0.5881,0.1359,-0.6126,-0.67,-0.1736,0.4449,-0.5477,0.0428,-1.094,0.2228,-0.0076,0.0265],"loadStar":0}}/*GA_PRESET_END*/;
+
+      const gaState = {
+        open: false, firstOpen: true, running: false, token: 0, pool: null,
+        conf: null, cfg: null, grid: null, nWorkers: 1, inline: false,
+        gen: 0, items: [], history: [], best: null, baseline: null,
+        done: 0, total: 0, t0: 0, dirty: false, message: "未実行",
+      };
+
+      function setLoad(c) {
+        sim.P.load = c;
+        $("slider-load").value = c;
+        $("label-load").textContent = c.toFixed(c < 0.1 ? 3 : 2);
+      }
+      // 自由形状をメインのシミュレータに置く
+      function applyDesign(design, opts = {}) {
+        const P = sim.P;
+        if (opts.radius) { P.radius = opts.radius; $("slider-r").value = P.radius; $("label-r").textContent = P.radius.toFixed(2); }
+        if (opts.deflector !== undefined) { P.deflector = opts.deflector; $("chk-deflector").checked = P.deflector; }
+        P.shape = "custom";
+        P.custom = JSON.parse(JSON.stringify(design));
+        P.nBlades = design.nBlades;
+        $("slider-blades").value = design.nBlades; $("label-blades").textContent = design.nBlades;
+        P.rotMode = "free"; $("select-rot").value = "free";
+        setLoad(design.loadStar * P.Uinf * Math.pow(P.radius, 3));
+        activeShape = opts.preset || "custom";
+        refreshEnabled();
+        fullReset();
+      }
+
+      // ---- 形状のサムネイル ----
+      function drawDesign(cv, design, o = {}) {
+        const ctx = cv.getContext("2d"), w = cv.width, h = cv.height;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        const R = o.R || 0.8;
+        const B = buildBladeShape(design, R, 1.1 * GA_DX);
+        const wide = !!o.deflector;
+        const s = (wide ? w / 3.3 : (0.46 * w)) / R, cx = wide ? 0.58 * w : 0.5 * w, cy = wide ? 0.56 * h : 0.5 * h;
+        const lw = Math.max(1, w / 110);
+        ctx.strokeStyle = "rgba(139, 148, 158, 0.45)"; ctx.lineWidth = lw * 0.7; ctx.setLineDash([lw * 3, lw * 3]);
+        ctx.beginPath(); ctx.arc(cx, cy, R * s, 0, 2 * Math.PI); ctx.stroke();
+        ctx.setLineDash([]);
+        if (wide) {
+          ctx.strokeStyle = "#6e7681"; ctx.lineCap = "round"; ctx.lineWidth = 0.14 * s;
+          ctx.beginPath(); ctx.moveTo(cx - 1.75 * R * s, cy - 1.3 * R * s); ctx.lineTo(cx - 1.1 * R * s, cy - 0.15 * R * s); ctx.stroke();
+          // 風向きの矢印
+          ctx.strokeStyle = "#8b949e"; ctx.fillStyle = "#8b949e"; ctx.lineWidth = lw; ctx.lineCap = "butt";
+          const ax = cx - 1.8 * R * s, ay = cy + 1.1 * R * s, al = 0.55 * R * s;
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + al, ay); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(ax + al + 5 * lw, ay); ctx.lineTo(ax + al - lw, ay - 4 * lw); ctx.lineTo(ax + al - lw, ay + 4 * lw); ctx.closePath(); ctx.fill();
+          ctx.font = `${Math.round(w / 15)}px sans-serif`; ctx.textBaseline = "bottom"; ctx.fillText("風", ax, ay - 3 * lw);
+        }
+        const hub = Math.max(0.17 * R, 1.6 * GA_DX);
+        const path = () => {
+          ctx.beginPath();
+          for (let n = 0; n < B.copies; n++) {
+            const a = (2 * Math.PI * n) / B.copies, c = Math.cos(a), sn = Math.sin(a);
+            for (let i = 0; i < B.n; i++) {
+              const x = cx + (B.px[i] * c - B.py[i] * sn) * s, y = cy - (B.px[i] * sn + B.py[i] * c) * s;
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+          }
+          ctx.moveTo(cx + hub * s, cy); ctx.arc(cx, cy, hub * s, 0, 2 * Math.PI);
+        };
+        ctx.lineJoin = "round";
+        path(); ctx.strokeStyle = o.stroke || "#e6edf3"; ctx.lineWidth = 2 * lw; ctx.stroke();
+        path(); ctx.fillStyle = o.fill || "#30363d"; ctx.fill("nonzero");
+        if (o.centerline && B.cx) {
+          ctx.strokeStyle = "#f0883e"; ctx.lineWidth = lw; ctx.setLineDash([lw * 3, lw * 2]);
+          ctx.beginPath();
+          for (let i = 0; i <= B.M; i++) { const x = cx + B.cx[i] * s, y = cy - B.cy[i] * s; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+          ctx.stroke(); ctx.setLineDash([]);
+        }
+      }
+
+      // ---- 評価用のワーカープール ----
+      const WORKER_MAIN = `
+        let sim = null, simKey = "";
+        onmessage = (e) => {
+          const m = e.data, key = JSON.stringify(m.grid);
+          if (key !== simKey) { sim = createSim(m.grid.nx, m.grid.ny, { xmax: m.grid.xmax }); simKey = key; }
+          const ev = createEvaluation(sim, m.design, m.cfg);
+          while (!ev.advance(300)) postMessage({ id: m.id, progress: ev.progress() });
+          postMessage({ id: m.id, result: ev.result() });
+        };`;
+      function createEvalPool(n) {
+        const workers = [], idle = [], queue = [], jobs = new Map();
+        let seq = 0, dead = false, inlineBusy = false, inlineSim = null, inlineKey = "";
+        try {
+          const src = [buildBladeShape, buildOutlineShape, polygonSDF, createSim, createEvaluation].map(String).join("\n") + WORKER_MAIN;
+          const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+          for (let i = 0; i < n; i++) {
+            const w = new Worker(url);
+            w.onmessage = (e) => {
+              const job = jobs.get(e.data.id);
+              if (!job) return;
+              if (e.data.result) { jobs.delete(e.data.id); idle.push(w); job.resolve(e.data.result); pump(); }
+              else job.onProgress(e.data.progress);
+            };
+            w.onerror = (e) => {                     // 評価中にエラーが出たら、その個体を適応度 0 として先へ進める
+              if (e && e.preventDefault) e.preventDefault();
+              for (const [id, job] of jobs) if (job.worker === w) {
+                jobs.delete(id);
+                job.resolve({ fitness: 0, failed: true, cp: 0, lam: 0, revs: 0, revsTotal: 0, cd: 0, cfRms: 0, area: 0 });
+              }
+              if (!idle.includes(w)) idle.push(w);
+              pump();
+            };
+            workers.push(w); idle.push(w);
+          }
+        } catch (err) {
+          workers.length = 0; idle.length = 0;
+        }
+        const inline = workers.length === 0;
+        // ワーカーが作れないときは、メインスレッドで少しずつ進める（遅いが動く）
+        function runInline(job) {
+          inlineBusy = true;
+          const key = JSON.stringify(job.grid);
+          if (key !== inlineKey) { inlineSim = createSim(job.grid.nx, job.grid.ny, { xmax: job.grid.xmax }); inlineKey = key; }
+          const ev = createEvaluation(inlineSim, job.design, job.cfg);
+          (function slice() {
+            if (dead) return;
+            const t = performance.now();
+            let done = false;
+            while (!done && performance.now() - t < 14) done = ev.advance(6);
+            if (done) { inlineBusy = false; job.resolve(ev.result()); pump(); }
+            else { job.onProgress(ev.progress()); setTimeout(slice, 0); }
+          })();
+        }
+        function pump() {
+          if (dead) return;
+          if (inline) { if (!inlineBusy && queue.length) runInline(queue.shift()); return; }
+          while (idle.length && queue.length) {
+            const w = idle.pop(), job = queue.shift(), id = ++seq;
+            job.worker = w; jobs.set(id, job);
+            w.postMessage({ id, design: job.design, cfg: job.cfg, grid: job.grid });
+          }
+        }
+        return {
+          inline, size: inline ? 1 : workers.length,
+          run: (job, onProgress) => new Promise((resolve) => { queue.push(Object.assign({ resolve, onProgress }, job)); pump(); }),
+          terminate: () => { dead = true; for (const w of workers) w.terminate(); },
+        };
+      }
+
+      // ---- GA の進行 ----
+      const fitLabel = () => (!gaState.cfg ? "" : gaState.cfg.objective === "spin" ? "回転しやすさ |λ|" : gaState.cfg.objective === "power_per_load" ? "C_P / C_F" : "C_P");
+      const fmtFit = (x) => (x < 0 ? "—" : x.toFixed(4));
+      function gaReadSettings() {
+        const P = sim.P;
+        const tEnd = Number($("ga-time").value), sc = Number($("ga-grid").value);
+        gaState.conf = {
+          pop: Number($("ga-pop").value), generations: Number($("ga-gen").value), elite: 2,
+          seed: Math.max(1, Math.floor(Number($("ga-seed").value) || 1)),
+          genome: $("ga-genome").value,
+          optSurface: $("ga-opt-surface").checked, optBlades: $("ga-opt-blades").checked, optLoad: $("ga-opt-load").checked,
+          nBlades: Math.min(4, P.nBlades),
+          loadStar: Math.max(0.05, P.load / (P.Uinf * Math.pow(P.radius, 3))),   // 負荷ゼロでは出力もゼロなので下限を置く
+        };
+        gaState.cfg = {
+          Re: P.Re, Uinf: P.Uinf, radius: P.radius, density: P.density, deflector: P.deflector,
+          tSpin: Math.min(12, 0.3 * tEnd), tEnd, objective: $("ga-objective").value,
+        };
+        gaState.grid = { nx: 192 * sc, ny: 128 * sc, xmax: 8 };
+      }
+      async function gaStart() {
+        if (gaState.running) return;
+        gaReadSettings();
+        const { conf, cfg, grid } = gaState;
+        const token = ++gaState.token;
+        const cores = navigator.hardwareConcurrency || 4;
+        const pool = createEvalPool(Math.max(1, Math.min(8, cores - 1)));
+        Object.assign(gaState, {
+          running: true, pool, nWorkers: pool.size, inline: pool.inline, gen: 0, items: [], history: [], best: null, baseline: null,
+          done: 0, total: conf.pop + (conf.generations - 1) * (conf.pop - conf.elite), t0: performance.now(),
+        });
+        gaSetUiRunning(true);
+        const ga = createGA(conf);
+        let pop = ga.initial().map((g) => ({ g, parent: null }));
+        for (let gen = 0; gen < conf.generations; gen++) {
+          gaState.gen = gen;
+          const items = pop.map((ind, i) => ({
+            g: ind.g, design: ga.decode(ind.g), status: ind.parent ? "done" : "wait", progress: 0,
+            result: ind.parent ? ind.parent.result : null, fitness: ind.parent ? ind.parent.fitness : -1,
+            elite: !!ind.parent, baseline: gen === 0 && i === 0, card: null,
+          }));
+          gaState.items = items;
+          gaBuildGallery();
+          gaState.dirty = true;
+          await Promise.all(items.filter((it) => !it.elite).map((it) =>
+            pool.run({ design: it.design, cfg, grid }, (p) => { it.status = "run"; it.progress = p; gaState.dirty = true; }).then((r) => {
+              if (token !== gaState.token) return;
+              it.result = r; it.fitness = r.fitness; it.status = "done"; gaState.done++;
+              if (it.baseline) gaState.baseline = it;
+              gaState.dirty = true;
+            })));
+          if (token !== gaState.token) return;       // 途中で停止された
+          const scored = items.slice().sort((a, b) => b.fitness - a.fitness);
+          gaState.history.push({ gen, best: scored[0].fitness, mean: scored.reduce((s, x) => s + x.fitness, 0) / scored.length, all: scored.map((x) => x.fitness) });
+          if (!gaState.best || scored[0].fitness > gaState.best.fitness) {
+            gaState.best = scored[0];
+            if ($("ga-auto-apply").checked) applyDesign(gaState.best.design, { preset: "custom" });
+          }
+          gaRefresh(true);
+          if (gen < conf.generations - 1) pop = ga.next(scored, gen);
+        }
+        pool.terminate();
+        gaState.running = false; gaState.pool = null;
+        gaState.message = "完了";
+        gaSetUiRunning(false);
+        gaRefresh(true);
+      }
+      function gaStop() {
+        if (!gaState.running) return;
+        gaState.token++;
+        if (gaState.pool) gaState.pool.terminate();
+        gaState.running = false; gaState.pool = null;
+        for (const it of gaState.items) if (it.status !== "done") it.status = "stop";
+        gaState.message = "停止しました";
+        gaSetUiRunning(false);
+        gaRefresh(true);
+      }
+      function gaSetUiRunning(on) {
+        $("ga-start").disabled = on; $("ga-stop").disabled = !on;
+        for (const id of ["ga-genome", "ga-objective", "ga-pop", "ga-gen", "ga-time", "ga-grid", "ga-seed", "ga-opt-surface", "ga-opt-blades", "ga-opt-load"]) $(id).disabled = on;
+        if (on) gaState.message = "実行中";
+      }
+
+      // ---- GA の表示 ----
+      function gaBuildGallery() {
+        const box = $("ga-gallery");
+        box.textContent = "";
+        gaState.items.forEach((it, i) => {
+          const card = document.createElement("button");
+          card.type = "button"; card.className = "ga-card";
+          const cv = document.createElement("canvas");
+          cv.width = 132; cv.height = 132;
+          const rank = document.createElement("span"); rank.className = "ga-rank";
+          const fit = document.createElement("span"); fit.className = "ga-fit";
+          card.append(cv, rank, fit);
+          card.addEventListener("click", () => {
+            applyDesign(it.design, { preset: "custom" });
+            showAlert("選んだ個体の形状を流れの中に置きました", 2500);
+          });
+          drawDesign(cv, it.design, { R: gaState.cfg.radius });
+          it.card = card; it.rankEl = rank; it.fitEl = fit; it.index = i;
+          box.appendChild(card);
+        });
+      }
+      function gaRefresh(force) {
+        if (!force && !gaState.dirty) return;
+        gaState.dirty = false;
+        const { conf, cfg, items } = gaState;
+        // 個体の並び: 評価が済んだものを成績順に、続いて評価中・待ち
+        const order = items.slice().sort((a, b) => (b.status === "done") - (a.status === "done") || b.fitness - a.fitness || a.index - b.index);
+        const box = $("ga-gallery");
+        order.forEach((it, k) => {
+          if (box.children[k] !== it.card) box.insertBefore(it.card, box.children[k] || null);
+          const isBest = gaState.best ? it === gaState.best : false;
+          it.card.classList.toggle("best", it.status === "done" && k === 0);
+          it.card.classList.toggle("pending", it.status !== "done");
+          it.rankEl.textContent = it.status === "done" ? `${k + 1}${it.elite ? " ★" : ""}${it.baseline ? " 出発点" : ""}` : it.baseline ? "出発点" : "";
+          it.fitEl.textContent = it.status === "done" ? fmtFit(it.fitness) : it.status === "run" ? `計算中 ${Math.round(100 * it.progress)}%` : it.status === "stop" ? "中止" : "待ち";
+          const r = it.result;
+          it.card.title = r
+            ? `${fitLabel()} = ${fmtFit(it.fitness)}\nC_P = ${r.cp.toFixed(4)}, λ = ${r.lam.toFixed(3)}, C_D = ${r.cd.toFixed(2)}\n対称（翼）の数 ${it.design.nBlades}, 負荷 c* = ${it.design.loadStar.toFixed(3)}\n${isBest ? "これまでの最良\n" : ""}クリックでこの形状を流れの中に置く`
+            : "クリックでこの形状を流れの中に置く";
+        });
+        // 進み具合
+        if (conf) {
+          const running = items.reduce((s, it) => s + (it.status === "run" ? it.progress : 0), 0);
+          const frac = gaState.total ? Math.min(1, (gaState.done + running) / gaState.total) : 0;
+          $("ga-progress-bar").style.width = `${(100 * (gaState.running ? frac : gaState.message === "完了" ? 1 : frac)).toFixed(1)}%`;
+          const el = (performance.now() - gaState.t0) / 1000;
+          const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+          let text = `${gaState.message}　第 ${gaState.gen + 1} / ${conf.generations} 世代　評価 ${gaState.done} / ${gaState.total}`;
+          if (gaState.running) {
+            text += `　経過 ${mmss(el)}`;
+            if (frac > 0.02) text += `　残り 約 ${mmss((el * (1 - frac)) / frac)}`;
+            text += gaState.inline ? "　（Worker が使えないため 1 個ずつ計算）" : `　（${gaState.nWorkers} 並列）`;
+          }
+          if (gaState.best) text += `　最良 ${fitLabel()} = ${fmtFit(gaState.best.fitness)}`;
+          $("ga-status").textContent = text;
+        }
+        gaUpdateBest();
+        drawGaChart();
+      }
+      function gaUpdateBest() {
+        const b = gaState.best, cv = $("ga-best-canvas");
+        const dpr = window.devicePixelRatio || 1;
+        if (cv.width !== Math.round(170 * dpr)) { cv.width = Math.round(170 * dpr); cv.height = Math.round(170 * dpr); }
+        if (!b) {
+          cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
+          $("ga-best-info").innerHTML = "<span>まだ結果がありません。「最適化を開始」を押すと、1 世代ごとに最良の形状がここに表示されます。</span>";
+          $("ga-apply").disabled = true; $("ga-export").disabled = true;
+          return;
+        }
+        $("ga-apply").disabled = false; $("ga-export").disabled = false;
+        drawDesign(cv, b.design, { R: gaState.cfg.radius, deflector: gaState.cfg.deflector, centerline: true });
+        const r = b.result, d = b.design, base = gaState.baseline;
+        const num = (a, n = 2) => a.map((v) => (v >= 0 ? "+" : "") + v.toFixed(n)).join(" ");
+        const spin = gaState.cfg.objective === "spin", startName = d.type === "outline" ? "円" : "サボニウス型";
+        const rows = [
+          [`適応度 ${fitLabel()}`, fmtFit(b.fitness) + (base && base !== b ? `（出発点の${startName}は ${fmtFit(base.fitness)}）` : "")],
+          spin ? ["後半の平均周速比 λ / 回った回数", `${r.lam >= 0 ? "+" : ""}${r.lam.toFixed(3)} / ${Math.abs(r.revsTotal).toFixed(2)} 回転`]
+            : ["出力係数 C_P / 平均周速比 λ", `${r.cp.toFixed(4)} / ${r.lam >= 0 ? "+" : ""}${r.lam.toFixed(3)}`],
+          ["平均 C_D / 荷重の実効値 C_F", `${r.cd.toFixed(2)} / ${r.cfRms.toFixed(2)}`],
+          spin ? ["対称（翼）の数 / 断面積", `${d.nBlades} / ${r.area.toFixed(3)}（円は ${(Math.PI * gaState.cfg.radius * gaState.cfg.radius).toFixed(3)}）`]
+            : ["翼の枚数 / 負荷 c*", `${d.nBlades} 枚 / ${d.loadStar.toFixed(3)}（c = ${(d.loadStar * gaState.cfg.Uinf * Math.pow(gaState.cfg.radius, 3)).toFixed(3)}）`],
+        ];
+        $("ga-best-info").innerHTML = rows.map(([k, v]) => `<div><span class="ga-k">${k}</span> <b>${v}</b></div>`).join("")
+          + (d.type === "outline"
+            ? `<div class="ga-genes">輪郭の制御点（1/${d.nBlades} 周ぶん）<br>半径 r/R: ${d.r.map((v) => v.toFixed(2)).join(" ")}<br>周方向のずれ: ${num(d.lean)}</div>`
+            : `<div class="ga-genes">中心線の曲率 κ（根元→先端）: ${num(d.kappa)}<br>表側の厚さ h/R: ${num(d.hU, 3)}<br>裏側の厚さ h/R: ${num(d.hL, 3)}<br>根元のずれ ${d.root.toFixed(3)} R、根元の向き ${((d.heading * 180) / Math.PI).toFixed(0)}°</div>`);
+      }
+      function drawGaChart() {
+        const cv = $("ga-chart"), ctx = cv.getContext("2d"), dpr = window.devicePixelRatio || 1;
+        const rect = cv.getBoundingClientRect();
+        if (rect.width < 10) return;
+        const w = Math.floor(rect.width * dpr), h = Math.floor(rect.height * dpr);
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        ctx.clearRect(0, 0, w, h);
+        const padL = 46 * dpr, padR = 10 * dpr, padT = 8 * dpr, padB = 20 * dpr;
+        const H = gaState.history, nGen = gaState.conf ? gaState.conf.generations : 10;
+        let hi = 0.01;
+        for (const g of H) for (const f of g.all) if (f > hi) hi = f;
+        for (const it of gaState.items) if (it.status === "done" && it.fitness > hi) hi = it.fitness;
+        hi *= 1.12;
+        const step = niceStep(hi);
+        const xOf = (g) => padL + ((g + 0.5) / nGen) * (w - padL - padR);
+        const yOf = (y) => padT + (1 - y / hi) * (h - padT - padB);
+        ctx.font = `${10 * dpr}px ui-monospace, Menlo, Consolas, monospace`;
+        ctx.textBaseline = "middle"; ctx.textAlign = "right"; ctx.lineWidth = dpr;
+        for (let y = 0; y <= hi; y += step) {
+          ctx.strokeStyle = y === 0 ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.07)";
+          ctx.beginPath(); ctx.moveTo(padL, yOf(y)); ctx.lineTo(w - padR, yOf(y)); ctx.stroke();
+          ctx.fillStyle = "#8b949e";
+          ctx.fillText(y.toFixed(step < 0.001 ? 4 : step < 0.01 ? 3 : 2), padL - 5 * dpr, yOf(y));
+        }
+        ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+        const every = Math.ceil(nGen / 10);
+        for (let g = 0; g < nGen; g += every) ctx.fillText(`${g + 1}`, xOf(g), h - 5 * dpr);
+        ctx.textAlign = "right"; ctx.fillText("世代", w - padR, h - 5 * dpr);
+        // 基準（サボニウス型）
+        if (gaState.baseline && gaState.baseline.fitness > 0) {
+          const y = yOf(gaState.baseline.fitness);
+          ctx.strokeStyle = "#8b949e"; ctx.setLineDash([5 * dpr, 4 * dpr]); ctx.lineWidth = 1.2 * dpr;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke(); ctx.setLineDash([]);
+        }
+        // 各個体（いまの世代の、評価が済んだ分も含む）
+        ctx.fillStyle = "rgba(139, 148, 158, 0.55)";
+        const dots = H.map((g) => [g.gen, g.all]);
+        if (gaState.running && !H.some((g) => g.gen === gaState.gen)) dots.push([gaState.gen, gaState.items.filter((it) => it.status === "done").map((it) => it.fitness)]);
+        for (const [g, all] of dots) for (const f of all) { ctx.beginPath(); ctx.arc(xOf(g), yOf(Math.max(0, f)), 2.2 * dpr, 0, 2 * Math.PI); ctx.fill(); }
+        for (const [key, color] of [["mean", "#f0883e"], ["best", "#58a6ff"]]) {
+          ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2 * dpr; ctx.lineJoin = "round";
+          ctx.beginPath();
+          H.forEach((g, i) => { if (i === 0) ctx.moveTo(xOf(g.gen), yOf(g[key])); else ctx.lineTo(xOf(g.gen), yOf(g[key])); });
+          ctx.stroke();
+          for (const g of H) { ctx.beginPath(); ctx.arc(xOf(g.gen), yOf(g[key]), 3.6 * dpr, 0, 2 * Math.PI); ctx.fill(); }
+        }
+      }
+      function gaExport() {
+        if (!gaState.best) return;
+        const b = gaState.best;
+        const blob = new Blob([JSON.stringify({ conf: gaState.conf, cfg: gaState.cfg, grid: gaState.grid, fitness: b.fitness, result: b.result, design: b.design }, null, 1)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = "windmill_ga_best.json";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      function gaImport(file) {
+        const fr = new FileReader();
+        fr.onload = () => {
+          try {
+            const j = JSON.parse(fr.result), d = j.design || j;
+            if (!(d.nBlades >= 1 && d.nBlades <= 8)) throw new Error("bad design");
+            let design;
+            if (d.type === "outline") {
+              if (!Array.isArray(d.r) || !Array.isArray(d.lean) || d.r.length !== d.lean.length || d.r.length < 2) throw new Error("bad design");
+              design = { type: "outline", nBlades: Math.round(d.nBlades), r: d.r.map((v) => Math.min(1, Math.max(0.05, Number(v) || 1))), lean: d.lean.map((v) => Number(v) || 0), loadStar: Number(d.loadStar) || 0 };
+            } else {
+              if (!Array.isArray(d.kappa) || !Array.isArray(d.hU) || !Array.isArray(d.hL)) throw new Error("bad design");
+              design = { nBlades: Math.round(d.nBlades), kappa: d.kappa.map(Number), hU: d.hU.map(Number), hL: d.hL.map(Number), root: Number(d.root) || 0, heading: Number(d.heading) || 0, loadStar: Number(d.loadStar) || 0.2315 };
+            }
+            applyDesign(design, { radius: j.cfg && j.cfg.radius ? Math.min(1, Math.max(0.4, j.cfg.radius)) : undefined, preset: "custom" });
+            showAlert("読み込んだ形状を流れの中に置きました", 2500);
+          } catch (err) {
+            showAlert("形状ファイルを読み込めませんでした", 3500);
+          }
+        };
+        fr.readAsText(file);
+      }
+      function gaToggle() {
+        gaState.open = !gaState.open;
+        document.body.classList.toggle("ga-mode", gaState.open);
+        $("btn-ga").classList.toggle("active", gaState.open);
+        $("btn-ga").textContent = gaState.open ? "GA モードを閉じる" : "GA 形状最適化モード";
+        if (gaState.open && gaState.firstOpen) {
+          gaState.firstOpen = false;
+          // 表面の凹凸を格子で表せるよう、半径を大きめにしておく
+          if (sim.P.radius < 0.8) {
+            sim.P.radius = 0.8; $("slider-r").value = 0.8; $("label-r").textContent = "0.80";
+            setLoad(0.2315 * sim.P.Uinf * Math.pow(0.8, 3));
+            sim.setGeometry(); fullReset();
+          }
+        }
+        resizeCanvases();
+        gaRefresh(true);
+      }
+      function setupGaEvents() {
+        $("btn-ga").addEventListener("click", gaToggle);
+        $("ga-start").addEventListener("click", gaStart);
+        $("ga-stop").addEventListener("click", gaStop);
+        $("ga-apply").addEventListener("click", () => { if (gaState.best) applyDesign(gaState.best.design, { preset: "custom" }); });
+        $("ga-export").addEventListener("click", gaExport);
+        $("ga-import").addEventListener("click", () => $("ga-file").click());
+        $("ga-file").addEventListener("change", (e) => { if (e.target.files[0]) gaImport(e.target.files[0]); e.target.value = ""; });
+        const estimate = () => {
+          const pop = Number($("ga-pop").value), gen = Number($("ga-gen").value);
+          $("ga-evals").textContent = `${pop + (gen - 1) * (pop - 2)} 回`;
+        };
+        $("ga-pop").addEventListener("change", estimate); $("ga-gen").addEventListener("change", estimate);
+        estimate();
+      }
+
+      // デバッグ・自動計測用にシミュレータへアクセスできるようにしておく
+      window.windmillSim = { get sim() { return sim; }, hist, fullReset, ga: gaState, applyDesign, gaStart, gaStop };
+
+      resizeCanvases();
+      setupOffscreen();
+      setupEvents();
+      setupGaEvents();
+      updateColorbarUI();
+      refreshEnabled();
+      fullReset();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
