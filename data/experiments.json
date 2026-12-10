@@ -1,0 +1,467 @@
+{
+ "seeds": 100,
+ "generations": 300,
+ "rows": [
+  {
+   "label": "基本（N=4, M=4, 集団 100, 変異 2%）",
+   "patch": {},
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9604746969696977,
+   "meanPiMix": 0.9604748500000015,
+   "meanIsm": 1.8503762496803884,
+   "everReached": 100,
+   "medianReached": 10
+  },
+  {
+   "label": "餌場 2 か所（N=M=2）",
+   "patch": {
+    "N": 2,
+    "M": 2
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.5,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9615520707070705,
+   "meanPiMix": 0.9615526000000014,
+   "meanIsm": 0.8713617077347761,
+   "everReached": 100,
+   "medianReached": 4
+  },
+  {
+   "label": "餌場 3 か所（N=M=3）",
+   "patch": {
+    "N": 3,
+    "M": 3
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.3333333333333333,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.960310168350168,
+   "meanPiMix": 0.960309533333335,
+   "meanIsm": 1.4405096405517048,
+   "everReached": 100,
+   "medianReached": 7
+  },
+  {
+   "label": "餌場 6 か所（N=M=6）",
+   "patch": {
+    "N": 6,
+    "M": 6
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.16666666666666666,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9590128282828282,
+   "meanPiMix": 0.9590129166666682,
+   "meanIsm": 2.4257417214333703,
+   "everReached": 100,
+   "medianReached": 18
+  },
+  {
+   "label": "餌場 8 か所（N=M=8）",
+   "patch": {
+    "N": 8,
+    "M": 8
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.125,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9581382702020202,
+   "meanPiMix": 0.9581382625000012,
+   "meanIsm": 2.8348561903415144,
+   "everReached": 100,
+   "medianReached": 32
+  },
+  {
+   "label": "受信者だけに加点",
+   "patch": {
+    "credit": "receiver"
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 0,
+   "partial": 2,
+   "none": 39,
+   "other": 59,
+   "meanPi": 0.3177124242424243,
+   "meanPiMix": 0.31760160000000054,
+   "meanIsm": 0.3138866580607212,
+   "everReached": 0,
+   "medianReached": -1
+  },
+  {
+   "label": "送信者だけに加点",
+   "patch": {
+    "credit": "sender"
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 0,
+   "partial": 2,
+   "none": 47,
+   "other": 51,
+   "meanPi": 0.3091601010101009,
+   "meanPiMix": 0.30904577500000036,
+   "meanIsm": 1.0266102788809228,
+   "everReached": 0,
+   "medianReached": -1
+  },
+  {
+   "label": "通信を遮断",
+   "patch": {
+    "channel": "blocked"
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 0,
+   "partial": 0,
+   "none": 100,
+   "other": 0,
+   "meanPi": 0.25000000000000006,
+   "meanPiMix": 0.25000000000000006,
+   "meanIsm": 0.3055429333015397,
+   "everReached": 0,
+   "medianReached": -1
+  },
+  {
+   "label": "突然変異なし",
+   "patch": {
+    "mut": 0
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 78,
+   "partial": 22,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.945,
+   "meanPiMix": 0.9450000000000003,
+   "meanIsm": 1.9050000000000002,
+   "everReached": 78,
+   "medianReached": 8
+  },
+  {
+   "label": "突然変異 0.5%",
+   "patch": {
+    "mut": 0.005
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9899863888888883,
+   "meanPiMix": 0.9899866750000013,
+   "meanIsm": 1.9592278238819358,
+   "everReached": 100,
+   "medianReached": 8
+  },
+  {
+   "label": "突然変異 10%",
+   "patch": {
+    "mut": 0.1
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 0,
+   "partial": 0,
+   "none": 0,
+   "other": 100,
+   "meanPi": 0.7497620959595956,
+   "meanPiMix": 0.7497585500000006,
+   "meanIsm": 1.2292622572422593,
+   "everReached": 0,
+   "medianReached": -1
+  },
+  {
+   "label": "突然変異 20%",
+   "patch": {
+    "mut": 0.2
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 0,
+   "partial": 0,
+   "none": 0,
+   "other": 100,
+   "meanPi": 0.47001997474747453,
+   "meanPiMix": 0.4700152000000007,
+   "meanIsm": 0.5515559057914133,
+   "everReached": 0,
+   "medianReached": -1
+  },
+  {
+   "label": "交叉なし",
+   "patch": {
+    "cross": false
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9603201515151517,
+   "meanPiMix": 0.9603196750000009,
+   "meanIsm": 1.8488277136661557,
+   "everReached": 100,
+   "medianReached": 17
+  },
+  {
+   "label": "16 個体 × 8 世代",
+   "patch": {
+    "pop": 16
+   },
+   "generations": 8,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 10,
+   "partial": 73,
+   "none": 0,
+   "other": 17,
+   "meanPi": 0.5216956018518519,
+   "meanPiMix": 0.520478515625,
+   "meanIsm": 0.9725526360622336,
+   "everReached": 10,
+   "medianReached": 7
+  },
+  {
+   "label": "16 個体",
+   "patch": {
+    "pop": 16
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9655895833333332,
+   "meanPiMix": 0.965595703125,
+   "meanIsm": 1.9038859675735547,
+   "everReached": 100,
+   "medianReached": 19
+  },
+  {
+   "label": "400 個体",
+   "patch": {
+    "pop": 400
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9596379902882157,
+   "meanPiMix": 0.9596379593749801,
+   "meanIsm": 1.8299637792148997,
+   "everReached": 100,
+   "medianReached": 10
+  },
+  {
+   "label": "信号が 1 種類足りない（M=3）",
+   "patch": {
+    "M": 3
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 0,
+   "partial": 100,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.7222077777777777,
+   "meanPiMix": 0.7222074750000012,
+   "meanIsm": 1.2638350512373875,
+   "everReached": 0,
+   "medianReached": -1
+  },
+  {
+   "label": "信号が 2 種類余る（M=6）",
+   "patch": {
+    "M": 6
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9619533333333338,
+   "meanPiMix": 0.9619537000000012,
+   "meanIsm": 1.8970058856731506,
+   "everReached": 100,
+   "medianReached": 9
+  },
+  {
+   "label": "餌の出やすさに偏り（0.5）",
+   "patch": {
+    "skew": 0.5
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.5333333333333333,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9612616228956231,
+   "meanPiMix": 0.9612621266666684,
+   "meanIsm": 1.51256459875777,
+   "everReached": 100,
+   "medianReached": 15
+  },
+  {
+   "label": "聞き誤り 10%",
+   "patch": {
+    "noise": 0.1
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 0,
+   "partial": 0,
+   "none": 0,
+   "other": 100,
+   "meanPi": 0.8657431616161628,
+   "meanPiMix": 0.865743245000001,
+   "meanIsm": 1.850365351824427,
+   "everReached": 0,
+   "medianReached": -1
+  },
+  {
+   "label": "相手は自分自身",
+   "patch": {
+    "structure": "self"
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9571350000000003,
+   "meanPiMix": 0.9465222750000005,
+   "meanIsm": 1.808306435959468,
+   "everReached": 100,
+   "medianReached": 13
+  },
+  {
+   "label": "格子（100 個体）",
+   "patch": {
+    "structure": "grid"
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 100,
+   "partial": 0,
+   "none": 0,
+   "other": 0,
+   "meanPi": 0.9569109375000002,
+   "meanPiMix": 0.956914800000001,
+   "meanIsm": 1.8365632646460972,
+   "everReached": 100,
+   "medianReached": 21
+  },
+  {
+   "label": "格子（400 個体）",
+   "patch": {
+    "structure": "grid",
+    "pop": 400
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 86,
+   "partial": 0,
+   "none": 0,
+   "other": 14,
+   "meanPi": 0.9469660937499961,
+   "meanPiMix": 0.9103716109374826,
+   "meanIsm": 1.725446891698644,
+   "everReached": 86,
+   "medianReached": 81
+  },
+  {
+   "label": "格子（400 個体）+ 受信者だけに加点",
+   "patch": {
+    "structure": "grid",
+    "pop": 400,
+    "credit": "receiver"
+   },
+   "generations": 300,
+   "seeds": 100,
+   "chance": 0.25,
+   "n": 100,
+   "full": 0,
+   "partial": 0,
+   "none": 0,
+   "other": 100,
+   "meanPi": 0.5808242187499985,
+   "meanPiMix": 0.5053873312499949,
+   "meanIsm": 0.3935212045093212,
+   "everReached": 0,
+   "medianReached": -1
+  }
+ ]
+}

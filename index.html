@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>合図の進化 — 遺伝的アルゴリズムと Lewis 型シグナリングゲーム</title>
+<meta name="description" content="最初はでたらめな信号を送り合うエージェントが、遺伝的アルゴリズムによる世代交代を経て共通の合図を獲得する過程を、ブラウザ上で学習・可視化するシミュレータ">
+<style>
+:root {
+  color-scheme: light;
+  --mode: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.10);
+  --accent: #257de0;
+  --accent-ink: #ffffff;
+  --good: #0aac23;
+  --good-ink: #006c10;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  --ser-1: #257de0; --ser-2: #f47230; --ser-3: #00b894; --ser-4: #f2a600;
+  --sig-1: #257de0; --sig-2: #00b894; --sig-3: #f2a600; --sig-4: #ec4647;
+  --sig-5: #f47230; --sig-6: #008a17; --sig-7: #6a4ce2; --sig-8: #ee7fac;
+  --sans: system-ui, -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --mode: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --surface-2: #242424;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --accent: #338ced;
+    --good-ink: #53c556;
+    --ser-1: #338ced; --ser-2: #e76624; --ser-3: #00a888; --ser-4: #d28e05;
+    --sig-1: #338ced; --sig-2: #00a888; --sig-3: #d28e05; --sig-4: #eb6263;
+    --sig-5: #e76624; --sig-6: #0aac23; --sig-7: #9887ef; --sig-8: #e24d8b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --mode: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --surface-2: #242424;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.10);
+  --accent: #338ced;
+  --good-ink: #53c556;
+  --ser-1: #338ced; --ser-2: #e76624; --ser-3: #00a888; --ser-4: #d28e05;
+  --sig-1: #338ced; --sig-2: #00a888; --sig-3: #d28e05; --sig-4: #eb6263;
+  --sig-5: #e76624; --sig-6: #0aac23; --sig-7: #9887ef; --sig-8: #e24d8b;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page); color: var(--ink);
+  font-family: var(--sans); font-size: 14px; line-height: 1.55;
+}
+h1, h2, h3, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+
+.app { max-width: 1560px; margin: 0 auto; padding: 16px 18px 40px; }
+
+header.top { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+header.top h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.01em; }
+header.top p { color: var(--ink-2); font-size: 13px; max-width: 78em; margin-top: 4px; }
+header.top .spacer { flex: 1; }
+
+.btn {
+  border: 1px solid var(--border); background: var(--surface); border-radius: 8px;
+  padding: 6px 12px; cursor: pointer; white-space: nowrap;
+}
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); background: var(--accent); }
+.btn.small { padding: 3px 9px; font-size: 12.5px; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn:focus-visible, input:focus-visible, select:focus-visible, .preset:focus-visible, .seg button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.9fr); gap: 10px; margin-bottom: 12px; }
+.tile, .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.tile { padding: 10px 14px; min-width: 0; }
+.tile .label { color: var(--ink-2); font-size: 12px; }
+.tile .value { font-size: 24px; font-weight: 600; line-height: 1.25; }
+.tile .value small { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.tile .sub { color: var(--ink-2); font-size: 12px; }
+.tile.diag .value { font-size: 15px; line-height: 1.4; display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.diag-icon {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 13px; font-weight: 700; color: #fff; background: var(--ink-2);
+}
+.diag-icon[data-key="full"] { background: var(--good); }
+.diag-icon[data-key="partial"], .diag-icon[data-key="noisy"], .diag-icon[data-key="dialect"] { background: var(--warning); color: #0b0b0b; }
+
+.layout { display: grid; grid-template-columns: 300px minmax(0, 1fr) 420px; gap: 12px; align-items: start; }
+.col { display: grid; gap: 12px; min-width: 0; }
+.card { padding: 14px 16px; min-width: 0; }
+.card h2 { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+.card h3 { font-size: 13.5px; font-weight: 600; }
+.card .hint { color: var(--ink-2); font-size: 12.5px; }
+.card-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.card-head .spacer { flex: 1; }
+
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.run-buttons { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
+.run-buttons .primary { grid-column: 1 / -1; padding: 8px 12px; }
+.field-ctl { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; margin-top: 9px; }
+.field-ctl label { font-size: 13px; }
+.field-ctl output { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.field-ctl input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--accent); }
+.field-ctl select, .field-ctl input[type="number"] {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; width: 92px;
+}
+.group-title { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--grid); }
+.group-title:first-of-type { margin-top: 12px; }
+.checks { display: grid; gap: 3px; margin-top: 6px; }
+.checks label { display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+.checks input { accent-color: var(--accent); margin: 0; }
+.sublabel { font-size: 13px; margin-top: 10px; }
+
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 4px 9px; cursor: pointer; font-size: 12.5px; border-left: 1px solid var(--border); }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+.presets-card { margin-bottom: 12px; }
+.presets { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); }
+.preset {
+  text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: 8px;
+  padding: 6px 10px; cursor: pointer;
+}
+.preset:hover { background: var(--surface-2); }
+.preset b { display: block; font-size: 13px; font-weight: 600; }
+.preset span { display: block; font-size: 12px; color: var(--ink-2); line-height: 1.4; }
+.preset[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+
+canvas { display: block; width: 100%; }
+#field { border-radius: 8px; background: var(--surface-2); touch-action: none; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 12.5px; color: var(--ink-2); margin: 8px 0; }
+.legend-row .sig { display: inline-flex; align-items: center; gap: 3px; color: var(--ink); }
+.legend-row svg { display: block; }
+.story-text { font-size: 13px; min-height: 1.6em; margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; }
+.story-text svg { display: inline-block; vertical-align: -3px; }
+.status-ok { color: var(--good-ink); font-weight: 600; }
+.status-ng { color: var(--critical); font-weight: 600; }
+.scrub { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-top: 10px; font-size: 13px; }
+.scrub input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+.heat-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 6px; }
+table.heat { border-collapse: separate; border-spacing: 2px; font-variant-numeric: tabular-nums; }
+table.heat th { font-weight: 500; font-size: 12px; color: var(--ink-2); padding: 2px 4px; text-align: center; white-space: nowrap; }
+table.heat th svg { display: inline-block; vertical-align: -3px; }
+table.heat td { width: var(--hw, 44px); min-width: var(--hw, 44px); height: 30px; text-align: center; font-size: 12px; border-radius: 4px; cursor: default; box-shadow: inset 0 0 0 1px var(--grid); }
+table.heat td:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
+table.heat caption { caption-side: top; text-align: left; font-size: 13px; font-weight: 600; padding-bottom: 4px; }
+
+.chart .legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; color: var(--ink-2); margin: 4px 0 4px; }
+.chart .legend .lg { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.chart .legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; border-radius: 1px; }
+.chart .legend b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart canvas { height: 168px; cursor: crosshair; }
+
+.tip {
+  position: fixed; z-index: 20; pointer-events: none; max-width: 300px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18); padding: 8px 10px; font-size: 12.5px; line-height: 1.5;
+}
+.tip .t-title { color: var(--ink-2); font-size: 12px; margin-bottom: 2px; }
+.tip .t-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tip .t-row i { display: inline-block; width: 12px; height: 0; border-top: 2px solid; }
+.tip .t-row b { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.4em; }
+.tip .t-row span { color: var(--ink-2); }
+.tip svg { display: inline-block; vertical-align: -3px; }
+.tip .t-map { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+
+table.data { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+table.data th, table.data td { padding: 4px 6px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+table.data th { color: var(--ink-2); font-weight: 500; }
+table.data th:first-child, table.data td:first-child { text-align: left; white-space: normal; }
+#batch-table th:first-child, #batch-table td:first-child { min-width: 170px; }
+.scroll-x { overflow-x: auto; }
+.bar4 { display: flex; gap: 2px; height: 8px; width: 110px; margin-top: 3px; }
+.bar4 i { display: block; height: 8px; border-radius: 4px; }
+.keys { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--ink-2); margin: 6px 0; }
+.keys span { display: inline-flex; align-items: center; gap: 5px; }
+.keys i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+progress { width: 120px; height: 8px; accent-color: var(--accent); }
+details summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
+details[open] summary { margin-bottom: 8px; }
+
+@media (max-width: 1320px) {
+  .layout { grid-template-columns: 290px minmax(0, 1fr); }
+  .col-right { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tile.diag { grid-column: span 1; }
+}
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile.diag { grid-column: 1 / -1; }
+  header.top { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header class="top">
+  <div>
+    <h1>合図の進化 — 遺伝的アルゴリズムと Lewis 型シグナリングゲーム</h1>
+    <p>餌場のうち 1 か所にだけ餌があります。送信者だけがその場所を知っていて、合図（信号）を 1 つ出します。受信者は合図だけを頼りに行き先を決めます。
+       最初はでたらめな合図が、遺伝的アルゴリズムで世代を重ねるうちに集団の共通の符号になっていく様子を観察できます。</p>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn small" id="btn-theme" type="button" aria-label="配色を切り替える">配色: 自動</button>
+</header>
+
+<section class="tiles" aria-label="現在の状態">
+  <div class="tile"><div class="label">世代</div><div class="value" id="t-gen">0</div><div class="sub" id="t-gen-sub">&nbsp;</div></div>
+  <div class="tile"><div class="label">成功率</div><div class="value" id="t-pi">–</div><div class="sub" id="t-pi-sub">&nbsp;</div></div>
+  <div class="tile"><div class="label">餌を見つけるまでの訪問回数</div><div class="value" id="t-visits">–</div><div class="sub" id="t-visits-sub">&nbsp;</div></div>
+  <div class="tile"><div class="label">信号が運ぶ情報量 I(餌場; 信号)</div><div class="value" id="t-info">–</div><div class="sub" id="t-info-sub">&nbsp;</div></div>
+  <div class="tile"><div class="label">合意した符号で伝わる餌場</div><div class="value" id="t-trans">–</div><div class="sub" id="t-trans-sub">&nbsp;</div></div>
+  <div class="tile diag"><div class="label">集団の状態</div><div class="value"><span class="diag-icon" id="t-diag-icon" data-key="none">–</span><span id="t-diag">–</span></div></div>
+</section>
+
+<section class="card presets-card" aria-label="実験条件">
+  <div class="card-head"><h2>実験条件を選ぶ</h2><span class="hint">選ぶと、その条件で第 0 世代からやり直します。細かい値は左の「設定」で変えられます。</span></div>
+  <div class="presets" id="presets"></div>
+</section>
+
+<main class="layout">
+
+  <!-- ===== 左: 学習と設定 ===== -->
+  <aside class="col col-left">
+    <div class="card">
+      <h2>学習（遺伝的アルゴリズム）</h2>
+      <div class="run-buttons">
+        <button class="btn primary" id="btn-run" type="button">▶ 学習を開始</button>
+        <button class="btn" id="btn-step" type="button">1 世代だけ進める</button>
+        <button class="btn" id="btn-reset" type="button">リセット</button>
+      </div>
+      <div class="sublabel">学習の速さ（世代 / 秒）</div>
+      <div class="seg" id="seg-speed" role="group" aria-label="学習の速さ">
+        <button type="button" data-v="1">1</button><button type="button" data-v="3">3</button><button type="button" data-v="10">10</button><button type="button" data-v="30">30</button><button type="button" data-v="max">最速</button>
+      </div>
+      <div class="field-ctl">
+        <label for="inp-maxgen">この世代で止める</label>
+        <input type="number" id="inp-maxgen" min="1" max="5000" step="1" value="300">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>設定</h2>
+      <div class="group-title">タスク</div>
+      <div class="field-ctl"><label for="rng-N">餌場の数 N</label><output id="out-N"></output><input type="range" id="rng-N" min="2" max="8" step="1"></div>
+      <div class="field-ctl"><label for="rng-M">信号の種類 M</label><output id="out-M"></output><input type="range" id="rng-M" min="2" max="8" step="1"></div>
+      <div class="field-ctl"><label for="rng-skew">餌の出やすさの偏り</label><output id="out-skew"></output><input type="range" id="rng-skew" min="0" max="0.8" step="0.05"></div>
+      <div class="field-ctl"><label for="rng-noise">聞き誤り率</label><output id="out-noise"></output><input type="range" id="rng-noise" min="0" max="0.5" step="0.01"></div>
+
+      <div class="group-title">遺伝的アルゴリズム</div>
+      <div class="field-ctl"><label for="sel-pop">集団サイズ</label>
+        <select id="sel-pop"><option>16</option><option>36</option><option>64</option><option>100</option><option>144</option><option>196</option><option>400</option></select></div>
+      <div class="field-ctl"><label for="rng-mut">突然変異率（遺伝子あたり）</label><output id="out-mut"></output><input type="range" id="rng-mut" min="0" max="0.2" step="0.005"></div>
+      <div class="field-ctl"><label for="rng-tour">トーナメントサイズ</label><output id="out-tour"></output><input type="range" id="rng-tour" min="1" max="7" step="1"></div>
+      <div class="field-ctl"><label for="rng-elite">エリート保存数</label><output id="out-elite"></output><input type="range" id="rng-elite" min="0" max="6" step="1"></div>
+      <div class="checks"><label><input type="checkbox" id="chk-cross"> 一様交叉を使う（交叉率 0.7）</label></div>
+      <div class="field-ctl"><label for="inp-seed">乱数 seed</label><input type="number" id="inp-seed" min="1" max="999999" step="1"></div>
+      <div class="hint" style="margin-top:4px">N・M・集団サイズ・seed を変えるとリセットされます。</div>
+
+      <div class="group-title">条件（学習の途中でも変えられます）</div>
+      <div class="sublabel">成功したときの加点</div>
+      <div class="checks" id="rad-credit">
+        <label><input type="radio" name="credit" value="both"> 送信者と受信者の両方</label>
+        <label><input type="radio" name="credit" value="receiver"> 受信者だけ</label>
+        <label><input type="radio" name="credit" value="sender"> 送信者だけ</label>
+      </div>
+      <div class="sublabel">通信路</div>
+      <div class="checks" id="rad-channel">
+        <label><input type="radio" name="channel" value="normal"> 通常</label>
+        <label><input type="radio" name="channel" value="blocked"> 遮断（信号をでたらめに差し替える）</label>
+      </div>
+      <div class="sublabel">やりとりの相手</div>
+      <div class="checks" id="rad-structure">
+        <label><input type="radio" name="structure" value="mixed"> 集団全体</label>
+        <label><input type="radio" name="structure" value="grid"> 格子の近傍 8 個体</label>
+        <label><input type="radio" name="structure" value="self"> 自分自身</label>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===== 中央: 可視化 ===== -->
+  <section class="col col-mid">
+    <div class="card">
+      <div class="card-head">
+        <h2>やりとりの実演（可視化）</h2>
+        <span class="hint" id="demo-tally"></span>
+        <span class="spacer"></span>
+        <button class="btn small" id="btn-demo" type="button">⏸ 実演を止める</button>
+        <div class="seg" id="seg-demo" role="group" aria-label="実演の速さ">
+          <button type="button" data-v="0.5">×0.5</button><button type="button" data-v="1">×1</button><button type="button" data-v="2.5">×2.5</button>
+        </div>
+      </div>
+      <canvas id="story" height="120" role="img" aria-label="1 組のやりとりの拡大表示"></canvas>
+      <div class="story-text" id="story-text" aria-live="off"></div>
+      <div class="legend-row" id="sig-legend"></div>
+      <div class="hint" style="margin-bottom:8px">下の四角 1 つが 1 個体です。上段は「餌場 1〜N に餌があるとき出す信号」、下段は「その餌場へ向かわせる信号」（複数あれば縞、なければ点）。上下がそろい、全員が同じ並びになれば、集団に共通の符号ができています。</div>
+      <canvas id="field" role="img" aria-label="集団の全個体。各個体の上段が送信表、下段が受信表"></canvas>
+      <div class="scrub">
+        <label for="rng-view">表示する世代 <b id="out-view">0</b></label>
+        <input type="range" id="rng-view" min="0" max="0" step="1" value="0">
+        <label class="row" style="gap:5px"><input type="checkbox" id="chk-follow" checked style="accent-color:var(--accent);margin:0"> 最新の世代を追う</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>集団の辞書</h2>
+        <span class="hint">色が濃いほど、その対応を使う個体が多い（表示中の世代）</span>
+      </div>
+      <div class="heat-wrap">
+        <div class="scroll-x"><table class="heat" id="heat-send"></table></div>
+        <div class="scroll-x"><table class="heat" id="heat-recv"></table></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>seed を変えて繰り返す</h2>
+        <span class="spacer"></span>
+        <progress id="batch-progress" max="1" value="0" hidden></progress>
+      </div>
+      <div class="hint">いまの設定のまま、乱数 seed だけを変えて「止める世代」まで学習を繰り返し、最後の状態を数えます。条件を変えて実行すると行が増えるので、比べられます。</div>
+      <div class="row" style="margin-top:8px">
+        <div class="seg" id="seg-batch" role="group" aria-label="繰り返す回数">
+          <button type="button" data-v="20">20 回</button><button type="button" data-v="50">50 回</button><button type="button" data-v="100">100 回</button>
+        </div>
+        <button class="btn primary small" id="btn-batch" type="button">実行</button>
+        <button class="btn small" id="btn-batch-clear" type="button">表を消す</button>
+      </div>
+      <div class="keys" id="batch-keys"></div>
+      <div class="scroll-x">
+        <table class="data" id="batch-table">
+          <thead><tr><th>条件</th><th>完全な符号</th><th>partial pooling</th><th>通信なし</th><th>その他</th><th>平均成功率</th><th>到達世代（中央値）</th></tr></thead>
+          <tbody><tr><td colspan="7" style="color:var(--ink-2)">まだ実行していません。</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <details id="data-details">
+        <summary>世代ごとの数値（表）</summary>
+        <div class="row" style="margin-bottom:8px"><button class="btn small" id="btn-csv" type="button">全世代を CSV で保存</button></div>
+        <div class="scroll-x"><table class="data" id="data-table"></table></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== 右: グラフ ===== -->
+  <section class="col col-right">
+    <div class="card chart" id="chart-success">
+      <h3>成功率の推移</h3>
+      <div class="legend"></div>
+      <canvas role="img" aria-label="世代ごとの成功率の折れ線グラフ"></canvas>
+    </div>
+    <div class="card chart" id="chart-info">
+      <h3>情報量の推移（bit）<span class="hint" id="info-cap" style="font-weight:400;margin-left:8px"></span></h3>
+      <div class="legend"></div>
+      <canvas role="img" aria-label="世代ごとの情報量の折れ線グラフ"></canvas>
+    </div>
+    <div class="card chart" id="chart-div">
+      <h3>個体間の違い（平均ハミング距離）</h3>
+      <div class="legend"></div>
+      <canvas role="img" aria-label="世代ごとの個体間の違いの折れ線グラフ"></canvas>
+    </div>
+
+  </section>
+</main>
+
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+// ==CORE-BEGIN==
+/*
+ * Lewis 型シグナリングゲーム + 遺伝的アルゴリズムの計算コア（DOM に依存しない）
+ *
+ *   餌場が N か所あり、そのうち 1 か所にだけ餌がある（状態 s）。
+ *   送信者だけが s を見て、M 種類の信号から 1 つ（m）を出す。
+ *   受信者は m だけを見て、行き先の餌場 a を選ぶ。a = s なら成功。
+ *
+ *   ゲノム = 送信表 S[s] ∈ {0..M-1}（長さ N）+ 受信表 R[m] ∈ {0..N-1}（長さ M）
+ *
+ * 表は決定論的なので、相手ごとの成功率は全状態の総当たりで厳密に計算する
+ * （評価に標本誤差はない。乱数を使うのは初期化・選択・交叉・突然変異だけ）。
+ */
+const Lewis = (() => {
+  'use strict';
+
+  const DEFAULTS = {
+    N: 4,                 // 餌場（状態）の数
+    M: 4,                 // 信号の種類
+    pop: 100,             // 集団サイズ
+    mut: 0.02,            // 突然変異率（遺伝子あたり）
+    cross: true,          // 一様交叉を使うか
+    pc: 0.7,              // 交叉率
+    tour: 3,              // トーナメントサイズ
+    elite: 2,             // エリート保存数（格子構造では使わない）
+    credit: 'both',       // 加点: 'both' | 'receiver' | 'sender'
+    channel: 'normal',    // 通信路: 'normal' | 'blocked'（信号をでたらめに差し替える）
+    noise: 0,             // 聞き誤り率（別の信号に聞こえる確率）
+    skew: 0,              // 餌の出やすさの偏り: p(s) ∝ (1 - skew)^s
+    structure: 'mixed',   // 相手: 'mixed'（集団全体）| 'grid'（格子の近傍 8 個体）| 'self'（自分自身）
+    seed: 1,
+  };
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function stateProbs(N, skew) {
+    const p = new Float64Array(N);
+    let z = 0;
+    for (let s = 0; s < N; s++) { p[s] = Math.pow(1 - skew, s); z += p[s]; }
+    for (let s = 0; s < N; s++) p[s] /= z;
+    return p;
+  }
+
+  // C[m*M + k] = 送った信号 m が k として届く確率
+  function channelMatrix(M, channel, noise) {
+    const C = new Float64Array(M * M);
+    for (let m = 0; m < M; m++) {
+      for (let k = 0; k < M; k++) {
+        if (channel === 'blocked') C[m * M + k] = 1 / M;
+        else if (M === 1) C[m * M + k] = 1;
+        else C[m * M + k] = (m === k) ? 1 - noise : noise / (M - 1);
+      }
+    }
+    return C;
+  }
+
+  function makeEnv(cfg) {
+    return { ps: stateProbs(cfg.N, cfg.skew), C: channelMatrix(cfg.M, cfg.channel, cfg.noise) };
+  }
+
+  function gridDims(P) {
+    let W = Math.ceil(Math.sqrt(P));
+    while (P % W) W++;
+    return { W, H: P / W };
+  }
+
+  // トーラス状の格子での近傍 8 個体（Moore 近傍）
+  function neighbours(i, W, H) {
+    const x = i % W, y = (i - x) / W, out = [];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        out.push(((y + dy + H) % H) * W + ((x + dx + W) % W));
+      }
+    }
+    return out;
+  }
+
+  function createPopulation(cfg, rand) {
+    const { N, M, pop: P } = cfg;
+    const S = new Uint8Array(P * N), R = new Uint8Array(P * M);
+    for (let i = 0; i < S.length; i++) S[i] = Math.floor(rand() * M);
+    for (let i = 0; i < R.length; i++) R[i] = Math.floor(rand() * N);
+    return { P, N, M, S, R };
+  }
+
+  function clonePopulation(pop) {
+    return { P: pop.P, N: pop.N, M: pop.M, S: pop.S.slice(), R: pop.R.slice() };
+  }
+
+  // E[(j*M + m)*N + s] = 受信者 j に信号 m を送ったとき、j が餌場 s へ行く確率（通信路の誤りを含む）
+  function decodeTable(pop, C) {
+    const { P, N, M, R } = pop;
+    const E = new Float64Array(P * M * N);
+    for (let j = 0; j < P; j++) {
+      for (let m = 0; m < M; m++) {
+        const base = (j * M + m) * N;
+        for (let k = 0; k < M; k++) {
+          const c = C[m * M + k];
+          if (c) E[base + R[j * M + k]] += c;
+        }
+      }
+    }
+    return E;
+  }
+
+  /*
+   * 各個体の成功率を計算する。
+   *   sS[i] = i が送信者のとき、相手が正しい餌場へ行く確率
+   *   rS[i] = i が受信者のとき、相手の信号で正しい餌場へ行く確率
+   *   fit[i] = 加点の方式に応じた適応度
+   */
+  function evaluate(pop, cfg, env) {
+    const { P, N, M, S } = pop;
+    const { ps, C } = env;
+    const E = decodeTable(pop, C);
+    const sS = new Float64Array(P), rS = new Float64Array(P);
+
+    if (cfg.structure === 'self') {
+      for (let i = 0; i < P; i++) {
+        let a = 0;
+        for (let s = 0; s < N; s++) a += ps[s] * E[(i * M + S[i * N + s]) * N + s];
+        sS[i] = a; rS[i] = a;
+      }
+    } else if (cfg.structure === 'grid') {
+      const { W, H } = gridDims(P);
+      for (let i = 0; i < P; i++) {
+        const nb = neighbours(i, W, H);
+        for (let q = 0; q < nb.length; q++) {
+          const j = nb[q];
+          let a = 0;
+          for (let s = 0; s < N; s++) a += ps[s] * E[(j * M + S[i * N + s]) * N + s];
+          sS[i] += a / nb.length;
+          rS[j] += a / nb.length;
+        }
+      }
+    } else {
+      // 集団全体との総当たり（自分自身は除く）。集計表を使って O(P·N·M) で厳密に求める
+      const Etot = new Float64Array(M * N), cntS = new Float64Array(N * M);
+      for (let j = 0; j < P; j++) {
+        for (let q = 0; q < M * N; q++) Etot[q] += E[j * M * N + q];
+        for (let s = 0; s < N; s++) cntS[s * M + S[j * N + s]]++;
+      }
+      const d = Math.max(1, P - 1);
+      for (let i = 0; i < P; i++) {
+        let a = 0, b = 0;
+        for (let s = 0; s < N; s++) {
+          const mi = S[i * N + s];
+          a += ps[s] * (Etot[mi * N + s] - E[(i * M + mi) * N + s]);
+          for (let m = 0; m < M; m++) {
+            const c = cntS[s * M + m] - (mi === m ? 1 : 0);
+            if (c) b += ps[s] * c * E[(i * M + m) * N + s];
+          }
+        }
+        sS[i] = a / d; rS[i] = b / d;
+      }
+    }
+
+    const fit = new Float64Array(P);
+    for (let i = 0; i < P; i++) {
+      fit[i] = cfg.credit === 'receiver' ? rS[i] : cfg.credit === 'sender' ? sS[i] : 0.5 * (sS[i] + rS[i]);
+    }
+    return { fit, sS, rS };
+  }
+
+  function tournament(fit, k, rand, candidates) {
+    const n = candidates ? candidates.length : fit.length;
+    let best = -1, bestF = -Infinity;
+    for (let t = 0; t < k; t++) {
+      let idx = Math.floor(rand() * n);
+      if (candidates) idx = candidates[idx];
+      if (fit[idx] > bestF) { bestF = fit[idx]; best = idx; }
+    }
+    return best;
+  }
+
+  function makeChild(pop, next, dst, p1, p2, cfg, rand) {
+    const { N, M, S, R } = pop;
+    const doCross = p2 >= 0;
+    for (let s = 0; s < N; s++) {
+      let v = S[((doCross && rand() < 0.5) ? p2 : p1) * N + s];
+      if (M > 1 && rand() < cfg.mut) { const r = Math.floor(rand() * (M - 1)); v = r >= v ? r + 1 : r; }
+      next.S[dst * N + s] = v;
+    }
+    for (let m = 0; m < M; m++) {
+      let v = R[((doCross && rand() < 0.5) ? p2 : p1) * M + m];
+      if (N > 1 && rand() < cfg.mut) { const r = Math.floor(rand() * (N - 1)); v = r >= v ? r + 1 : r; }
+      next.R[dst * M + m] = v;
+    }
+  }
+
+  // 次世代を作る（選択 → 交叉 → 突然変異）
+  function reproduce(pop, fit, cfg, rand) {
+    const { P, N, M } = pop;
+    const next = { P, N, M, S: new Uint8Array(P * N), R: new Uint8Array(P * M) };
+    if (cfg.structure === 'grid') {
+      // セル型 GA: 各マスの次の住人は、そのマスと近傍 8 マスから選んだ親の子
+      const { W, H } = gridDims(P);
+      for (let c = 0; c < P; c++) {
+        const cand = neighbours(c, W, H); cand.push(c);
+        const p1 = tournament(fit, cfg.tour, rand, cand);
+        const p2 = (cfg.cross && rand() < cfg.pc) ? tournament(fit, cfg.tour, rand, cand) : -1;
+        makeChild(pop, next, c, p1, p2, cfg, rand);
+      }
+      return next;
+    }
+    let dst = 0;
+    const elite = Math.min(cfg.elite | 0, P);
+    if (elite > 0) {
+      const order = Array.from({ length: P }, (_, i) => i).sort((a, b) => fit[b] - fit[a] || a - b);
+      for (; dst < elite; dst++) {
+        const src = order[dst];
+        next.S.set(pop.S.subarray(src * N, src * N + N), dst * N);
+        next.R.set(pop.R.subarray(src * M, src * M + M), dst * M);
+      }
+    }
+    for (; dst < P; dst++) {
+      const p1 = tournament(fit, cfg.tour, rand);
+      const p2 = (cfg.cross && rand() < cfg.pc) ? tournament(fit, cfg.tour, rand) : -1;
+      makeChild(pop, next, dst, p1, p2, cfg, rand);
+    }
+    return next;
+  }
+
+  const LOG2 = Math.log(2);
+  const xlog2 = (x) => (x > 0 ? x * Math.log(x) / LOG2 : 0);
+
+  // 集団全体を集計した指標
+  function metrics(pop, cfg, env, ev) {
+    const { P, N, M, S, R } = pop;
+    const { ps, C } = env;
+    const pms = new Float64Array(N * M);   // p(m|s): 餌場 s のとき信号 m を出す個体の割合
+    const qam = new Float64Array(M * N);   // q(a|m): 信号 m を受けて餌場 a へ行く個体の割合
+    for (let i = 0; i < P; i++) {
+      for (let s = 0; s < N; s++) pms[s * M + S[i * N + s]] += 1 / P;
+      for (let m = 0; m < M; m++) qam[m * N + R[i * M + m]] += 1 / P;
+    }
+    // 集団全体からランダムに選んだ 2 個体の成功率（通信路あり）と、信号を完全に攪乱したときの成功率
+    let piMix = 0, piBlocked = 0;
+    const psa = new Float64Array(N * N);   // p(s, a)
+    for (let s = 0; s < N; s++) {
+      for (let m = 0; m < M; m++) {
+        const pm = pms[s * M + m];
+        if (!pm) continue;
+        for (let k = 0; k < M; k++) {
+          const c = C[m * M + k];
+          if (!c) continue;
+          for (let a = 0; a < N; a++) psa[s * N + a] += ps[s] * pm * c * qam[k * N + a];
+        }
+      }
+      piMix += psa[s * N + s];
+      for (let k = 0; k < M; k++) piBlocked += ps[s] * qam[k * N + s] / M;
+    }
+    // 情報量
+    const pm = new Float64Array(M);
+    for (let s = 0; s < N; s++) for (let m = 0; m < M; m++) pm[m] += ps[s] * pms[s * M + m];
+    let Hm = 0, Hms = 0;
+    for (let m = 0; m < M; m++) Hm -= xlog2(pm[m]);
+    for (let s = 0; s < N; s++) for (let m = 0; m < M; m++) Hms -= ps[s] * xlog2(pms[s * M + m]);
+    const Ism = Math.max(0, Hm - Hms);     // I(S;M) = H(M) - H(M|S)
+    const pa = new Float64Array(N);
+    for (let s = 0; s < N; s++) for (let a = 0; a < N; a++) pa[a] += psa[s * N + a];
+    let Isa = 0;
+    for (let s = 0; s < N; s++) {
+      for (let a = 0; a < N; a++) {
+        const v = psa[s * N + a];
+        if (v > 0) Isa += v * Math.log(v / (ps[s] * pa[a])) / LOG2;
+      }
+    }
+    let Hs = 0;
+    for (let s = 0; s < N; s++) Hs -= xlog2(ps[s]);
+    // 多様性（個体間の平均ハミング距離、遺伝子あたり 0〜1）
+    const corr = P > 1 ? P / (P - 1) : 1;
+    let divS = 0, divR = 0;
+    for (let s = 0; s < N; s++) { let q = 0; for (let m = 0; m < M; m++) q += pms[s * M + m] ** 2; divS += Math.max(0, 1 - q) * corr / N; }
+    for (let m = 0; m < M; m++) { let q = 0; for (let a = 0; a < N; a++) q += qam[m * N + a] ** 2; divR += Math.max(0, 1 - q) * corr / M; }
+    // 合意符号（多数派の送信表・受信表）と、それで正しく伝わる餌場の数
+    const Sstar = new Uint8Array(N), Rstar = new Uint8Array(M);
+    let agreeS = 0, agreeR = 0;
+    for (let s = 0; s < N; s++) {
+      let b = 0;
+      for (let m = 1; m < M; m++) if (pms[s * M + m] > pms[s * M + b]) b = m;
+      Sstar[s] = b; agreeS += pms[s * M + b] / N;
+    }
+    for (let m = 0; m < M; m++) {
+      let b = 0;
+      for (let a = 1; a < N; a++) if (qam[m * N + a] > qam[m * N + b]) b = a;
+      Rstar[m] = b; agreeR += qam[m * N + b] / M;
+    }
+    let transmitted = 0;
+    for (let s = 0; s < N; s++) if (Rstar[Sstar[s]] === s) transmitted++;
+    let pi = 0, best = 0;
+    for (let i = 0; i < P; i++) { pi += ev.sS[i] / P; const b = 0.5 * (ev.sS[i] + ev.rS[i]); if (b > best) best = b; }
+    let chance = 0;
+    for (let s = 0; s < N; s++) if (ps[s] > chance) chance = ps[s];
+    return {
+      pi,            // 成功率（評価に使った相手との平均）
+      piMix,         // 成功率（集団全体からランダムに選んだ相手）
+      piBlocked,     // 信号をでたらめに差し替えたときの成功率
+      best,          // 最良個体の成功率（送信・受信の平均）
+      chance,        // 信号なしで最も出やすい餌場に行き続けたときの成功率
+      Ism, Isa, Hms, Hs, Hm,
+      divS, divR, transmitted, agreeS, agreeR,
+      visits: 1 + (1 - pi) * N / 2,   // 餌にたどり着くまでの平均訪問回数（外れたら残りをランダムな順に探す）
+      pms, qam, Sstar, Rstar,
+    };
+  }
+
+  // 集団の状態の診断
+  function diagnose(mt, cfg) {
+    const N = cfg.N;
+    if (mt.pi <= mt.chance + 0.05) return { key: 'none', label: '通信なし（偶然水準）' };
+    if (mt.pi >= 0.8 && mt.pi - mt.piMix > 0.1) return { key: 'dialect', label: '方言が共存（近傍とは通じるが、集団全体では通じにくい）' };
+    if (mt.transmitted === N && mt.pi >= 0.9) return { key: 'full', label: '完全な符号（signaling system）' };
+    if (mt.agreeS >= 0.8 && mt.agreeR >= 0.8) {
+      if (mt.transmitted === N) return { key: 'noisy', label: '符号は合意済みだが、乱れで成功率が下がっている' };
+      return { key: 'partial', label: `partial pooling（${N} か所中 ${mt.transmitted} か所だけ伝わる）` };
+    }
+    return { key: 'forming', label: '合意ができていない（形成途中か、不安定）' };
+  }
+
+  const SERIES = ['pi', 'piMix', 'piBlocked', 'best', 'Ism', 'Isa', 'Hms', 'divS', 'divR', 'transmitted'];
+
+  // 1 回の実行（世代を進め、指標と各世代の集団を記録する）
+  function createRun(userCfg, opts) {
+    const cfg = Object.assign({}, DEFAULTS, userCfg);
+    const keepSnapshots = !opts || opts.snapshots !== false;
+    const rand = mulberry32(cfg.seed);
+    const run = {
+      cfg, gen: 0, rand,
+      env: makeEnv(cfg),
+      pop: createPopulation(cfg, rand),
+      ev: null, mt: null,
+      hist: {}, snaps: [], events: [],
+    };
+    for (const k of SERIES) run.hist[k] = [];
+    function record() {
+      run.ev = evaluate(run.pop, run.cfg, run.env);
+      run.mt = metrics(run.pop, run.cfg, run.env, run.ev);
+      for (const k of SERIES) run.hist[k].push(run.mt[k]);
+      if (keepSnapshots) run.snaps.push({ S: run.pop.S, R: run.pop.R });
+    }
+    record();
+    run.step = function () {
+      run.pop = reproduce(run.pop, run.ev.fit, run.cfg, run.rand);
+      run.gen++;
+      record();
+      return run.mt;
+    };
+    // 途中で条件を変える（N・M・集団サイズ・seed は変えられない）
+    run.setCondition = function (patch, label) {
+      Object.assign(run.cfg, patch);
+      run.env = makeEnv(run.cfg);
+      run.ev = evaluate(run.pop, run.cfg, run.env);
+      run.mt = metrics(run.pop, run.cfg, run.env, run.ev);
+      if (label) run.events.push({ gen: run.gen, label });
+    };
+    // 記録済みの世代 g の集団と指標を取り出す
+    run.at = function (g) {
+      const sn = run.snaps[g];
+      if (!sn) return null;
+      const pop = { P: cfg.pop, N: cfg.N, M: cfg.M, S: sn.S, R: sn.R };
+      const ev = evaluate(pop, run.cfg, run.env);
+      return { pop, ev, mt: metrics(pop, run.cfg, run.env, ev) };
+    };
+    return run;
+  }
+
+  // seed を変えて繰り返し実行し、結果をまとめる
+  function runOnce(cfg, generations) {
+    const run = createRun(cfg, { snapshots: false });
+    let reached = -1;
+    for (let g = 0; g < generations; g++) {
+      run.step();
+      if (reached < 0 && run.mt.transmitted === run.cfg.N && run.mt.piMix >= 0.9) reached = run.gen;
+    }
+    // 最後の 10 世代の平均（突然変異によるゆらぎをならす）
+    const tail = (k) => { const h = run.hist[k], n = Math.min(10, h.length); let a = 0; for (let i = h.length - n; i < h.length; i++) a += h[i]; return a / n; };
+    return {
+      seed: cfg.seed, reached,
+      pi: tail('pi'), piMix: tail('piMix'), Ism: tail('Ism'), divS: tail('divS'),
+      transmitted: run.mt.transmitted,
+      status: diagnose(run.mt, run.cfg).key,
+    };
+  }
+
+  function summarize(results, N) {
+    const n = results.length;
+    const count = (f) => results.filter(f).length;
+    const mean = (k) => results.reduce((a, r) => a + r[k], 0) / n;
+    const reached = results.filter(r => r.reached >= 0).map(r => r.reached).sort((a, b) => a - b);
+    return {
+      n,
+      full: count(r => r.status === 'full'),
+      partial: count(r => r.status === 'partial'),
+      none: count(r => r.status === 'none'),
+      other: count(r => r.status !== 'full' && r.status !== 'partial' && r.status !== 'none'),
+      meanPi: mean('pi'), meanPiMix: mean('piMix'), meanIsm: mean('Ism'),
+      everReached: reached.length,
+      medianReached: reached.length ? reached[Math.floor((reached.length - 1) / 2)] : -1,
+    };
+  }
+
+  return {
+    DEFAULTS, SERIES, mulberry32, stateProbs, channelMatrix, makeEnv, gridDims, neighbours,
+    createPopulation, clonePopulation, evaluate, reproduce, metrics, diagnose,
+    createRun, runOnce, summarize,
+  };
+})();
+// ==CORE-END==
+</script>
+<script>
+/* ===== 画面（学習の実行・可視化・グラフ・実験） ===== */
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const pct = (v) => (v * 100).toFixed(v >= 0.9995 || v < 0.0005 ? 0 : 1) + '%';
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  /* ---------- 配色（CSS 変数から読む。ライト / ダークの両方に対応） ---------- */
+  const HEAT = {
+    light: ['#ffffff', '#cce3fd', '#b6d5f8', '#9dc8f7', '#84b9f3', '#6aabf1', '#519ced', '#338ced', '#257de0', '#2370cd', '#1b64be', '#1757ac', '#0f4a96', '#0e3d7e'],
+    dark: ['#191919', '#0e3d7e', '#0f4a96', '#1757ac', '#1b64be', '#2370cd', '#257de0', '#338ced', '#519ced', '#6aabf1', '#84b9f3', '#9dc8f7', '#b6d5f8', '#cce3fd'],
+  };
+  const TH = {};
+  function readTheme() {
+    const cs = getComputedStyle(document.documentElement);
+    const g = (n) => cs.getPropertyValue(n).trim();
+    TH.mode = g('--mode') === 'dark' ? 'dark' : 'light';
+    TH.surface = g('--surface'); TH.surface2 = g('--surface-2');
+    TH.ink = g('--ink'); TH.ink2 = g('--ink-2'); TH.grid = g('--grid'); TH.axis = g('--axis');
+    TH.good = g('--good'); TH.critical = g('--critical');
+    TH.ser = [1, 2, 3, 4].map((i) => g('--ser-' + i));
+    TH.sig = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => g('--sig-' + i));
+    TH.heat = HEAT[TH.mode];
+  }
+  function luminance(hex) {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  const inkOn = (hex) => (luminance(hex) > 0.36 ? '#0b0b0b' : '#ffffff');
+
+  /* ---------- 信号の形（色だけに頼らず、形でも区別する） ---------- */
+  const SHAPE_CHAR = ['●', '▲', '■', '◆', '★', '✚', '▼', '⬢'];
+  const SHAPE_PTS = (() => {
+    const star = [], hex = [], w = 0.36;
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.46 : 1.08, a = -Math.PI / 2 + i * Math.PI / 5; star.push([r * Math.cos(a), r * Math.sin(a)]); }
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; hex.push([Math.cos(a), Math.sin(a)]); }
+    return [
+      null,
+      [[0, -1], [0.98, 0.78], [-0.98, 0.78]],
+      [[-0.82, -0.82], [0.82, -0.82], [0.82, 0.82], [-0.82, 0.82]],
+      [[0, -1.08], [0.88, 0], [0, 1.08], [-0.88, 0]],
+      star,
+      [[-w, -1], [w, -1], [w, -w], [1, -w], [1, w], [w, w], [w, 1], [-w, 1], [-w, w], [-1, w], [-1, -w], [-w, -w]],
+      [[0, 1], [0.98, -0.78], [-0.98, -0.78]],
+      hex,
+    ];
+  })();
+  function shapePath(ctx, k, x, y, r) {
+    ctx.beginPath();
+    const pts = SHAPE_PTS[k];
+    if (!pts) { ctx.arc(x, y, r * 0.92, 0, TAU); return; }
+    for (let i = 0; i < pts.length; i++) {
+      if (i) ctx.lineTo(x + pts[i][0] * r, y + pts[i][1] * r); else ctx.moveTo(x + pts[i][0] * r, y + pts[i][1] * r);
+    }
+    ctx.closePath();
+  }
+  function shapeSVG(k, size) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '-1.2 -1.2 2.4 2.4');
+    svg.setAttribute('width', size || 14); svg.setAttribute('height', size || 14);
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', '信号' + SHAPE_CHAR[k]);
+    const pts = SHAPE_PTS[k];
+    const node = document.createElementNS(NS, pts ? 'polygon' : 'circle');
+    if (pts) node.setAttribute('points', pts.map((p) => p.join(',')).join(' ')); else node.setAttribute('r', 0.92);
+    node.setAttribute('fill', `var(--sig-${k + 1})`);
+    svg.appendChild(node);
+    return svg;
+  }
+
+  /* ---------- 実験条件のプリセット ---------- */
+  const PRESETS = [
+    { id: 'base', name: '基本', desc: '成功を送信者と受信者の両方に加点する', patch: {} },
+    { id: 'recv', name: '受信者だけに加点', desc: '送信者には何の得もない。合図は育つか', patch: { credit: 'receiver' } },
+    { id: 'blocked', name: '通信を遮断（対照）', desc: '信号をでたらめに差し替える。偶然水準のままのはず', patch: { channel: 'blocked' } },
+    { id: 'mut0', name: '突然変異なし', desc: '複数の餌場が同じ信号に潰れたまま止まることがある', patch: { mut: 0 } },
+    { id: 'small', name: '16 個体 × 8 世代', desc: '前回の課題と同じ規模。小さすぎると何が起こるか', patch: { pop: 16 }, maxGen: 8 },
+    { id: 'fewsig', name: '信号が 1 種類足りない', desc: '餌場 4 か所に信号 3 種類。全部は伝えられない', patch: { M: 3 } },
+    { id: 'noise', name: '聞き誤り 10%', desc: '信号が 10% の確率で別の信号に聞こえる', patch: { noise: 0.1 } },
+    { id: 'grid', name: '格子（近傍とだけやりとり）', desc: '400 個体。地域ごとに違う符号（方言）ができる', patch: { structure: 'grid', pop: 400 } },
+    { id: 'gridrecv', name: '格子 + 受信者だけに加点', desc: '近くに血縁が集まると、受信者だけの加点でも育つか', patch: { structure: 'grid', pop: 400, credit: 'receiver' } },
+    { id: 'hard', name: '餌場 8 か所', desc: '信号も 8 種類。探索空間が広くなる', patch: { N: 8, M: 8 } },
+  ];
+
+  /* ---------- 状態 ---------- */
+  const ui = {
+    cfg: Object.assign({}, Lewis.DEFAULTS),
+    run: null, runId: 0,
+    learning: false, speed: 3, maxGen: 300, acc: 0,
+    follow: true, viewGen: 0,
+    demoOn: !window.matchMedia('(prefers-reduced-motion: reduce)').matches, demoSpeed: 1,
+    preset: 'base', batchN: 20,
+    dirty: true, redraw: true,
+  };
+  const dpr = () => Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  const FONT = getComputedStyle(document.body).fontFamily;
+
+  function fitCanvas(cv, cssH) {
+    const w = Math.max(50, cv.clientWidth), h = cssH || cv.clientHeight, r = dpr();
+    if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return ctx;
+  }
+
+  /* ---------- ツールチップ ---------- */
+  const tip = $('tip');
+  function showTip(evt, build) {
+    tip.textContent = '';
+    build(tip);
+    tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    let x = evt.clientX + 14, y = evt.clientY + 14;
+    if (x + r.width > window.innerWidth - 8) x = evt.clientX - r.width - 14;
+    if (y + r.height > window.innerHeight - 8) y = evt.clientY - r.height - 14;
+    tip.style.left = Math.max(4, x) + 'px'; tip.style.top = Math.max(4, y) + 'px';
+  }
+  const hideTip = () => { tip.hidden = true; };
+
+  /* ---------- 表示する世代 ---------- */
+  let viewCache = null;
+  function getView() {
+    const run = ui.run;
+    const g = ui.follow ? run.gen : Math.min(ui.viewGen, run.gen);
+    if (g === run.gen) return { g, pop: run.pop, ev: run.ev, mt: run.mt };
+    if (!viewCache || viewCache.run !== run || viewCache.g !== g || viewCache.rev !== run.events.length) {
+      const a = run.at(g);
+      viewCache = { run, g, rev: run.events.length, pop: a.pop, ev: a.ev, mt: a.mt };
+    }
+    return viewCache;
+  }
+
+  /* ---------- 条件の説明文 ---------- */
+  function describeCfg(c) {
+    const p = [`N=${c.N}`, `M=${c.M}`, `集団 ${c.pop}`, `変異 ${+(c.mut * 100).toFixed(1)}%`];
+    if (c.credit === 'receiver') p.push('受信者だけに加点');
+    if (c.credit === 'sender') p.push('送信者だけに加点');
+    if (c.channel === 'blocked') p.push('通信遮断');
+    if (c.structure === 'grid') p.push('格子');
+    if (c.structure === 'self') p.push('相手は自分自身');
+    if (c.noise > 0) p.push(`聞き誤り ${Math.round(c.noise * 100)}%`);
+    if (c.skew > 0) p.push(`偏り ${c.skew.toFixed(2)}`);
+    if (!c.cross) p.push('交叉なし');
+    if (c.tour !== Lewis.DEFAULTS.tour) p.push(`トーナメント ${c.tour}`);
+    if (c.elite !== Lewis.DEFAULTS.elite) p.push(`エリート ${c.elite}`);
+    return p.join('、');
+  }
+
+  /* ---------- リセットと学習の制御 ---------- */
+  function reset() {
+    ui.run = Lewis.createRun(ui.cfg);
+    ui.run.sawNonMixed = ui.cfg.structure !== 'mixed';
+    ui.runId++;
+    ui.acc = 0; ui.follow = true; ui.viewGen = 0;
+    $('chk-follow').checked = true;
+    setLearning(false);
+    demo.pulses.length = 0; demo.focus = null; demo.tally.length = 0; demo.spawnAcc = 0; demo.textPhase = -1;
+    $('story-text').textContent = '';
+    viewCache = null;
+    buildHeat(); buildSigLegend(); layoutField();
+    ui.dirty = true;
+  }
+  function setLearning(on) {
+    if (on && ui.run.gen >= ui.maxGen) {            // 上限に達していたら、上限を延ばして続ける
+      ui.maxGen = Math.min(5000, ui.run.gen + 300);
+      $('inp-maxgen').value = ui.maxGen;
+    }
+    if (on && ui.run.gen >= 5000) on = false;
+    ui.learning = on;
+    $('btn-run').textContent = on ? '⏸ 学習を止める' : (ui.run && ui.run.gen > 0 ? '▶ 学習を続ける' : '▶ 学習を開始');
+    if (on && !ui.follow) { ui.follow = true; $('chk-follow').checked = true; }
+    if (!on) restartDemo();
+    ui.dirty = true;
+  }
+  // 表示する世代が変わったら、古い世代のやりとりを消して、いまの世代から実演し直す
+  function restartDemo() { demo.pulses.length = 0; demo.focus = null; demo.textPhase = -1; }
+  function liveChange(patch, label) {
+    Object.assign(ui.cfg, patch);
+    if (patch.structure && patch.structure !== 'mixed') ui.run.sawNonMixed = true;
+    ui.run.setCondition(patch, ui.run.gen > 0 ? label : null);
+    markCustom();
+    ui.dirty = true;
+  }
+  function structuralChange(patch) {
+    Object.assign(ui.cfg, patch);
+    markCustom();
+    reset();
+  }
+  function markCustom() {
+    ui.preset = null;
+    document.querySelectorAll('.preset').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  }
+
+  /* ---------- 設定パネル ---------- */
+  function syncControls() {
+    const c = ui.cfg;
+    const setR = (id, v, text) => { $('rng-' + id).value = v; $('out-' + id).textContent = text; };
+    setR('N', c.N, c.N + ' か所'); setR('M', c.M, c.M + ' 種類');
+    setR('skew', c.skew, c.skew > 0 ? c.skew.toFixed(2) : 'なし（等確率）');
+    setR('noise', c.noise, Math.round(c.noise * 100) + '%');
+    setR('mut', c.mut, (c.mut * 100).toFixed(1) + '%');
+    setR('tour', c.tour, c.tour + ' 個体'); setR('elite', c.elite, c.elite + ' 個体');
+    $('sel-pop').value = String(c.pop);
+    $('chk-cross').checked = !!c.cross;
+    $('inp-seed').value = c.seed;
+    $('inp-maxgen').value = ui.maxGen;
+    for (const name of ['credit', 'channel', 'structure']) {
+      document.querySelectorAll(`input[name="${name}"]`).forEach((r) => { r.checked = r.value === c[name]; });
+    }
+    segSync('seg-speed', String(ui.speed)); segSync('seg-demo', String(ui.demoSpeed)); segSync('seg-batch', String(ui.batchN));
+    document.querySelectorAll('.preset').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === ui.preset)));
+    $('btn-demo').textContent = ui.demoOn ? '⏸ 実演を止める' : '▶ 実演を再生';
+  }
+  function segSync(id, v) { $(id).querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v))); }
+  function segBind(id, fn) {
+    $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; fn(b.dataset.v); segSync(id, b.dataset.v); });
+  }
+
+  function bindControls() {
+    const box = $('presets');
+    for (const p of PRESETS) {
+      const b = el('button', 'preset'); b.type = 'button'; b.dataset.id = p.id;
+      b.appendChild(el('b', null, p.name)); b.appendChild(el('span', null, p.desc));
+      b.addEventListener('click', () => {
+        ui.cfg = Object.assign({}, Lewis.DEFAULTS, p.patch, { seed: ui.cfg.seed });
+        ui.maxGen = p.maxGen || 300;
+        ui.preset = p.id;
+        reset(); syncControls();
+      });
+      box.appendChild(b);
+    }
+    $('btn-run').addEventListener('click', () => setLearning(!ui.learning));
+    $('btn-step').addEventListener('click', () => {
+      if (ui.run.gen < 5000) ui.run.step();
+      ui.follow = true; $('chk-follow').checked = true;
+      setLearning(false);
+    });
+    $('btn-reset').addEventListener('click', () => { reset(); syncControls(); });
+    segBind('seg-speed', (v) => { ui.speed = v === 'max' ? 'max' : +v; });
+    segBind('seg-demo', (v) => { ui.demoSpeed = +v; });
+    segBind('seg-batch', (v) => { ui.batchN = +v; });
+    $('inp-maxgen').addEventListener('change', (e) => { ui.maxGen = clamp(Math.round(+e.target.value) || 300, 1, 5000); e.target.value = ui.maxGen; ui.dirty = true; });
+
+    const rng = (id, onInput, onChange) => {
+      $('rng-' + id).addEventListener('input', (e) => { $('out-' + id).textContent = onInput(+e.target.value); });
+      $('rng-' + id).addEventListener('change', (e) => onChange(+e.target.value));
+    };
+    rng('N', (v) => v + ' か所', (v) => structuralChange({ N: v }));
+    rng('M', (v) => v + ' 種類', (v) => structuralChange({ M: v }));
+    rng('skew', (v) => (v > 0 ? v.toFixed(2) : 'なし（等確率）'), (v) => liveChange({ skew: v }, `餌の偏り ${v.toFixed(2)}`));
+    rng('noise', (v) => Math.round(v * 100) + '%', (v) => liveChange({ noise: v }, `聞き誤り ${Math.round(v * 100)}%`));
+    rng('mut', (v) => (v * 100).toFixed(1) + '%', (v) => liveChange({ mut: v }, `突然変異率 ${(v * 100).toFixed(1)}%`));
+    rng('tour', (v) => v + ' 個体', (v) => liveChange({ tour: v }, `トーナメント ${v}`));
+    rng('elite', (v) => v + ' 個体', (v) => liveChange({ elite: v }, `エリート ${v}`));
+    $('sel-pop').addEventListener('change', (e) => structuralChange({ pop: +e.target.value }));
+    $('chk-cross').addEventListener('change', (e) => liveChange({ cross: e.target.checked }, e.target.checked ? '交叉あり' : '交叉なし'));
+    $('inp-seed').addEventListener('change', (e) => { const v = clamp(Math.round(+e.target.value) || 1, 1, 999999); e.target.value = v; structuralChange({ seed: v }); });
+    const LABELS = {
+      credit: { both: '加点: 両方', receiver: '加点: 受信者だけ', sender: '加点: 送信者だけ' },
+      channel: { normal: '通信路: 通常', blocked: '通信路: 遮断' },
+      structure: { mixed: '相手: 集団全体', grid: '相手: 格子の近傍', self: '相手: 自分自身' },
+    };
+    for (const name of ['credit', 'channel', 'structure']) {
+      document.querySelectorAll(`input[name="${name}"]`).forEach((r) => {
+        r.addEventListener('change', () => { if (r.checked) liveChange({ [name]: r.value }, LABELS[name][r.value]); });
+      });
+    }
+    $('btn-demo').addEventListener('click', () => { ui.demoOn = !ui.demoOn; ui.redraw = true; syncControls(); });
+    $('rng-view').addEventListener('input', (e) => {
+      ui.follow = false; $('chk-follow').checked = false; ui.viewGen = +e.target.value; ui.dirty = true; restartDemo();
+    });
+    $('chk-follow').addEventListener('change', (e) => { ui.follow = e.target.checked; if (!ui.follow) ui.viewGen = ui.run.gen; ui.dirty = true; restartDemo(); });
+    const THEMES = [[null, '配色: 自動'], ['light', '配色: ライト'], ['dark', '配色: ダーク']];
+    let themeIdx = 0;
+    $('btn-theme').addEventListener('click', () => {
+      themeIdx = (themeIdx + 1) % THEMES.length;
+      const [t, label] = THEMES[themeIdx];
+      if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+      $('btn-theme').textContent = label;
+      readTheme(); ui.dirty = true; ui.redraw = true;
+    });
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readTheme(); ui.dirty = true; ui.redraw = true; });
+    $('btn-batch').addEventListener('click', runBatch);
+    $('btn-batch-clear').addEventListener('click', () => { batchRows.length = 0; renderBatch(); });
+    $('btn-csv').addEventListener('click', saveCSV);
+    $('data-details').addEventListener('toggle', () => { ui.dirty = true; });
+    let rz = 0;
+    window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { layoutField(); ui.dirty = true; ui.redraw = true; }, 80); });
+  }
+
+  /* ---------- 数値タイル ---------- */
+  const DIAG_ICON = { full: '✓', partial: '!', noisy: '!', dialect: '!', none: '–', forming: '…' };
+  function updateTiles(v) {
+    const run = ui.run, h = run.hist, g = v.g, c = run.cfg, N = c.N;
+    $('t-gen').textContent = g;
+    $('t-gen-sub').textContent = g < run.gen ? `最新は第 ${run.gen} 世代` : ui.learning ? `学習中（第 ${ui.maxGen} 世代で停止）` : run.gen >= ui.maxGen ? '止める世代に到達' : '停止中';
+    const pi = h.pi[g];
+    $('t-pi').textContent = pct(pi);
+    $('t-pi-sub').textContent = `偶然なら ${pct(v.mt.chance)}` + (c.structure !== 'mixed' ? `・集団全体の相手とは ${pct(h.piMix[g])}` : '');
+    $('t-visits').textContent = (1 + (1 - pi) * N / 2).toFixed(2) + ' 回';
+    $('t-visits-sub').textContent = `合図なしなら ${(1 + (1 - v.mt.chance) * N / 2).toFixed(2)} 回`;
+    $('t-info').textContent = h.Ism[g].toFixed(2) + ' bit';
+    $('t-info-sub').textContent = `上限 ${Math.min(v.mt.Hs, Math.log2(c.M)).toFixed(2)} bit`;
+    $('t-trans').textContent = `${h.transmitted[g]} / ${N}`;
+    $('t-trans-sub').textContent = h.transmitted[g] === N ? 'すべての餌場を区別できる' : `${N - h.transmitted[g]} か所は伝わらない`;
+    const d = Lewis.diagnose(v.mt, c);
+    $('t-diag').textContent = d.label;
+    $('t-diag-icon').textContent = DIAG_ICON[d.key]; $('t-diag-icon').dataset.key = d.key;
+  }
+
+  /* ---------- 集団の辞書（ヒートマップ。表そのものなので数値も読める） ---------- */
+  function buildHeat() {
+    const { N, M } = ui.run.cfg;
+    const send = $('heat-send'), recv = $('heat-recv');
+    send.textContent = ''; recv.textContent = '';
+    const k = Math.max(N, M), hw = (k <= 5 ? 44 : k === 6 ? 37 : 31) + 'px';
+    send.style.setProperty('--hw', hw); recv.style.setProperty('--hw', hw);
+    send.appendChild(el('caption', null, '送信: 餌場 → 信号（その信号を出す個体の %）'));
+    recv.appendChild(el('caption', null, '受信: 信号 → 行き先（その餌場へ行く個体の %）'));
+    let tr = el('tr'); tr.appendChild(el('th'));
+    for (let m = 0; m < M; m++) { const th = el('th'); th.appendChild(shapeSVG(m, 14)); tr.appendChild(th); }
+    send.appendChild(tr);
+    for (let s = 0; s < N; s++) {
+      tr = el('tr'); tr.appendChild(el('th', null, '餌場 ' + (s + 1)));
+      for (let m = 0; m < M; m++) { const td = el('td'); td.dataset.s = s; td.dataset.m = m; tr.appendChild(td); }
+      send.appendChild(tr);
+    }
+    tr = el('tr'); tr.appendChild(el('th', null, N > 5 ? '餌場' : ''));
+    for (let a = 0; a < N; a++) tr.appendChild(el('th', null, (N > 5 ? '' : '餌場 ') + (a + 1)));
+    recv.appendChild(tr);
+    for (let m = 0; m < M; m++) {
+      tr = el('tr'); const th = el('th'); th.appendChild(shapeSVG(m, 14)); tr.appendChild(th);
+      for (let a = 0; a < N; a++) { const td = el('td'); td.dataset.m = m; td.dataset.a = a; tr.appendChild(td); }
+      recv.appendChild(tr);
+    }
+  }
+  function updateHeat(mt) {
+    const { N, M } = ui.run.cfg;
+    const paint = (td, v) => {
+      const hex = TH.heat[Math.round(clamp(v, 0, 1) * (TH.heat.length - 1))];
+      td.style.background = hex; td.style.color = inkOn(hex);
+      td.textContent = v >= 0.005 ? String(Math.round(v * 100)) : '';
+      td.dataset.v = v;
+    };
+    $('heat-send').querySelectorAll('td').forEach((td) => paint(td, mt.pms[+td.dataset.s * M + +td.dataset.m]));
+    $('heat-recv').querySelectorAll('td').forEach((td) => paint(td, mt.qam[+td.dataset.m * N + +td.dataset.a]));
+  }
+  function bindHeat() {
+    const handler = (kind) => (e) => {
+      const td = e.target.closest('td');
+      if (!td) { hideTip(); return; }
+      showTip(e, (t) => {
+        const row = el('div', 't-row');
+        row.appendChild(el('b', null, pct(+td.dataset.v)));
+        const sp = el('span');
+        if (kind === 'send') { sp.append(`餌場 ${+td.dataset.s + 1} のとき `, shapeSVG(+td.dataset.m, 13), ' を出す個体'); }
+        else { sp.append(shapeSVG(+td.dataset.m, 13), ` を受けて餌場 ${+td.dataset.a + 1} へ行く個体`); }
+        row.appendChild(sp); t.appendChild(row);
+      });
+    };
+    $('heat-send').addEventListener('pointermove', handler('send'));
+    $('heat-recv').addEventListener('pointermove', handler('recv'));
+    $('heat-send').addEventListener('pointerleave', hideTip);
+    $('heat-recv').addEventListener('pointerleave', hideTip);
+  }
+
+  function buildSigLegend() {
+    const box = $('sig-legend'); box.textContent = '';
+    box.appendChild(el('span', null, '信号（色と形で区別）:'));
+    for (let m = 0; m < ui.run.cfg.M; m++) { const s = el('span', 'sig'); s.appendChild(shapeSVG(m, 14)); box.appendChild(s); }
+  }
+
+  /* ---------- 集団の表示（全個体のゲノム）とやりとりの実演 ---------- */
+  const field = { cv: $('field'), cache: document.createElement('canvas'), key: '', geo: null };
+  function layoutField() {
+    const { N, pop: P } = ui.run.cfg;
+    const { W, H } = Lewis.gridDims(P);
+    const cw = Math.max(200, field.cv.clientWidth);
+    let cs = clamp(Math.floor((cw - (W + 1) * 3) / (W * N)), 3, 18);
+    let gap = Math.max(3, Math.round(cs * 0.5));
+    while (W * N * cs + (W + 1) * gap > cw && cs > 3) { cs--; gap = Math.max(3, Math.round(cs * 0.5)); }
+    const bw = N * cs, bh = 2 * cs + 1;
+    const x0 = Math.floor((cw - (W * bw + (W - 1) * gap)) / 2);
+    const ch = H * bh + (H + 1) * gap;
+    field.geo = { W, H, cs, gap, bw, bh, x0, y0: gap, cw, ch };
+    field.cv.style.height = ch + 'px';
+    field.key = '';
+  }
+  function blockXY(i) {
+    const g = field.geo, c = i % g.W, r = (i - c) / g.W;
+    return [g.x0 + c * (g.bw + g.gap), g.y0 + r * (g.bh + g.gap)];
+  }
+  function drawSig(c, m, cx, cy, cs) {
+    c.fillStyle = TH.sig[m];
+    if (cs >= 9) { shapePath(c, m, cx, cy, cs * 0.37); c.fill(); }
+    else c.fillRect(cx - cs / 2 + 0.5, cy - cs / 2 + 0.5, cs - 1, cs - 1);
+  }
+  function renderFieldCache(v) {
+    const g = field.geo, r = dpr();
+    field.cache.width = Math.round(g.cw * r); field.cache.height = Math.round(g.ch * r);
+    const c = field.cache.getContext('2d');
+    c.setTransform(r, 0, 0, r, 0, 0);
+    c.clearRect(0, 0, g.cw, g.ch);
+    const { N, M, P, S, R } = v.pop, cs = g.cs;
+    for (let i = 0; i < P; i++) {
+      const [x, y] = blockXY(i);
+      c.fillStyle = TH.surface;
+      c.fillRect(x - 1, y - 1, g.bw + 2, g.bh + 2);
+      for (let s = 0; s < N; s++) drawSig(c, S[i * N + s], x + s * cs + cs / 2, y + cs / 2, cs);
+      c.fillStyle = TH.grid; c.fillRect(x, y + cs, g.bw, 1);
+      for (let s = 0; s < N; s++) {
+        const list = [];
+        for (let m = 0; m < M; m++) if (R[i * M + m] === s) list.push(m);
+        const cx = x + s * cs + cs / 2, cy = y + cs + 1 + cs / 2;
+        if (list.length === 1) drawSig(c, list[0], cx, cy, cs);
+        else if (list.length === 0) { c.fillStyle = TH.axis; c.beginPath(); c.arc(cx, cy, Math.max(0.8, cs * 0.09), 0, TAU); c.fill(); }
+        else {
+          const w = (cs - 2) / list.length;
+          for (let q = 0; q < list.length; q++) { c.fillStyle = TH.sig[list[q]]; c.fillRect(x + s * cs + 1 + q * w, cy - cs * 0.32, Math.max(1, w - 0.5), cs * 0.64); }
+        }
+      }
+    }
+  }
+
+  const demo = { pulses: [], focus: null, tally: [], tallyGen: -1, spawnAcc: 0, textPhase: -1 };
+  function sampleFrom(arr, off, n) {
+    let u = Math.random();
+    for (let k = 0; k < n; k++) { u -= arr[off + k]; if (u <= 0) return k; }
+    return n - 1;
+  }
+  function sampleEpisode(v) {
+    const run = ui.run, c = run.cfg, { N, M, P, S, R } = v.pop;
+    const i = Math.floor(Math.random() * P);
+    let j = i;
+    if (c.structure === 'grid') { const d = Lewis.gridDims(P), nb = Lewis.neighbours(i, d.W, d.H); j = nb[Math.floor(Math.random() * nb.length)]; }
+    else if (c.structure !== 'self' && P > 1) { j = Math.floor(Math.random() * (P - 1)); if (j >= i) j++; }
+    const s = sampleFrom(run.env.ps, 0, N);
+    const m = S[i * N + s];
+    const k = sampleFrom(run.env.C, m * M, M);
+    const a = R[j * M + k];
+    // 外れたときは、残りの餌場をランダムな順に探す
+    const path = [];
+    if (a !== s) {
+      const rest = [];
+      for (let q = 0; q < N; q++) if (q !== a) rest.push(q);
+      for (let q = rest.length - 1; q > 0; q--) { const z = Math.floor(Math.random() * (q + 1)); [rest[q], rest[z]] = [rest[z], rest[q]]; }
+      for (const q of rest) { path.push(q); if (q === s) break; }
+    }
+    return { i, j, s, m, k, a, ok: a === s, path, N };
+  }
+  function pushTally(p) {
+    if (p.g !== demo.tallyGen) return;               // 表示中の世代のやりとりだけを数える
+    demo.tally.push(p.ep.ok ? 1 : 0);
+    if (demo.tally.length > 200) demo.tally.shift();
+  }
+
+  const FOCUS = { show: 0.8, travel: 1.0, choose: 0.7, step: 0.4, hold: 0.9 };
+  function updateDemo(dt) {
+    if (!ui.demoOn) return;
+    const v = getView(), t = dt * ui.demoSpeed;
+    if (demo.tallyGen !== v.g) { demo.tallyGen = v.g; demo.tally.length = 0; }
+    demo.spawnAcc += t * clamp(v.pop.P / 12, 2, 7);
+    while (demo.spawnAcc >= 1) {
+      demo.spawnAcc -= 1;
+      if (demo.pulses.length < 36) demo.pulses.push({ ep: sampleEpisode(v), t: 0, g: v.g });
+    }
+    for (const p of demo.pulses) p.t += t;
+    for (let q = demo.pulses.length - 1; q >= 0; q--) {
+      if (demo.pulses[q].t >= 1.3) { pushTally(demo.pulses[q]); demo.pulses.splice(q, 1); }
+    }
+    if (!demo.focus) {
+      const ep = sampleEpisode(v);
+      demo.focus = { ep, t: 0, total: FOCUS.show + FOCUS.travel + FOCUS.choose + ep.path.length * FOCUS.step + FOCUS.hold, g: v.g };
+      demo.textPhase = -1;
+    } else {
+      demo.focus.t += t;
+      if (demo.focus.t >= demo.focus.total) { pushTally(demo.focus); demo.focus = null; }
+    }
+    const n = demo.tally.length;
+    let ok = 0; for (const x of demo.tally) ok += x;
+    $('demo-tally').textContent = n ? `第 ${v.g} 世代の実演 ${n} 回: 成功 ${ok} 回（${Math.round(ok / n * 100)}%）` : `第 ${v.g} 世代の実演`;
+  }
+
+  function cellCenter(i, s, row) {
+    const g = field.geo, [x, y] = blockXY(i);
+    return [x + s * g.cs + g.cs / 2, y + (row ? g.cs + 1 + g.cs / 2 : g.cs / 2)];
+  }
+  function drawMark(ctx, ok, x, y, r) {
+    ctx.fillStyle = ok ? TH.good : TH.critical;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.3, r * 0.26); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if (ok) { ctx.moveTo(x - r * 0.45, y + r * 0.02); ctx.lineTo(x - r * 0.1, y + r * 0.38); ctx.lineTo(x + r * 0.48, y - r * 0.34); }
+    else { ctx.moveTo(x - r * 0.38, y - r * 0.38); ctx.lineTo(x + r * 0.38, y + r * 0.38); ctx.moveTo(x + r * 0.38, y - r * 0.38); ctx.lineTo(x - r * 0.38, y + r * 0.38); }
+    ctx.stroke();
+  }
+  function drawPulse(ctx, ep, phase, focus) {
+    // phase: { send: 0..1, travel: 0..1 または -1, result: 0..1 または -1 }
+    const g = field.geo, cs = g.cs;
+    if (ep.i >= ui.run.cfg.pop || ep.j >= ui.run.cfg.pop || ep.N !== ui.run.cfg.N) return;
+    const [sx, sy] = cellCenter(ep.i, ep.s, 0);
+    const [bx, by] = blockXY(ep.j);
+    const tx = bx + g.bw / 2, ty = by + g.bh / 2;
+    const rr = Math.max(focus ? 6 : 4, cs * (focus ? 0.62 : 0.46));
+    if (focus) {
+      ctx.strokeStyle = TH.ink; ctx.lineWidth = 1.5;
+      const [ax, ay] = blockXY(ep.i);
+      ctx.strokeRect(ax - 2.5, ay - 2.5, g.bw + 5, g.bh + 5);
+      ctx.strokeRect(bx - 2.5, by - 2.5, g.bw + 5, g.bh + 5);
+      ctx.font = `10px ${FONT}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      const tag = (text, x, y) => {
+        const tw = ctx.measureText(text).width + 6, yy = Math.max(1, y - 15);
+        ctx.fillStyle = TH.ink; ctx.fillRect(x - 3, yy, tw, 12);
+        ctx.fillStyle = TH.surface; ctx.fillText(text, x, yy + 6.5);
+      };
+      tag(ep.i === ep.j ? '送信・受信' : '送信', ax, ay);
+      if (ep.i !== ep.j) tag('受信', bx, by);
+    }
+    if (phase.travel < 0 && phase.result < 0) {
+      ctx.strokeStyle = TH.ink; ctx.lineWidth = 1.5;
+      ctx.strokeRect(sx - cs / 2, sy - cs / 2, cs, cs);
+    }
+    if (phase.travel >= 0 && phase.result < 0) {
+      const u = phase.travel, e = u * u * (3 - 2 * u);
+      const sig = u < 0.5 ? ep.m : ep.k;
+      let px, py;
+      if (ep.i === ep.j) { px = sx + (tx - sx) * e; py = sy + (ty - sy) * e - Math.sin(Math.PI * e) * (g.bh + 8); }
+      else {
+        px = sx + (tx - sx) * e; py = sy + (ty - sy) * e;
+        ctx.strokeStyle = TH.sig[sig]; ctx.globalAlpha = focus ? 0.7 : 0.32; ctx.lineWidth = focus ? 2 : 1;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(px, py); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      shapePath(ctx, sig, px, py, rr + 2); ctx.fillStyle = TH.surface; ctx.fill();
+      shapePath(ctx, sig, px, py, rr); ctx.fillStyle = TH.sig[sig]; ctx.fill();
+    }
+    if (phase.result >= 0) {
+      const [rx, ry] = cellCenter(ep.j, ep.a, 1);
+      ctx.strokeStyle = ep.ok ? TH.good : TH.critical; ctx.lineWidth = 2;
+      ctx.strokeRect(rx - cs / 2, ry - cs / 2, cs, cs);
+      drawMark(ctx, ep.ok, bx + g.bw, by, Math.max(5, cs * 0.5));
+    }
+  }
+  function focusPhase(f) {
+    const t = f.t;
+    if (t < FOCUS.show) return { idx: 0, send: t / FOCUS.show, travel: -1, result: -1 };
+    if (t < FOCUS.show + FOCUS.travel) return { idx: 1, send: 1, travel: (t - FOCUS.show) / FOCUS.travel, result: -1 };
+    return { idx: 2, send: 1, travel: 1, result: Math.min(1, (t - FOCUS.show - FOCUS.travel) / FOCUS.choose) };
+  }
+  function drawField() {
+    const v = getView(), g = field.geo, run = ui.run;
+    const key = [ui.runId, v.g, TH.mode, g.cw, g.cs, run.events.length, dpr()].join('|');
+    if (key !== field.key) { renderFieldCache(v); field.key = key; }
+    const ctx = fitCanvas(field.cv, g.ch);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(field.cache, 0, 0); ctx.restore();
+    if (!ui.demoOn && !demo.focus) return;
+    for (const p of demo.pulses) {
+      const t = p.t;
+      drawPulse(ctx, p.ep, t < 0.2 ? { travel: -1, result: -1 } : t < 0.9 ? { travel: (t - 0.2) / 0.7, result: -1 } : { travel: 1, result: (t - 0.9) / 0.4 }, false);
+    }
+    if (demo.focus && demo.focus.g === v.g) drawPulse(ctx, demo.focus.ep, focusPhase(demo.focus), true);
+  }
+  function bindField() {
+    field.cv.addEventListener('pointermove', (e) => {
+      const g = field.geo, r = field.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      const c = Math.floor((x - g.x0 + g.gap / 2) / (g.bw + g.gap)), rw = Math.floor((y - g.y0 + g.gap / 2) / (g.bh + g.gap));
+      if (c < 0 || c >= g.W || rw < 0 || rw >= g.H) { hideTip(); return; }
+      const i = rw * g.W + c, v = getView(), { N, M, S, R } = v.pop;
+      showTip(e, (t) => {
+        t.appendChild(el('div', 't-title', `個体 #${i + 1}（第 ${v.g} 世代）`));
+        const a = el('div', 't-map'); a.append('送信: ');
+        for (let s = 0; s < N; s++) { const sp = el('span'); sp.append(`餌場${s + 1}→`, shapeSVG(S[i * N + s], 12)); a.appendChild(sp); }
+        t.appendChild(a);
+        const b = el('div', 't-map'); b.append('受信: ');
+        for (let m = 0; m < M; m++) { const sp = el('span'); sp.append(shapeSVG(m, 12), `→餌場${R[i * M + m] + 1}`); b.appendChild(sp); }
+        t.appendChild(b);
+        t.appendChild(el('div', null, `成功率: 送信者として ${pct(v.ev.sS[i])}、受信者として ${pct(v.ev.rS[i])}`));
+      });
+    });
+    field.cv.addEventListener('pointerleave', hideTip);
+  }
+
+  /* ---------- 1 組のやりとりの拡大表示 ---------- */
+  function drawStory() {
+    const cv = $('story'), ctx = fitCanvas(cv, 120), w = cv.clientWidth, f = demo.focus;
+    const N = ui.run.cfg.N;
+    const pad = 10, gw = Math.max(120, w * 0.4 - pad), step = gw / N, sr = Math.min(15, step * 0.36), yRow = 64;
+    const lx = (s) => pad + step * (s + 0.5), rx = (s) => w - pad - gw + step * (s + 0.5);
+    ctx.font = `12px ${FONT}`;
+    ctx.textBaseline = 'middle';
+    const site = (x, filled, ring) => {
+      ctx.beginPath(); ctx.arc(x, yRow, sr, 0, TAU);
+      if (filled) { ctx.fillStyle = TH.ink; ctx.fill(); } else { ctx.fillStyle = TH.surface2; ctx.fill(); ctx.strokeStyle = TH.axis; ctx.lineWidth = 1; ctx.stroke(); }
+      if (ring) { ctx.beginPath(); ctx.arc(x, yRow, sr + 4, 0, TAU); ctx.strokeStyle = ring; ctx.lineWidth = 2; ctx.stroke(); }
+    };
+    const num = (x, s, filled) => { ctx.fillStyle = filled ? TH.surface : TH.ink2; ctx.textAlign = 'center'; ctx.fillText(String(s + 1), x, yRow + 0.5); };
+    ctx.fillStyle = TH.ink2; ctx.textAlign = 'left';
+    const wide = w >= 560;
+    ctx.fillText(f ? (wide ? `第 ${f.g} 世代の送信者 #${f.ep.i + 1} が見た餌場（黒 = 餌がある）` : `送信者 #${f.ep.i + 1} が見た餌場`) : '送信者が見た餌場', pad, 14);
+    ctx.textAlign = 'right';
+    ctx.fillText(f ? `受信者 #${f.ep.j + 1} の行き先` : '受信者の行き先', w - pad, 14);
+    const ph = f ? focusPhase(f) : null, ep = f && f.ep;
+    const stale = f && (ep.N !== N);
+    for (let s = 0; s < N; s++) {
+      const food = f && !stale && ep.s === s;
+      site(lx(s), food, null); num(lx(s), s, food);
+    }
+    // 受信側: 行き先が決まるまでは空。決まったら選んだ餌場に輪、結果、外れたら探した順番
+    const tAfter = f ? f.t - FOCUS.show - FOCUS.travel - FOCUS.choose : -1;
+    const visited = f && tAfter > 0 ? Math.min(ep.path.length, Math.floor(tAfter / FOCUS.step) + 1) : 0;
+    for (let s = 0; s < N; s++) {
+      let ring = null, filled = false;
+      if (f && !stale && ph.result >= 0) {
+        if (s === ep.a) ring = ep.ok ? TH.good : TH.critical;
+        if (s === ep.s && (ep.ok || visited >= ep.path.length)) filled = true;
+        const vi = ep.path.indexOf(s);
+        if (vi >= 0 && vi < visited && s !== ep.s) ring = TH.axis;
+        if (vi >= 0 && vi < visited && s === ep.s) ring = TH.good;
+      }
+      site(rx(s), filled, ring); num(rx(s), s, filled);
+      if (f && !stale && ph.result >= 0) {
+        let order = 0;
+        if (s === ep.a) order = 1; else { const vi = ep.path.indexOf(s); if (vi >= 0 && vi < visited) order = vi + 2; }
+        if (order) { ctx.fillStyle = TH.ink2; ctx.textAlign = 'center'; ctx.fillText(order + ' 回目', rx(s), yRow + sr + 16); }
+      }
+    }
+    // 中央: 信号が送信者から受信者へ飛ぶ
+    const x1 = pad + gw + 14, x2 = w - pad - gw - 14;
+    ctx.strokeStyle = TH.axis; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x1, yRow); ctx.lineTo(x2, yRow); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, yRow); ctx.lineTo(x2 - 7, yRow - 4); ctx.lineTo(x2 - 7, yRow + 4); ctx.closePath(); ctx.fillStyle = TH.axis; ctx.fill();
+    if (f && !stale) {
+      const u = ph.travel < 0 ? 0 : ph.travel, e = u * u * (3 - 2 * u);
+      const sig = u < 0.5 ? ep.m : ep.k, px = x1 + 14 + (x2 - x1 - 34) * e;
+      if (ph.send > 0.45) {
+        shapePath(ctx, sig, px, yRow, 16); ctx.fillStyle = TH.surface; ctx.fill();
+        shapePath(ctx, sig, px, yRow, 13); ctx.fillStyle = TH.sig[sig]; ctx.fill();
+      }
+      if (ep.m !== ep.k && u >= 0.5) { ctx.fillStyle = TH.ink2; ctx.textAlign = 'center'; ctx.fillText('途中で別の信号に変わった', (x1 + x2) / 2, yRow + 30); }
+      if (ph.result >= 0) drawMark(ctx, ep.ok, rx(ep.a) + sr + 2, yRow - sr - 2, 8);
+      updateStoryText(f, ph, visited);
+    }
+  }
+  function updateStoryText(f, ph, visited) {
+    const ep = f.ep, done = ph.result >= 0 && (ep.ok || visited >= ep.path.length);
+    const phase = ph.idx === 2 && done ? 3 : ph.idx;
+    if (phase === demo.textPhase) return;
+    demo.textPhase = phase;
+    const box = $('story-text'); box.textContent = '';
+    box.append(`送信者 #${ep.i + 1}: 餌場 ${ep.s + 1} に餌がある`);
+    if (phase >= 1) {
+      box.append('→ 信号', shapeSVG(ep.m, 15), 'を出す');
+      if (ep.m !== ep.k) box.append('（', shapeSVG(ep.k, 15), 'として届く）');
+    }
+    if (phase >= 2) box.append(`→ 受信者 #${ep.j + 1}: 餌場 ${ep.a + 1} へ`);
+    if (phase >= 3) {
+      box.appendChild(ep.ok ? el('span', 'status-ok', '✓ 成功（1 回目で発見）') : el('span', 'status-ng', `✗ 外れ。残りを探して ${ep.path.length + 1} 回目で発見`));
+    }
+  }
+
+  /* ---------- 折れ線グラフ ---------- */
+  const niceMax = (g) => { for (const v of [20, 50, 100, 200, 300, 500, 1000, 2000, 3000, 5000]) if (g <= v) return v; return 5000; };
+  const X_STEP = { 20: 5, 50: 10, 100: 20, 200: 50, 300: 100, 500: 100, 1000: 200, 2000: 500, 3000: 1000, 5000: 1000 };
+  const charts = [];
+  function makeChart(id, opt) {
+    const root = $(id), legend = root.querySelector('.legend'), cv = root.querySelector('canvas');
+    const MG = { l: 42, r: 14, t: 12, b: 24 };
+    const ch = { hover: null, legendKey: '' };
+    const visible = () => opt.series.filter((s) => !s.show || s.show(ui.run));
+    const genAt = (e) => {
+      const r = cv.getBoundingClientRect(), pw = r.width - MG.l - MG.r, xMax = niceMax(Math.max(20, ui.run.gen));
+      return clamp(Math.round((e.clientX - r.left - MG.l) / pw * xMax), 0, ui.run.gen);
+    };
+    cv.addEventListener('pointermove', (e) => {
+      ch.hover = genAt(e); ui.dirty = true;
+      if (e.buttons & 1) setViewGen(ch.hover);
+      const g = ch.hover, run = ui.run;
+      showTip(e, (t) => {
+        t.appendChild(el('div', 't-title', `第 ${g} 世代`));
+        for (const s of visible()) {
+          const row = el('div', 't-row'); const key = el('i'); key.style.borderColor = TH.ser[s.slot];
+          row.append(key, el('b', null, opt.fmt(run.hist[s.key][g])), el('span', null, s.label)); t.appendChild(row);
+        }
+        for (const ev of run.events) if (ev.gen === g) t.appendChild(el('div', 't-title', 'ここで条件を変更: ' + ev.label));
+      });
+    });
+    cv.addEventListener('pointerleave', () => { ch.hover = null; hideTip(); ui.dirty = true; });
+    cv.addEventListener('pointerdown', (e) => setViewGen(genAt(e)));
+    ch.draw = function () {
+      const run = ui.run, v = getView(), ctx = fitCanvas(cv), w = cv.clientWidth, h = cv.clientHeight;
+      const pw = w - MG.l - MG.r, phh = h - MG.t - MG.b, xMax = niceMax(Math.max(20, run.gen)), yMax = opt.yMax(run);
+      const X = (g) => MG.l + g / xMax * pw, Y = (val) => MG.t + (1 - val / yMax) * phh;
+      ctx.font = `11.5px ${FONT}`;
+      ctx.lineWidth = 1; ctx.textBaseline = 'middle';
+      for (const t of opt.ticks(run)) {
+        ctx.strokeStyle = t === 0 ? TH.axis : TH.grid;
+        ctx.beginPath(); ctx.moveTo(MG.l, Math.round(Y(t)) + 0.5); ctx.lineTo(w - MG.r, Math.round(Y(t)) + 0.5); ctx.stroke();
+        ctx.fillStyle = TH.ink2; ctx.textAlign = 'right'; ctx.fillText(opt.fmtTick(t), MG.l - 6, Y(t));
+      }
+      ctx.textAlign = 'center';
+      for (let g = 0; g <= xMax; g += X_STEP[xMax]) { ctx.fillStyle = TH.ink2; ctx.fillText(g === xMax ? g + ' 世代' : String(g), g === xMax ? X(g) - 12 : X(g), h - 9); }
+      for (const r of opt.refs(run)) {
+        ctx.strokeStyle = TH.axis; ctx.beginPath(); ctx.moveTo(MG.l, Math.round(Y(r.y)) + 0.5); ctx.lineTo(w - MG.r, Math.round(Y(r.y)) + 0.5); ctx.stroke();
+        if (r.label) { ctx.fillStyle = TH.ink2; ctx.textAlign = 'right'; ctx.fillText(r.label, w - MG.r - 2, Y(r.y) - 8); }
+      }
+      for (const ev of run.events) {
+        const x = Math.round(X(ev.gen)) + 0.5;
+        ctx.strokeStyle = TH.ink2; ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.moveTo(x, MG.t); ctx.lineTo(x, MG.t + phh); ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.fillStyle = TH.ink2; ctx.beginPath(); ctx.moveTo(x, MG.t + 6); ctx.lineTo(x - 4, MG.t - 1); ctx.lineTo(x + 4, MG.t - 1); ctx.closePath(); ctx.fill();
+      }
+      const vis = visible();
+      ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      for (const s of vis) {
+        const arr = run.hist[s.key], stride = Math.max(1, Math.ceil(arr.length / (pw * 2)));
+        ctx.strokeStyle = TH.ser[s.slot]; ctx.beginPath();
+        for (let g = 0; g < arr.length; g += stride) { if (g) ctx.lineTo(X(g), Y(arr[g])); else ctx.moveTo(X(g), Y(arr[g])); }
+        if ((arr.length - 1) % stride) ctx.lineTo(X(arr.length - 1), Y(arr[arr.length - 1]));
+        ctx.stroke();
+        if (arr.length === 1) { ctx.fillStyle = TH.ser[s.slot]; ctx.beginPath(); ctx.arc(X(0), Y(arr[0]), 3, 0, TAU); ctx.fill(); }
+      }
+      ctx.lineWidth = 1;
+      if (v.g !== run.gen) {
+        const x = Math.round(X(v.g)) + 0.5;
+        ctx.strokeStyle = TH.ink; ctx.beginPath(); ctx.moveTo(x, MG.t); ctx.lineTo(x, MG.t + phh); ctx.stroke();
+      }
+      const at = ch.hover != null ? ch.hover : v.g;
+      if (ch.hover != null) {
+        const x = Math.round(X(at)) + 0.5;
+        ctx.strokeStyle = TH.ink2; ctx.beginPath(); ctx.moveTo(x, MG.t); ctx.lineTo(x, MG.t + phh); ctx.stroke();
+        for (const s of vis) {
+          const y = Y(run.hist[s.key][at]);
+          ctx.fillStyle = TH.surface; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill();
+          ctx.fillStyle = TH.ser[s.slot]; ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill();
+        }
+      }
+      const key = vis.map((s) => s.key).join(',');
+      if (key !== ch.legendKey) {
+        ch.legendKey = key; legend.textContent = '';
+        for (const s of vis) {
+          const item = el('span', 'lg'); const sw = el('i'); sw.style.borderColor = `var(--ser-${s.slot + 1})`;
+          item.append(sw, s.label, el('b')); legend.appendChild(item);
+        }
+      }
+      legend.querySelectorAll('b').forEach((b, idx) => { b.textContent = opt.fmt(run.hist[vis[idx].key][at]); });
+    };
+    charts.push(ch);
+    return ch;
+  }
+  function setViewGen(g) {
+    if (!ui.follow && ui.viewGen === g) return;
+    ui.follow = false; $('chk-follow').checked = false; ui.viewGen = g; ui.dirty = true; restartDemo();
+  }
+  function buildCharts() {
+    makeChart('chart-success', {
+      series: [
+        { key: 'pi', label: '成功率（平均）', slot: 0 },
+        { key: 'best', label: '最良の個体', slot: 1 },
+        { key: 'piBlocked', label: '信号を攪乱した場合', slot: 2 },
+        { key: 'piMix', label: '集団全体の相手と', slot: 3, show: (run) => run.sawNonMixed },
+      ],
+      yMax: () => 1, ticks: () => [0, 0.25, 0.5, 0.75, 1],
+      fmt: (v) => pct(v), fmtTick: (v) => Math.round(v * 100) + '%',
+      refs: () => [],
+    });
+    const infoMax = (run) => { const b = Math.log2(Math.max(run.cfg.N, run.cfg.M)); return Math.max(1, Math.ceil(b * 2 - 1e-9) / 2); };
+    makeChart('chart-info', {
+      series: [
+        { key: 'Ism', label: '信号が運ぶ情報量 I(餌場; 信号)', slot: 0 },
+        { key: 'Isa', label: '行き先に届いた情報量 I(餌場; 行き先)', slot: 1 },
+        { key: 'Hms', label: '同じ餌場での信号のばらつき H(信号 | 餌場)', slot: 2 },
+      ],
+      yMax: infoMax,
+      ticks: (run) => { const m = infoMax(run), st = m > 2 ? 1 : 0.5, out = []; for (let t = 0; t <= m + 1e-9; t += st) out.push(t); return out; },
+      fmt: (v) => v.toFixed(2) + ' bit', fmtTick: (v) => v.toFixed(1),
+      refs: (run) => {
+        const y = Math.min(run.mt.Hs, Math.log2(run.cfg.M));
+        $('info-cap').textContent = `細い横線 = I の上限 ${y.toFixed(2)} bit`;
+        return [{ y, label: '' }];
+      },
+    });
+    makeChart('chart-div', {
+      series: [{ key: 'divS', label: '送信表', slot: 0 }, { key: 'divR', label: '受信表', slot: 1 }],
+      yMax: () => 1, ticks: () => [0, 0.25, 0.5, 0.75, 1],
+      fmt: (v) => v.toFixed(3), fmtTick: (v) => v.toFixed(2),
+      refs: () => [],
+    });
+  }
+
+  /* ---------- seed を変えた繰り返し実験 ---------- */
+  const batchRows = [];
+  let batchBusy = false;
+  function runBatch() {
+    if (batchBusy) return;
+    batchBusy = true;
+    const n = ui.batchN, gens = ui.maxGen, base = Object.assign({}, ui.run.cfg), results = [];
+    const prog = $('batch-progress'); prog.hidden = false; prog.value = 0; $('btn-batch').disabled = true;
+    let k = 0;
+    (function chunk() {
+      const t0 = performance.now();
+      while (k < n && performance.now() - t0 < 30) { results.push(Lewis.runOnce(Object.assign({}, base, { seed: base.seed + k }), gens)); k++; }
+      prog.value = k / n;
+      if (k < n) { setTimeout(chunk, 0); return; }
+      batchRows.push({ label: describeCfg(base), n, gens, seed0: base.seed, sm: Lewis.summarize(results, base.N) });
+      prog.hidden = true; $('btn-batch').disabled = false; batchBusy = false;
+      renderBatch();
+    })();
+  }
+  function renderBatch() {
+    const keys = $('batch-keys'); keys.textContent = '';
+    const KEYS = [['完全な符号', 0], ['partial pooling', 1], ['通信なし', 2], ['その他', 3]];
+    if (batchRows.length) for (const [name, slot] of KEYS) { const s = el('span'); const sw = el('i'); sw.style.background = `var(--ser-${slot + 1})`; s.append(sw, name); keys.appendChild(s); }
+    const tb = $('batch-table').querySelector('tbody'); tb.textContent = '';
+    if (!batchRows.length) { const tr = el('tr'); const td = el('td', null, 'まだ実行していません。'); td.colSpan = 7; td.style.color = 'var(--ink-2)'; tr.appendChild(td); tb.appendChild(tr); return; }
+    for (const r of batchRows) {
+      const tr = el('tr'), sm = r.sm, td0 = el('td');
+      td0.appendChild(el('div', null, r.label));
+      td0.appendChild(el('div', 'hint', `${r.gens} 世代 × ${r.n} 回（seed ${r.seed0}〜${r.seed0 + r.n - 1}）`));
+      const bar = el('div', 'bar4');
+      [sm.full, sm.partial, sm.none, sm.other].forEach((c, idx) => {
+        if (!c) return; const seg = el('i'); seg.style.width = (c / sm.n * 100) + '%'; seg.style.background = `var(--ser-${idx + 1})`; bar.appendChild(seg);
+      });
+      td0.appendChild(bar); tr.appendChild(td0);
+      for (const c of [sm.full, sm.partial, sm.none, sm.other]) tr.appendChild(el('td', null, `${c} 回`));
+      tr.appendChild(el('td', null, pct(sm.meanPi)));
+      tr.appendChild(el('td', null, sm.everReached ? `${sm.medianReached}（${sm.everReached} 回が到達）` : '到達なし'));
+      tb.appendChild(tr);
+    }
+  }
+
+  /* ---------- 数値の表と CSV ---------- */
+  const COLS = [
+    ['pi', '成功率', pct], ['best', '最良の個体', pct], ['piMix', '集団全体の相手と', pct], ['piBlocked', '信号を攪乱', pct],
+    ['Ism', 'I(餌場;信号)', (v) => v.toFixed(3)], ['Isa', 'I(餌場;行き先)', (v) => v.toFixed(3)], ['Hms', 'H(信号|餌場)', (v) => v.toFixed(3)],
+    ['transmitted', '伝わる餌場', (v) => String(v)], ['divS', '違い（送信表）', (v) => v.toFixed(3)], ['divR', '違い（受信表）', (v) => v.toFixed(3)],
+  ];
+  function updateDataTable() {
+    if (!$('data-details').open) return;
+    const run = ui.run, tbl = $('data-table'); tbl.textContent = '';
+    const head = el('tr'); head.appendChild(el('th', null, '世代')); for (const c of COLS) head.appendChild(el('th', null, c[1]));
+    const thead = el('thead'); thead.appendChild(head); tbl.appendChild(thead);
+    const tb = el('tbody'), n = run.gen, rows = Math.min(n + 1, 21);
+    for (let q = 0; q < rows; q++) {
+      const g = rows === 1 ? 0 : Math.round(q * n / (rows - 1));
+      const tr = el('tr'); tr.appendChild(el('td', null, String(g)));
+      for (const c of COLS) tr.appendChild(el('td', null, c[2](run.hist[c[0]][g])));
+      tb.appendChild(tr);
+    }
+    tbl.appendChild(tb);
+  }
+  function saveCSV() {
+    const run = ui.run, lines = ['generation,' + COLS.map((c) => c[0]).join(',')];
+    for (let g = 0; g <= run.gen; g++) lines.push(g + ',' + COLS.map((c) => run.hist[c[0]][g]).join(','));
+    const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `lewis_ga_seed${run.cfg.seed}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  /* ---------- 全体の更新とメインループ ---------- */
+  function refresh() {
+    const v = getView(), run = ui.run;
+    updateTiles(v);
+    updateHeat(v.mt);
+    const sl = $('rng-view'); sl.max = run.gen; sl.value = v.g; $('out-view').textContent = v.g;
+    for (const ch of charts) ch.draw();
+    updateDataTable();
+    ui.redraw = true;
+  }
+  let lastTs = 0;
+  function frame(ts) {
+    const dt = Math.min(0.1, lastTs ? (ts - lastTs) / 1000 : 0);
+    lastTs = ts;
+    const run = ui.run;
+    if (ui.learning) {
+      let steps = 0;
+      if (ui.speed === 'max') {
+        const t0 = performance.now();
+        while (run.gen < ui.maxGen && performance.now() - t0 < 10) { run.step(); steps++; }
+      } else {
+        ui.acc += ui.speed * dt;
+        while (ui.acc >= 1 && run.gen < ui.maxGen) { run.step(); ui.acc -= 1; steps++; }
+      }
+      if (steps) ui.dirty = true;
+      if (run.gen >= ui.maxGen) setLearning(false);
+    }
+    if (ui.dirty) { ui.dirty = false; refresh(); }
+    updateDemo(dt);
+    if (ui.demoOn || ui.redraw) { drawField(); drawStory(); ui.redraw = false; }
+    requestAnimationFrame(frame);
+  }
+
+  readTheme();
+  bindControls(); bindHeat(); bindField(); buildCharts();
+  reset(); syncControls();
+  requestAnimationFrame(frame);
+
+  // 動作確認用（コンソールや自動テストから使う）
+  window.__app = { ui, demo, reset, setLearning, getView };
+})();
+</script>
+</body>
+</html>
