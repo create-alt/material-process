@@ -80,6 +80,7 @@ header.top { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 1
 header.top h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.01em; }
 header.top p { color: var(--ink-2); font-size: 13px; max-width: 78em; margin-top: 4px; }
 header.top .spacer { flex: 1; }
+.top-actions { display: flex; gap: 8px; flex: none; }
 
 .btn {
   border: 1px solid var(--border); background: var(--surface); border-radius: 8px;
@@ -217,6 +218,181 @@ details[open] summary { margin-bottom: 8px; }
   .tile.diag { grid-column: 1 / -1; }
   header.top { flex-wrap: wrap; }
 }
+
+/* ---------- チュートリアル（スライド形式の解説ポップアップ） ---------- */
+html:has(dialog.tut[open]) { overflow: hidden; }
+dialog.tut {
+  padding: 0; border: 1px solid var(--border); border-radius: 14px;
+  background: var(--surface); color: var(--ink);
+  width: min(1000px, calc(100vw - 24px)); height: min(760px, calc(100vh - 24px)); height: min(760px, calc(100dvh - 24px));
+  max-width: none; max-height: none; overflow: hidden;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.32);
+}
+dialog.tut::backdrop { background: rgba(0, 0, 0, 0.52); }
+.tut-frame { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+.tut-head { display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 14px; border-bottom: 1px solid var(--grid); }
+.tut-chapters { display: flex; gap: 2px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: thin; }
+.tut-chapters button {
+  border: 0; background: none; padding: 5px 11px; border-radius: 999px; cursor: pointer;
+  font-size: 12.5px; color: var(--ink-2); white-space: nowrap;
+}
+.tut-chapters button:hover { background: var(--surface-2); }
+.tut-chapters button[aria-current="true"] { background: var(--surface-2); color: var(--ink); font-weight: 700; }
+.tut-body { overflow-y: auto; padding: 22px 30px 20px; font-size: 14.5px; line-height: 1.75; outline: none; }
+.tut-kicker { font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 2px; }
+.tut-slide > h2 { font-size: 22px; line-height: 1.35; font-weight: 700; margin-bottom: 12px; }
+.tut-slide h3 { font-size: 14px; font-weight: 700; margin: 14px 0 3px; }
+.tut-slide h3:first-child { margin-top: 0; }
+.tut-slide p { margin: 0 0 9px; }
+.tut-slide ul, .tut-slide ol { margin: 0 0 9px; padding-left: 1.45em; }
+.tut-slide li { margin: 3px 0; }
+.tut-slide li::marker { color: var(--ink-2); }
+.tut-lead { font-size: 15.5px; }
+.tut-small { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+.tut-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.tut-cols.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tut-cols.stretch { align-items: stretch; }
+.tut-fig { background: var(--surface-2); border-radius: 10px; padding: 14px 16px; }
+.tut-fig > :last-child { margin-bottom: 0; }
+.tut-cap { font-size: 12.5px; color: var(--ink-2); font-weight: 600; margin-bottom: 6px; }
+.tut-note { border-left: 3px solid var(--accent); background: var(--surface-2); padding: 9px 13px; border-radius: 0 8px 8px 0; margin: 12px 0 4px; font-size: 13.5px; line-height: 1.7; }
+.tut-note > :last-child { margin-bottom: 0; }
+.tut-foot { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--grid); }
+.tut-progress { flex: 1; height: 4px; border-radius: 2px; background: var(--grid); overflow: hidden; min-width: 40px; }
+.tut-progress i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width 0.2s; }
+.tut-count { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tut-foot .btn { min-width: 92px; }
+.tut-chapters button:focus-visible, .tut-toc button:focus-visible, .tut-jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* 記号と餌場 */
+.sg { display: inline-flex; vertical-align: -3px; }
+.sg svg { display: block; }
+.site {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; flex: none;
+  border: 1.5px solid var(--axis); background: var(--surface); font-size: 13px; font-weight: 600; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.site.sm { width: 22px; height: 22px; font-size: 12px; vertical-align: -5px; }
+.site.food { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.site.pick { border-color: var(--good); box-shadow: 0 0 0 2px var(--good); }
+.site.miss { border-color: var(--critical); box-shadow: 0 0 0 2px var(--critical); }
+.sites { display: flex; gap: 8px; justify-content: center; }
+.ok { color: var(--good-ink); font-weight: 700; }
+.ng { color: var(--critical); font-weight: 700; }
+
+/* 役割と手順の図 */
+.tut-roles { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: stretch; margin: 12px 0; }
+.tut-role { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; }
+.tut-role b { display: block; font-size: 15px; }
+.tut-role ul { margin: 6px 0 0; padding-left: 1.3em; font-size: 13.5px; }
+.tut-via { display: grid; place-items: center; align-content: center; gap: 4px; font-size: 12.5px; color: var(--ink-2); text-align: center; }
+.tut-via .arrow { font-size: 22px; line-height: 1; color: var(--ink-2); }
+.tut-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0; counter-reset: flow; }
+.tut-step { background: var(--surface-2); border-radius: 10px; padding: 12px 12px 10px; text-align: center; display: grid; gap: 8px; align-content: start; }
+.tut-step b { font-size: 13.5px; }
+.tut-step b::before { counter-increment: flow; content: counter(flow); display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; margin-right: 6px; }
+.tut-step small { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+.tut-step .big { min-height: 34px; display: grid; place-items: center; }
+.tut-steps { list-style: none; padding: 0 !important; counter-reset: st; }
+.tut-steps li { position: relative; padding-left: 32px; margin: 8px 0; }
+.tut-steps li::before { counter-increment: st; content: counter(st); position: absolute; left: 0; top: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 700; display: grid; place-items: center; line-height: 1; }
+.tut-steps b { font-weight: 700; }
+
+/* 表 */
+.tut-code { border-collapse: separate; border-spacing: 4px 3px; margin: 2px 0 6px; }
+.tut-code th { font-size: 12.5px; font-weight: 500; color: var(--ink-2); text-align: left; padding-right: 8px; white-space: nowrap; }
+.tut-code td { width: 34px; height: 32px; text-align: center; background: var(--surface); border-radius: 6px; box-shadow: inset 0 0 0 1px var(--grid); }
+.tut-code td.mut { box-shadow: inset 0 0 0 2px var(--ink); }
+.tut-code td.p2 { background: var(--grid); background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
+.tut-table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.6; }
+.tut-table th, .tut-table td { padding: 6px 8px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: top; }
+.tut-table thead th { color: var(--ink-2); font-weight: 500; font-size: 12.5px; white-space: nowrap; }
+.tut-table td.num, .tut-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tut-table td.c, .tut-table th.c { text-align: center; vertical-align: middle; }
+.tut-table tbody th { font-weight: 600; white-space: nowrap; }
+.tut-jump { border: 0; background: none; padding: 0; cursor: pointer; color: var(--accent); font-weight: 600; text-align: left; }
+.tut-jump:hover { text-decoration: underline; }
+
+/* 個体の四角（画面の「個体の一覧」と同じ描き方） */
+.blk { display: inline-grid; grid-template-columns: repeat(var(--n, 4), 26px); background: var(--surface); border-radius: 4px; padding: 2px; box-shadow: inset 0 0 0 1px var(--grid); vertical-align: middle; }
+.blk > span { height: 26px; display: grid; place-items: center; }
+.blk > span.r2 { border-top: 1px solid var(--grid); }
+.blk .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--axis); }
+.blk .stripes { display: flex; gap: 1px; height: 16px; width: 20px; }
+.blk .stripes i { flex: 1; }
+.tut-blocks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 10px 0; }
+.tut-blocks > div { background: var(--surface-2); border-radius: 10px; padding: 12px; text-align: center; }
+.tut-blocks b { display: block; font-size: 13.5px; margin-top: 8px; }
+.tut-blocks small { display: block; font-size: 12.5px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+.tut-blkrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.tut-blklabels { font-size: 12.5px; color: var(--ink-2); line-height: 28px; }
+
+/* 画面の構成図 */
+.tut-screen { display: grid; grid-template-columns: 1fr 2.1fr 1.4fr; gap: 5px; font-size: 12px; }
+.tut-screen div { background: var(--surface); border-radius: 6px; box-shadow: inset 0 0 0 1px var(--grid); padding: 6px 8px; min-height: 30px; display: flex; align-items: center; gap: 6px; line-height: 1.35; }
+.tut-screen .wide { grid-column: 1 / -1; }
+.tut-screen .tall { min-height: 74px; }
+.tut-screen .mid { grid-column: 2; }
+.num-badge { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 700; flex: none; line-height: 1; }
+.tut-legend { list-style: none; padding: 0 !important; }
+.tut-legend li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; margin: 6px 0; }
+.tut-legend .num-badge { margin-top: 3px; }
+.tut-diags { list-style: none; padding: 0 !important; display: grid; gap: 8px; }
+.tut-diags li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; margin: 0; }
+.tut-diags .diag-icon { margin-top: 2px; }
+
+/* 目次 */
+.tut-toc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.tut-toc button { text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 10px 12px; cursor: pointer; display: grid; gap: 1px; }
+.tut-toc button:hover { background: var(--surface-2); }
+.tut-toc b { font-size: 14.5px; }
+.tut-toc span { font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.tut-toc small { font-size: 12px; color: var(--ink-2); }
+
+/* 条件のスライド */
+.tut-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 14px; align-items: center; }
+.tut-chips > span { font-size: 12.5px; color: var(--ink-2); }
+.tut-chips > b { font-size: 12.5px; font-weight: 600; background: var(--surface-2); border-radius: 999px; padding: 2px 10px; }
+.tut-bar { display: flex; gap: 2px; height: 12px; margin: 4px 0 8px; }
+.tut-bar i { display: block; height: 12px; border-radius: 4px; min-width: 3px; }
+.tut-keys { list-style: none; padding: 0 !important; margin: 0 0 10px !important; font-size: 13px; }
+.tut-keys li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin: 2px 0; }
+.tut-keys i { width: 10px; height: 10px; border-radius: 3px; display: block; }
+.tut-keys b { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.tut-stats { display: grid; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--grid); }
+.tut-stats div { display: grid; gap: 0; }
+.tut-stats dt { font-size: 12.5px; color: var(--ink-2); }
+.tut-stats dd { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.tut-stats dd small { font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+.tut-try { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--grid); }
+.tut-try .btn { white-space: normal; text-align: left; }
+.tut-try .hint { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+.tut-side .tut-try { border-top: 0; padding-top: 0; margin-top: 12px; gap: 6px; }
+.tut-points { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--grid); }
+.tut-points ul { margin-bottom: 0; }
+.tut-ex { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.tut-ex .arrow { color: var(--ink-2); }
+.tut-timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 2px; }
+.tut-timeline div { background: var(--surface); border-radius: 8px; box-shadow: inset 0 0 0 1px var(--grid); padding: 6px 8px; text-align: center; }
+.tut-timeline span { display: block; font-size: 12px; color: var(--ink-2); }
+.tut-timeline b { font-size: 18px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+  dialog.tut { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; border: 0; }
+  .tut-body { padding: 16px 16px 14px; font-size: 14px; }
+  .tut-slide > h2 { font-size: 19px; }
+  .tut-cols, .tut-cols.even { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .tut-roles { grid-template-columns: minmax(0, 1fr); }
+  .tut-via .arrow { transform: rotate(90deg); }
+  .tut-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tut-blocks { grid-template-columns: minmax(0, 1fr); }
+  .tut-toc { grid-template-columns: minmax(0, 1fr); }
+  .tut-foot { gap: 8px; padding: 8px 10px; }
+  .tut-foot .btn { min-width: 0; }
+  .tut-table { font-size: 13px; }
+  .tut-table tbody th, .tut-table thead th { white-space: normal; }
+  .tut-table th, .tut-table td { padding: 6px 5px; }
+}
 </style>
 </head>
 <body>
@@ -229,7 +405,10 @@ details[open] summary { margin-bottom: 8px; }
        最初はでたらめな合図が、遺伝的アルゴリズムで世代を重ねるうちに集団の共通の符号になっていく様子を観察できます。</p>
   </div>
   <div class="spacer"></div>
-  <button class="btn small" id="btn-theme" type="button" aria-label="配色を切り替える">配色: 自動</button>
+  <div class="top-actions">
+    <button class="btn primary small" id="btn-tut" type="button" aria-haspopup="dialog">チュートリアル</button>
+    <button class="btn small" id="btn-theme" type="button" aria-label="配色を切り替える">配色: 自動</button>
+  </div>
 </header>
 
 <section class="tiles" aria-label="現在の状態">
@@ -395,6 +574,631 @@ details[open] summary { margin-bottom: 8px; }
 
 <div class="tip" id="tip" hidden></div>
 </div>
+
+<!-- ===== チュートリアル（スライド形式の解説ポップアップ） ===== -->
+<dialog class="tut" id="tut" aria-label="チュートリアル">
+  <div class="tut-frame">
+    <div class="tut-head">
+      <nav class="tut-chapters" id="tut-chapters" aria-label="チュートリアルの章"></nav>
+      <button class="btn small" id="tut-close" type="button">✕ 閉じる</button>
+    </div>
+
+    <div class="tut-body" id="tut-body" tabindex="-1">
+
+      <!-- ---------- はじめに ---------- -->
+      <section class="tut-slide" data-ch="intro">
+        <h2>合図は、どうやって生まれるのか</h2>
+        <p class="tut-lead">このシミュレータでは、でたらめな信号を送り合っている集団が、世代を重ねるうちに「この餌場ならこの信号」という共通の決まりを持つようになる様子を観察できます。</p>
+        <p>決まりを教える先生はいません。個体が生きている間に学習することもありません。成績のよい個体が子を多く残す、という遺伝的アルゴリズムの世代交代だけで、決まりができ上がります。</p>
+        <h3>このチュートリアルの内容</h3>
+        <div class="tut-toc">
+          <button type="button" data-goto="task"><b>1. タスク</b><span>何を解こうとしているのか</span><small data-count="task"></small></button>
+          <button type="button" data-goto="ga"><b>2. 学習の仕組み</b><span>遺伝的アルゴリズムは何をしているのか</span><small data-count="ga"></small></button>
+          <button type="button" data-goto="screen"><b>3. 画面の見方</b><span>どこを見れば何がわかるのか</span><small data-count="screen"></small></button>
+          <button type="button" data-goto="conds"><b>4. 10 の実験条件</b><span>それぞれ何を変えて、何を確かめるのか</span><small data-count="conds"></small></button>
+        </div>
+        <p class="tut-small">「次へ」「前へ」のボタンか、キーボードの ← → で進みます。右上の「閉じる」か Esc キーでいつでも閉じられます。閉じたあとは、画面右上の「チュートリアル」ボタンからまた開けます。</p>
+      </section>
+
+      <!-- ---------- 1. タスク ---------- -->
+      <section class="tut-slide" data-ch="task" hidden>
+        <h2>場面: 餌の場所を知る者と、取りに行く者</h2>
+        <p>餌場が 4 か所あり、毎回そのうち 1 か所にだけ餌があります。登場するのは 2 人です。</p>
+        <div class="tut-roles">
+          <div class="tut-role">
+            <b>送信者</b>
+            <ul>
+              <li>餌がどこにあるかを<strong>見られます</strong>。</li>
+              <li>自分では取りに行けません。</li>
+              <li>できるのは、信号を 1 つ出すことだけです。</li>
+            </ul>
+          </div>
+          <div class="tut-via"><span>信号</span><span class="arrow" aria-hidden="true">→</span></div>
+          <div class="tut-role">
+            <b>受信者</b>
+            <ul>
+              <li>餌を<strong>取りに行けます</strong>。</li>
+              <li>餌がどこにあるかは見えません。</li>
+              <li>見えるのは、送信者が出した信号だけです。</li>
+            </ul>
+          </div>
+        </div>
+        <p>知っている者は動けず、動ける者は知りません。だから、餌を一度で見つけるには、信号で場所を伝えるしかありません。</p>
+        <p>たとえば、巣に戻ったミツバチが、餌場を見ていない仲間にその場所を伝える場面を思い浮かべてください。</p>
+        <div class="tut-note">2 人の利害は一致しています。受信者が餌を見つければ、2 人とも「成功」です。相手をだます理由はありません。</div>
+      </section>
+
+      <section class="tut-slide" data-ch="task" hidden>
+        <h2>1 回のやりとり</h2>
+        <p>1 回のやりとりは、次の 4 つの手順で進みます。</p>
+        <div class="tut-flow">
+          <div class="tut-step">
+            <b>餌が置かれる</b>
+            <div class="sites"><span class="site">1</span><span class="site">2</span><span class="site food">3</span><span class="site">4</span></div>
+            <small>4 か所のうち 1 か所が、同じ確率で選ばれます。見えるのは送信者だけです。</small>
+          </div>
+          <div class="tut-step">
+            <b>信号を 1 つ出す</b>
+            <div class="big"><i class="sg" data-k="2" data-size="30"></i></div>
+            <small>送信者は 4 種類の信号（<i class="sg" data-k="0"></i> <i class="sg" data-k="1"></i> <i class="sg" data-k="2"></i> <i class="sg" data-k="3"></i>）から 1 つだけ出します。</small>
+          </div>
+          <div class="tut-step">
+            <b>行き先を選ぶ</b>
+            <div class="sites"><span class="site">1</span><span class="site">2</span><span class="site pick">3</span><span class="site">4</span></div>
+            <small>受信者は、届いた信号だけを手がかりに 1 か所を選びます。</small>
+          </div>
+          <div class="tut-step">
+            <b>答え合わせ</b>
+            <div class="big"><span class="ok">✓ 成功</span></div>
+            <small>行き先が餌のある場所と同じなら成功、違えば失敗です。</small>
+          </div>
+        </div>
+        <div class="tut-cols even stretch">
+          <div class="tut-fig">
+            <div class="tut-cap">成功する場合</div>
+            <p>送信者は「餌場 3 なら <i class="sg" data-k="2"></i>」、受信者は「<i class="sg" data-k="2"></i> なら餌場 3」と決めている。</p>
+            <div class="tut-ex"><span class="site sm food">3</span><span class="arrow" aria-hidden="true">→</span><i class="sg" data-k="2" data-size="20"></i><span class="arrow" aria-hidden="true">→</span><span class="site sm pick">3</span><span class="ok">✓</span></div>
+          </div>
+          <div class="tut-fig">
+            <div class="tut-cap">失敗する場合</div>
+            <p>送信者は同じでも、受信者が「<i class="sg" data-k="2"></i> なら餌場 1」と決めている。</p>
+            <div class="tut-ex"><span class="site sm food">3</span><span class="arrow" aria-hidden="true">→</span><i class="sg" data-k="2" data-size="20"></i><span class="arrow" aria-hidden="true">→</span><span class="site sm miss">1</span><span class="ng">✗</span></div>
+          </div>
+        </div>
+        <p style="margin-top:12px">言葉も身ぶりも使えません。伝える手段は、4 種類の記号のうちの 1 つだけです。同じ信号でも、受け取り方が違えば失敗します。</p>
+        <p>画面の「やりとりの実演」は、この 4 つの手順を 1 組ずつ再生しています。</p>
+      </section>
+
+      <section class="tut-slide" data-ch="task" hidden>
+        <h2>信号には、はじめから決まった意味はありません</h2>
+        <p><i class="sg" data-k="0"></i> が「餌場 1」を表す、という決まりはどこにもありません。信号はただの記号です。送信者の「この餌場ならこの信号を出す」という使い方と、受信者の「この信号ならこの餌場へ行く」という受け取り方が<strong>かみ合ったとき</strong>に、はじめて信号が意味を持ちます。このかみ合った対応を「符号」と呼びます。</p>
+        <div class="tut-cols even">
+          <div class="tut-fig">
+            <div class="tut-cap">符号 A（成功率 100%）</div>
+            <table class="tut-code">
+              <tr><th>餌場</th><td><span class="site sm">1</span></td><td><span class="site sm">2</span></td><td><span class="site sm">3</span></td><td><span class="site sm">4</span></td></tr>
+              <tr><th>信号</th><td><i class="sg" data-k="0"></i></td><td><i class="sg" data-k="1"></i></td><td><i class="sg" data-k="2"></i></td><td><i class="sg" data-k="3"></i></td></tr>
+            </table>
+          </div>
+          <div class="tut-fig">
+            <div class="tut-cap">符号 B（これも成功率 100%）</div>
+            <table class="tut-code">
+              <tr><th>餌場</th><td><span class="site sm">1</span></td><td><span class="site sm">2</span></td><td><span class="site sm">3</span></td><td><span class="site sm">4</span></td></tr>
+              <tr><th>信号</th><td><i class="sg" data-k="3"></i></td><td><i class="sg" data-k="0"></i></td><td><i class="sg" data-k="1"></i></td><td><i class="sg" data-k="2"></i></td></tr>
+            </table>
+          </div>
+        </div>
+        <ul style="margin-top:12px">
+          <li>符号は 1 通りではありません。餌場 4 か所・信号 4 種類なら 4 × 3 × 2 × 1 = 24 通りあり、どれを使っても同じように 100% 成功します。</li>
+          <li>送信者が符号 A、受信者が符号 B を使うと、4 か所すべてで行き違い、成功率は 0% になります。大事なのは「どの符号か」ではなく、<strong>全員が同じ符号を使っているか</strong>です。</li>
+          <li>どの符号に落ち着くかは偶然で決まります。乱数 seed を変えると、別の符号ができます。</li>
+        </ul>
+        <p class="tut-small">このゲームは、哲学者 David Lewis が 1969 年の著書『Convention』で、言葉の意味のような「決まりごと」がどう成り立つのかを説明するために考えたものです。そのため Lewis 型シグナリングゲームと呼ばれます。</p>
+      </section>
+
+      <section class="tut-slide" data-ch="task" hidden>
+        <h2>何ができれば「解けた」と言えるのか</h2>
+        <p>信号が役に立たなければ、受信者は当てずっぽうで選ぶしかありません。成功率は 4 分の 1、つまり 25% です。これを<strong>偶然水準</strong>と呼びます。共通の符号ができれば、成功率は 100% になります。</p>
+        <table class="tut-table">
+          <thead><tr><th></th><th class="num">当てずっぽう</th><th class="num">共通の符号がある</th></tr></thead>
+          <tbody>
+            <tr><th>成功率（一度で餌場を当てる割合）</th><td class="num">25%</td><td class="num">100%</td></tr>
+            <tr><th>餌を見つけるまでの訪問回数</th><td class="num">平均 2.5 回</td><td class="num">1 回</td></tr>
+            <tr><th>信号が運ぶ情報量</th><td class="num">0 bit</td><td class="num">2 bit</td></tr>
+          </tbody>
+        </table>
+        <ul style="margin-top:12px">
+          <li><strong>訪問回数</strong>は、外れたら残りの餌場をでたらめな順に探す、と仮定した平均です。少ないほど、タスクを効率的に解けています。</li>
+          <li><strong>情報量</strong>は、信号を見ると餌の場所がどれだけ絞り込めるかを表します。4 か所から 1 か所を言い当てるには 2 bit（2 択 2 回分）が必要で、これが上限です。</li>
+        </ul>
+        <div class="tut-note">このシミュレータの問いは 1 つです。だれも決まりを教えないのに、集団は 25% から 100% へたどり着けるでしょうか。</div>
+      </section>
+
+      <!-- ---------- 2. 学習の仕組み ---------- -->
+      <section class="tut-slide" data-ch="ga" hidden>
+        <h2>個体が持っているのは、2 つの表だけ</h2>
+        <div class="tut-cols">
+          <div>
+            <p>集団は 100 個体からなります。どの個体も、送信者と受信者の両方の役をこなします。そのために 2 つの表を持っています。</p>
+            <ul>
+              <li><strong>送信表</strong>: 餌場ごとに、出す信号を 1 つ決めた表（4 マス）</li>
+              <li><strong>受信表</strong>: 信号ごとに、向かう餌場を 1 つ決めた表（4 マス）</li>
+            </ul>
+            <p>合わせて 8 マス。この 8 つの値が、その個体の<strong>遺伝子</strong>です。</p>
+            <p>最初の世代（第 0 世代）では、すべてのマスを乱数で埋めます。だから、最初は全員がでたらめです。</p>
+            <div class="tut-note">個体は、生きている間に表を書き換えません。表が変わるのは、次のスライドで説明する世代交代のときだけです。</div>
+          </div>
+          <div class="tut-fig">
+            <div class="tut-cap">ある個体の送信表（餌場 → 出す信号）</div>
+            <table class="tut-code">
+              <tr><th>餌場</th><td><span class="site sm">1</span></td><td><span class="site sm">2</span></td><td><span class="site sm">3</span></td><td><span class="site sm">4</span></td></tr>
+              <tr><th>信号</th><td><i class="sg" data-k="0"></i></td><td><i class="sg" data-k="2"></i></td><td><i class="sg" data-k="2"></i></td><td><i class="sg" data-k="1"></i></td></tr>
+            </table>
+            <div class="tut-cap" style="margin-top:10px">同じ個体の受信表（信号 → 行き先）</div>
+            <table class="tut-code">
+              <tr><th>信号</th><td><i class="sg" data-k="0"></i></td><td><i class="sg" data-k="1"></i></td><td><i class="sg" data-k="2"></i></td><td><i class="sg" data-k="3"></i></td></tr>
+              <tr><th>行き先</th><td><span class="site sm">3</span></td><td><span class="site sm">1</span></td><td><span class="site sm">2</span></td><td><span class="site sm">2</span></td></tr>
+            </table>
+            <p class="tut-small" style="margin-top:8px">乱数で作った例です。餌場 2 と 3 のどちらでも <i class="sg" data-k="2"></i> を出すので、この個体の信号では 2 と 3 を区別できません。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="ga" hidden>
+        <h2>成績のつけ方（適応度）</h2>
+        <div class="tut-cols">
+          <div>
+            <p>各個体は、自分以外の 99 個体すべてを相手に、送信者役と受信者役の両方でやりとりします。</p>
+            <ul>
+              <li><strong>送信者役の成績</strong>: 自分が信号を出したとき、相手が正しい餌場へ行けた割合</li>
+              <li><strong>受信者役の成績</strong>: 相手の信号を受けて、自分が正しい餌場へ行けた割合</li>
+              <li><strong>個体の成績（適応度）</strong>: この 2 つの平均</li>
+            </ul>
+            <p>つまり、成功は送信者と受信者の<strong>両方</strong>の成績になります。この「だれの成績にするか」は、あとで条件 2 として変えてみます。</p>
+            <p class="tut-small">表の中身は決まった値なので、4 か所すべての場合を数え上げて、成績を正確に計算しています。くじ引きによる誤差はありません。</p>
+          </div>
+          <div class="tut-fig">
+            <div class="tut-cap">例: A が送信者、B が受信者のとき</div>
+            <table class="tut-table">
+              <thead><tr><th class="c">餌の場所</th><th class="c">A が出す信号</th><th class="c">B の行き先</th><th class="c">結果</th></tr></thead>
+              <tbody>
+                <tr><td class="c"><span class="site sm">1</span></td><td class="c"><i class="sg" data-k="0"></i></td><td class="c"><span class="site sm">1</span></td><td class="c"><span class="ok">✓</span></td></tr>
+                <tr><td class="c"><span class="site sm">2</span></td><td class="c"><i class="sg" data-k="2"></i></td><td class="c"><span class="site sm">2</span></td><td class="c"><span class="ok">✓</span></td></tr>
+                <tr><td class="c"><span class="site sm">3</span></td><td class="c"><i class="sg" data-k="2"></i></td><td class="c"><span class="site sm">2</span></td><td class="c"><span class="ng">✗</span></td></tr>
+                <tr><td class="c"><span class="site sm">4</span></td><td class="c"><i class="sg" data-k="1"></i></td><td class="c"><span class="site sm">4</span></td><td class="c"><span class="ok">✓</span></td></tr>
+              </tbody>
+            </table>
+            <p style="margin-top:8px">4 か所のうち 3 か所で成功するので、この組の成功率は 75% です。</p>
+            <p class="tut-small">A は餌場 2 と 3 で同じ信号を出すので、B がどう受け取っても、どちらか一方は必ず外れます。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="ga" hidden>
+        <h2>世代交代: 選ぶ、混ぜる、書き換える</h2>
+        <div class="tut-cols">
+          <div>
+            <p>全員の成績をつけたら、次の世代の 100 個体を作ります。</p>
+            <ol class="tut-steps">
+              <li><b>選ぶ（トーナメント選択）</b><br>集団からでたらめに 3 個体を取り出し、成績がいちばんよい個体を親にします。成績のよい個体ほど、多くの子を残します。</li>
+              <li><b>混ぜる（一様交叉）</b><br>70% の確率で親をもう 1 個体選び、8 つのマスそれぞれを、どちらかの親から受け継ぎます。残りの 30% は、親 1 個体の写しです。</li>
+              <li><b>書き換える（突然変異）</b><br>マスごとに 2% の確率で、値を別の値に書き換えます。集団にまだない対応を作り出せるのは、この操作だけです。</li>
+              <li><b>残す（エリート保存）</b><br>成績が上位の 2 個体は、そのまま次の世代に残します。</li>
+            </ol>
+          </div>
+          <div class="tut-fig">
+            <div class="tut-cap">子の送信表ができるまで（受信表も同じ）</div>
+            <table class="tut-code">
+              <tr><th>親 1</th><td><i class="sg" data-k="0"></i></td><td><i class="sg" data-k="2"></i></td><td><i class="sg" data-k="2"></i></td><td><i class="sg" data-k="1"></i></td></tr>
+              <tr><th>親 2</th><td class="p2"><i class="sg" data-k="3"></i></td><td class="p2"><i class="sg" data-k="1"></i></td><td class="p2"><i class="sg" data-k="0"></i></td><td class="p2"><i class="sg" data-k="1"></i></td></tr>
+              <tr><th>交叉後</th><td><i class="sg" data-k="0"></i></td><td class="p2"><i class="sg" data-k="1"></i></td><td><i class="sg" data-k="2"></i></td><td class="p2"><i class="sg" data-k="1"></i></td></tr>
+              <tr><th>突然変異後</th><td><i class="sg" data-k="0"></i></td><td class="p2"><i class="sg" data-k="1"></i></td><td><i class="sg" data-k="2"></i></td><td class="mut"><i class="sg" data-k="3"></i></td></tr>
+            </table>
+            <p class="tut-small" style="margin-top:6px">色の付いたマスは親 2 から受け継いだ値、太い枠は突然変異で書き換わった値です。</p>
+            <p style="margin-top:10px">これを 1 回行うのが「1 世代」です。「1 世代だけ進める」ボタンは、この手順を 1 回だけ実行します。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="ga" hidden>
+        <h2>なぜ、共通の符号ができるのか</h2>
+        <p>だれも符号を設計していないのに符号ができるのは、小さな偏りが自分自身を強めていくからです。</p>
+        <ol class="tut-steps">
+          <li><b>たまたまの偏り</b><br>でたらめな集団でも、たとえば「餌場 1 のとき <i class="sg" data-k="0"></i> を出す個体」が、ほかより少しだけ多いことがあります。</li>
+          <li><b>受信者が合わせる</b><br>すると、「<i class="sg" data-k="0"></i> を受けたら餌場 1 へ行く」個体の成績が少しよくなり、子を多く残します。</li>
+          <li><b>送信者が合わせる</b><br>そういう受信者が増えると、「餌場 1 のとき <i class="sg" data-k="0"></i> を出す」個体の成績が、さらによくなります。</li>
+          <li><b>雪だるま式に広がる</b><br>2 と 3 が互いを強め合い、やがて全員が同じ対応を使うようになります。これが 4 か所すべてで起こると、完全な符号になります。</li>
+        </ol>
+        <div class="tut-fig" style="margin-top:12px">
+          <div class="tut-cap">基本条件の成功率（seed 1 の実測）</div>
+          <div class="tut-timeline">
+            <div><span>第 0 世代</span><b>25%</b></div>
+            <div><span>第 4 世代</span><b>62%</b></div>
+            <div><span>第 6 世代</span><b>82%</b></div>
+            <div><span>第 10 世代</span><b>95%</b></div>
+          </div>
+        </div>
+        <div class="tut-note">この仕組みが働くには、いくつかの前提があります。それを 1 つずつ外したり変えたりしてみるのが、第 4 部の 10 の条件です。</div>
+      </section>
+
+      <!-- ---------- 3. 画面の見方 ---------- -->
+      <section class="tut-slide" data-ch="screen" hidden>
+        <h2>画面の構成</h2>
+        <div class="tut-cols even">
+          <div class="tut-fig">
+            <div class="tut-cap">画面の配置（広い画面の場合）</div>
+            <div class="tut-screen" aria-hidden="true">
+              <div class="wide"><span class="num-badge">1</span>いまの状態（数値）</div>
+              <div class="wide"><span class="num-badge">2</span>実験条件を選ぶ</div>
+              <div class="tall"><span class="num-badge">3</span>学習と設定</div>
+              <div class="tall"><span class="num-badge">4</span>やりとりの実演と個体の一覧</div>
+              <div class="tall" style="grid-row: span 2"><span class="num-badge">6</span>推移のグラフ</div>
+              <div class="mid"><span class="num-badge">5</span>集団の辞書</div>
+            </div>
+            <p class="tut-small" style="margin-top:10px">狭い画面では、同じ部品が縦に並びます。</p>
+          </div>
+          <div>
+            <ol class="tut-legend">
+              <li><span class="num-badge">1</span><span><strong>いまの状態</strong>: 表示中の世代の成功率、訪問回数、情報量、伝わる餌場の数、集団の状態の診断</span></li>
+              <li><span class="num-badge">2</span><span><strong>実験条件を選ぶ</strong>: 第 4 部で説明する 10 の条件。選ぶと第 0 世代からやり直します</span></li>
+              <li><span class="num-badge">3</span><span><strong>学習と設定</strong>: 学習の開始・停止、1 世代だけ進める、リセット。その下に細かい設定</span></li>
+              <li><span class="num-badge">4</span><span><strong>やりとりの実演と個体の一覧</strong>: 1 組のやりとりの再生と、全個体の表</span></li>
+              <li><span class="num-badge">5</span><span><strong>集団の辞書</strong>: どの対応を、何 % の個体が使っているか</span></li>
+              <li><span class="num-badge">6</span><span><strong>推移のグラフ</strong>: 成功率、情報量、個体間の違いが世代とともにどう変わったか</span></li>
+            </ol>
+          </div>
+        </div>
+        <div class="tut-note">学習と可視化は別々に動かせます。学習を止めたまま実演を眺めることも、「表示する世代」のスライダーやグラフのクリックで過去の世代に戻ることもできます。</div>
+      </section>
+
+      <section class="tut-slide" data-ch="screen" hidden>
+        <h2>個体の一覧の読み方</h2>
+        <p>画面中央に並ぶ四角は、1 つが 1 個体です。2 つの表を、上下 2 段に描いています。</p>
+        <ul>
+          <li><strong>上の段</strong>は送信表です。左から順に、餌場 1・2・3・4 のときに出す信号です。</li>
+          <li><strong>下の段</strong>は受信表を餌場ごとに並べ直したものです。左から順に、餌場 1・2・3・4 へ向かわせる信号です。同じ餌場へ向かう信号が 2 つ以上あれば縞、1 つもなければ小さな点になります。</li>
+        </ul>
+        <div class="tut-blocks">
+          <div><span class="blk" data-s="0,2,2,1" data-r="2,0,1,1"></span><b>でたらめな個体</b><small>上下の段がそろっていません。自分の出した信号を、自分でも正しく受け取れません。</small></div>
+          <div><span class="blk" data-s="0,1,2,2" data-r="0,1,2,2"></span><b>一部が潰れた個体</b><small>餌場 3 と 4 で同じ信号を出します。餌場 4 へ向かわせる信号がありません（点）。</small></div>
+          <div><span class="blk" data-s="0,1,2,3" data-r="0,1,2,3"></span><b>完全な符号の個体</b><small>上下の段が同じ並びで、4 つの信号をすべて使い分けています。</small></div>
+        </div>
+        <ul>
+          <li>全員が同じ並びになっていれば、集団に共通の符号ができています。</li>
+          <li>第 0 世代はばらばらの模様で、学習が進むと一面が同じ模様にそろっていきます。</li>
+          <li>黒い枠と「送信」「受信」の札が付いた 2 個体が、いま上の「やりとりの実演」で取り上げている 1 組です。</li>
+        </ul>
+      </section>
+
+      <section class="tut-slide" data-ch="screen" hidden>
+        <h2>数値とグラフの読み方</h2>
+        <table class="tut-table">
+          <thead><tr><th>指標</th><th>意味</th><th>読み方</th></tr></thead>
+          <tbody>
+            <tr><th>成功率</th><td>受信者が一度で餌場を当てた割合</td><td>25% なら当てずっぽう、100% なら完全に伝わっている</td></tr>
+            <tr><th>信号を攪乱した場合</th><td>届く信号をでたらめに差し替えたときの成功率（対照）</td><td>成功率との差が、信号のおかげで増えた分</td></tr>
+            <tr><th>訪問回数</th><td>餌を見つけるまでに訪ねる餌場の数の平均</td><td>2.5 回から 1 回に近づくほど効率的</td></tr>
+            <tr><th>I(餌場; 信号)</th><td>信号が餌の場所について運ぶ情報量</td><td>0 bit から、上限の 2 bit へ</td></tr>
+            <tr><th>I(餌場; 行き先)</th><td>受信者の行き先まで届いた情報量</td><td>送信側が規則的でも、受信側とかみ合わなければ低い</td></tr>
+            <tr><th>H(信号 | 餌場)</th><td>同じ餌場に対する、個体ごとの信号のばらつき</td><td>0 に近いほど、全員が同じ信号を出している</td></tr>
+            <tr><th>個体間の違い</th><td>2 個体の表で、値が食い違うマスの割合</td><td>0 に近いほど、集団がそろっている</td></tr>
+          </tbody>
+        </table>
+        <div class="tut-note">「信号が規則的になること」は情報量とばらつきの線で、「タスクが解けること」は成功率の線で、別々に確かめられます。グラフにマウスを重ねると、その世代の値が出ます。</div>
+      </section>
+
+      <section class="tut-slide" data-ch="screen" hidden>
+        <h2>集団がたどり着く状態</h2>
+        <p>画面上段の「集団の状態」には、表示中の世代の集団を次の 6 つに分類した結果が出ます。</p>
+        <ul class="tut-diags">
+          <li><span class="diag-icon" data-key="full">✓</span><span><strong>完全な符号</strong><br>すべての餌場が伝わり、成功率が 90% 以上です。</span></li>
+          <li><span class="diag-icon" data-key="partial">!</span><span><strong>partial pooling（一部しか伝わらない）</strong><br>複数の餌場が同じ信号に潰れています。たとえば餌場 3 と 4 がどちらも <i class="sg" data-k="2"></i> だと、受信者は 3 と 4 を区別できず、成功率は 75% で頭打ちになります。</span></li>
+          <li><span class="diag-icon" data-key="noisy">!</span><span><strong>符号は合意済みだが、乱れで成功率が下がっている</strong><br>符号はできていますが、突然変異や聞き誤りが多く、成功率が 90% に届きません。</span></li>
+          <li><span class="diag-icon" data-key="dialect">!</span><span><strong>方言が共存</strong><br>近くの相手とは通じますが、集団全体では通じにくい状態です。地域ごとに別の符号ができています（格子の条件で起こります）。</span></li>
+          <li><span class="diag-icon" data-key="none">–</span><span><strong>通信なし</strong><br>成功率が偶然水準とほとんど変わりません。</span></li>
+          <li><span class="diag-icon" data-key="forming">…</span><span><strong>合意ができていない</strong><br>上のどれでもありません。符号ができていく途中か、不安定な状態です。</span></li>
+        </ul>
+      </section>
+
+      <!-- ---------- 4. 10 の実験条件 ---------- -->
+      <section class="tut-slide" data-ch="conds" hidden>
+        <h2>10 の条件の全体像</h2>
+        <p>「基本」を基準にして、そこから 1 つか 2 つの設定だけを変えた条件を用意しています。変えた設定の影響だけを取り出して比べるためです。条件の名前を押すと、その説明に移ります。</p>
+        <table class="tut-table">
+          <thead><tr><th>条件</th><th>基本から変えるところ</th><th>確かめること</th></tr></thead>
+          <tbody>
+            <tr><td><button type="button" class="tut-jump" data-goto-preset="base">1. 基本</button></td><td>（基準）</td><td>両方に加点すれば、符号はできるか</td></tr>
+            <tr><td><button type="button" class="tut-jump" data-goto-preset="recv">2. 受信者だけに加点</button></td><td>加点の方式</td><td>送信者に得がなくても、符号はできるか</td></tr>
+            <tr><td><button type="button" class="tut-jump" data-goto-preset="blocked">3. 通信を遮断（対照）</button></td><td>通信路</td><td>成功率の上昇は、本当に信号のおかげか</td></tr>
+            <tr><td><button type="button" class="tut-jump" data-goto-preset="mut0">4. 突然変異なし</button></td><td>突然変異率</td><td>突然変異は何の役に立っているか</td></tr>
+            <tr><td><button type="button" class="tut-jump" data-goto-preset="small">5. 16 個体 × 8 世代</button></td><td>集団サイズと世代数</td><td>小さく短い学習で足りるか</td></tr>
+            <tr><td><button type="button" class="tut-jump" data-goto-preset="fewsig">6. 信号が 1 種類足りない</button></td><td>信号の種類</td><td>信号が足りないと、どこまで伝えられるか</td></tr>
+            <tr><td><button type="button" class="tut-jump" data-goto-preset="noise">7. 聞き誤り 10%</button></td><td>聞き誤り率</td><td>信号が途中で乱れても、符号はできるか</td></tr>
+            <tr><td><button type="button" class="tut-jump" data-goto-preset="grid">8. 格子（近傍とだけやりとり）</button></td><td>相手の選び方と集団サイズ</td><td>相手が近所に限られると、何が変わるか</td></tr>
+            <tr><td><button type="button" class="tut-jump" data-goto-preset="gridrecv">9. 格子 + 受信者だけに加点</button></td><td>相手の選び方と加点の方式</td><td>条件 2 の失敗は、近所づきあいで変わるか</td></tr>
+            <tr><td><button type="button" class="tut-jump" data-goto-preset="hard">10. 餌場 8 か所</button></td><td>餌場の数と信号の種類</td><td>伝える内容が増えても、符号はできるか</td></tr>
+          </tbody>
+        </table>
+        <p class="tut-small" style="margin-top:10px">各条件の「100 回の実測」は、乱数 seed を 1 から 100 まで変えて 300 世代（条件 5 だけ 8 世代）学習させ、最終世代の状態を数えた結果です。成功率は最後の 10 世代の平均です。</p>
+      </section>
+
+      <section class="tut-slide" data-ch="conds" data-preset="base" hidden>
+        <h2>条件 1: 基本</h2>
+        <div class="tut-chips"></div>
+        <div class="tut-cols">
+          <div>
+            <h3>確かめること</h3>
+            <p>成功を送信者と受信者の両方に加点し、集団の全員とやりとりする、いちばん素直な設定です。ほかの 9 条件は、ここから 1 つか 2 つの設定を変えたものです。まずここで、符号が本当にできることを確かめます。</p>
+            <h3>何が起こるか</h3>
+            <p>成功率は数世代のうちに急に上がり、10 世代前後で 95% に達します。その後は 96% 前後で安定します。100% にならないのは、毎世代の突然変異で、符号の一部が崩れた個体が生まれ続けるからです。</p>
+          </div>
+          <div class="tut-side">
+            <div class="tut-fig tut-result"></div>
+            <div class="tut-try"></div>
+          </div>
+        </div>
+        <div class="tut-points">
+          <h3>見どころ</h3>
+          <ul>
+            <li>個体の一覧が、ばらばらの模様から一面同じ模様にそろっていきます。</li>
+            <li>情報量のグラフで、I(餌場; 信号) が上がり、H(信号 | 餌場) が下がります。</li>
+            <li>「信号を攪乱した場合」の線は 25% のまま動きません。</li>
+            <li>seed を変えると、でき上がる符号（どの餌場にどの信号か）が変わります。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="conds" data-preset="recv" hidden>
+        <h2>条件 2: 受信者だけに加点</h2>
+        <div class="tut-chips"></div>
+        <div class="tut-cols">
+          <div>
+            <h3>確かめること</h3>
+            <p>餌を見つけたとき、成績が上がるのが受信者だけだったらどうなるでしょうか。送信者は、相手が成功しても失敗しても成績が変わりません。</p>
+            <h3>何が起こるか</h3>
+            <p>送信者にとっては、どの信号を出しても同じです。そのため送信表には選択がかからず、ばらついたままになります。受信者は信号を読み取ろうとしますが、読み取るべき規則が送信側にできないので、成功率はほとんど上がりません。</p>
+            <p>相手のためになる信号は、出す側に見返りがなければ育たない。これは通信の進化の研究で知られている結果と同じ向きです。</p>
+          </div>
+          <div class="tut-side">
+            <div class="tut-fig tut-result"></div>
+            <div class="tut-try"></div>
+          </div>
+        </div>
+        <div class="tut-points">
+          <h3>見どころ</h3>
+          <ul>
+            <li>個体の一覧で、上の段（送信表）がいつまでもそろいません。</li>
+            <li>「個体間の違い」のグラフで、送信表の線が高いまま残ります。</li>
+            <li>基本条件で符号ができたあとに、左の「設定」で加点を「受信者だけ」に切り替えると、できていた符号が崩れていきます。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="conds" data-preset="blocked" hidden>
+        <h2>条件 3: 通信を遮断（対照）</h2>
+        <div class="tut-chips"></div>
+        <div class="tut-cols">
+          <div>
+            <h3>確かめること</h3>
+            <p>成功率が上がるのは、本当に信号のおかげでしょうか。それを確かめるための対照実験です。送信者が出した信号を、受信者に届く前に、餌の場所とは無関係なでたらめな信号に差し替えます。</p>
+            <h3>何が起こるか</h3>
+            <p>届く信号が餌の場所と無関係なので、どんな表を持っていても成功率はちょうど 25% です。成績に差がつかないので選択が働かず、何世代たっても変わりません。</p>
+            <p>「信号が届かなければ上がらない」ことが、「基本条件での上昇は信号によるものだ」という主張の裏づけになります。</p>
+          </div>
+          <div class="tut-side">
+            <div class="tut-fig tut-result"></div>
+            <div class="tut-try"></div>
+          </div>
+        </div>
+        <div class="tut-points">
+          <h3>見どころ</h3>
+          <ul>
+            <li>成功率の線が 25% に張り付いたまま動きません。</li>
+            <li>それでも I(餌場; 信号) は 0 になりません（100 回の平均で 0.31 bit）。集団の送信表がたまたま偏るだけで、この値は 0 より大きくなります。情報量だけを見て「通信ができた」と判断してはいけない、という例です。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="conds" data-preset="mut0" hidden>
+        <h2>条件 4: 突然変異なし</h2>
+        <div class="tut-chips"></div>
+        <div class="tut-cols">
+          <div>
+            <h3>確かめること</h3>
+            <p>突然変異は何の役に立っているのでしょうか。突然変異率を 0% にして、選択と交叉だけで学習させます。</p>
+            <h3>何が起こるか</h3>
+            <p>突然変異がないと、集団は最初の 100 個体が持っていた値を組み替えることしかできません。2 つの餌場が同じ信号に潰れた状態（partial pooling）に全員がそろってしまうと、そこから抜け出すための新しい値がもう生まれず、成功率は 75% で止まります。</p>
+            <p>うまくいった回は、符号を崩す突然変異もないので、成功率がちょうど 100% になります。</p>
+          </div>
+          <div class="tut-side">
+            <div class="tut-fig tut-result"></div>
+            <div class="tut-try"></div>
+          </div>
+        </div>
+        <div class="tut-points">
+          <h3>見どころ</h3>
+          <ul>
+            <li>seed によって結果が分かれます。seed 3 では 75% で止まります。</li>
+            <li>止まったあとで突然変異率を 0.5% に上げて学習を続けると、抜け出して完全な符号に達します（止まった 22 回すべてで確認）。</li>
+            <li>「個体間の違い」が 0 近くまで下がります。集団に違いがなくなると、交叉しても新しい個体は生まれません。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="conds" data-preset="small" hidden>
+        <h2>条件 5: 16 個体 × 8 世代</h2>
+        <div class="tut-chips"></div>
+        <div class="tut-cols">
+          <div>
+            <h3>確かめること</h3>
+            <p>集団が小さく、世代数も少ないと、どこまで進むでしょうか。前回の課題と同じ規模（16 個体、8 世代）で試します。</p>
+            <h3>何が起こるか</h3>
+            <p>8 世代では、選択が十分に進む前に学習が終わります。多くの回で、一部の餌場しか伝わらない状態のまま終わりました。</p>
+            <p>ただし、これは「小さい集団では符号ができない」という意味ではありません。同じ 16 個体でも 300 世代まで続ければ、100 回すべてが完全な符号に達しました（到達世代の中央値は第 19 世代）。足りないのは世代数です。</p>
+          </div>
+          <div class="tut-side">
+            <div class="tut-fig tut-result"></div>
+            <div class="tut-try"></div>
+          </div>
+        </div>
+        <div class="tut-points">
+          <h3>見どころ</h3>
+          <ul>
+            <li>第 8 世代で止まったら「学習を続ける」を押してください。止める世代が延びて、その先で符号が完成する様子を見られます。</li>
+            <li>個体が 16 しかないので、個体の一覧で 1 個体ずつの表を目で追えます。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="conds" data-preset="fewsig" hidden>
+        <h2>条件 6: 信号が 1 種類足りない</h2>
+        <div class="tut-chips"></div>
+        <div class="tut-cols">
+          <div>
+            <h3>確かめること</h3>
+            <p>餌場は 4 か所のまま、信号を 3 種類に減らします。伝えたい内容より信号が少ないとき、どこまで伝えられるでしょうか。</p>
+            <h3>何が起こるか</h3>
+            <p>3 種類の信号で 4 か所を区別することは、どう工夫してもできません。最善でも、2 つの餌場が同じ信号を共有します。受信者はその信号を受けたとき、どちらか一方にしか行けないので、成功率の上限は 75% です。集団は 100 回すべてで、この「3 か所だけ伝わる」状態にたどり着きました。</p>
+            <p>条件 4 の partial pooling と見た目は同じですが、意味は違います。条件 4 は「抜け出せるはずなのに止まった」状態、こちらは「これ以上よくなりようがない」状態です。遺伝的アルゴリズムの失敗ではなく、信号の種類という通信路の限界です。</p>
+          </div>
+          <div class="tut-side">
+            <div class="tut-fig tut-result"></div>
+            <div class="tut-try"></div>
+          </div>
+        </div>
+        <div class="tut-points">
+          <h3>見どころ</h3>
+          <ul>
+            <li>集団の辞書で、2 つの餌場が同じ信号を使っています。</li>
+            <li>情報量の上限が 2 bit から 1.58 bit に下がります。4 か所を区別するのに必要な 2 bit には届きません。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="conds" data-preset="noise" hidden>
+        <h2>条件 7: 聞き誤り 10%</h2>
+        <div class="tut-chips"></div>
+        <div class="tut-cols">
+          <div>
+            <h3>確かめること</h3>
+            <p>信号が途中で乱れる場合です。送った信号が 10% の確率で、別の信号として受信者に届きます。雑音のある環境でも、符号はできるでしょうか。</p>
+            <h3>何が起こるか</h3>
+            <p>符号そのものは、基本条件と同じようにでき上がります。10 回に 9 回は正しく届くので、かみ合う対応を持つ個体が有利であることは変わらないからです。</p>
+            <p>ただし、符号が完全でも 10 回に 1 回は別の信号が届き、そのときは必ず別の餌場へ行ってしまいます。成功率の上限は 90% です。診断は「符号は合意済みだが、乱れで成功率が下がっている」になります。</p>
+          </div>
+          <div class="tut-side">
+            <div class="tut-fig tut-result"></div>
+            <div class="tut-try"></div>
+          </div>
+        </div>
+        <div class="tut-points">
+          <h3>見どころ</h3>
+          <ul>
+            <li>情報量のグラフで、2 本の線に差がつきます。I(餌場; 信号) は基本条件と同じ高さ（1.85 bit）まで上がりますが、I(餌場; 行き先) は聞き誤りの分だけ低くなります（1.22 bit。基本条件では 1.72 bit）。</li>
+            <li>実演で、飛んでいく信号が途中で別の信号に変わるやりとりが混じります。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="conds" data-preset="grid" hidden>
+        <h2>条件 8: 格子（近傍とだけやりとり）</h2>
+        <div class="tut-chips"></div>
+        <div class="tut-cols">
+          <div>
+            <h3>確かめること</h3>
+            <p>これまでは、集団の全員とやりとりしていました。ここでは 400 個体を 20 × 20 のマス目に並べ、隣り合う 8 個体とだけやりとりします。子も、親の近くのマスに生まれます。相手が近所に限られると、何が変わるでしょうか。</p>
+            <h3>何が起こるか</h3>
+            <p>符号は近所どうしでかみ合えば十分なので、離れた場所で別々の符号が同時に育ちます。地域ごとに違う符号、いわば「方言」です。方言の内側では通じますが、境目では通じません。時間がたつと方言どうしが境目で押し合い、多くの場合は 1 つに統一されます。</p>
+          </div>
+          <div class="tut-side">
+            <div class="tut-fig tut-result"></div>
+            <div class="tut-try"></div>
+          </div>
+        </div>
+        <div class="tut-points">
+          <h3>見どころ</h3>
+          <ul>
+            <li>個体の一覧は、マス目の並びそのものです。模様の違う領域（方言）と、その境目が動いていく様子が見えます。</li>
+            <li>成功率のグラフに「集団全体の相手と」の線が加わります。近傍との成功率より低く、その差が方言の分かれ具合を表します。</li>
+            <li>統一には時間がかかります。到達世代の中央値は第 81 世代です（基本条件は第 10 世代）。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="conds" data-preset="gridrecv" hidden>
+        <h2>条件 9: 格子 + 受信者だけに加点</h2>
+        <div class="tut-chips"></div>
+        <div class="tut-cols">
+          <div>
+            <h3>確かめること</h3>
+            <p>条件 2 では、受信者だけに加点すると符号はできませんでした。同じ加点のまま、相手を条件 8 の格子に変えるとどうなるでしょうか。</p>
+            <h3>何が起こるか</h3>
+            <p>条件 2 よりも成功率が上がります（31.8% → 58.1%）。格子では子が親の近くに生まれるので、近所には同じ表を受け継いだ血縁が集まります。送信者自身は得をしなくても、その信号で得をする近所の受信者が同じ送信表を持っていれば、その送信表は結果として増えていきます。こうして送信表にも間接的に選択がかかる、と考えられます。</p>
+            <p>ただし、効果は部分的です。100 回のうち、完全な符号に達した回はありませんでした。</p>
+          </div>
+          <div class="tut-side">
+            <div class="tut-fig tut-result"></div>
+            <div class="tut-try"></div>
+          </div>
+        </div>
+        <div class="tut-points">
+          <h3>見どころ</h3>
+          <ul>
+            <li>個体の一覧は一面にはそろいませんが、近所どうしは似た模様になり、場所によって模様が違ってきます。近傍との成功率（58.1%）が集団全体の相手との成功率（50.5%）より高いのは、そのためです。</li>
+            <li>条件 2（31.8%）、条件 9（58.1%）、条件 8（94.7%）を見比べてください。加点の方式と相手の選び方の両方が、結果を左右します。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="conds" data-preset="hard" hidden>
+        <h2>条件 10: 餌場 8 か所</h2>
+        <div class="tut-chips"></div>
+        <div class="tut-cols">
+          <div>
+            <h3>確かめること</h3>
+            <p>餌場と信号を、どちらも 8 に増やします。伝える内容が増えても、同じ仕組みで符号はできるでしょうか。</p>
+            <h3>何が起こるか</h3>
+            <p>個体の表は 8 マスから 16 マスに増え、ありうる表の組み合わせは約 6 万 5 千通りから約 280 兆通りに増えます。それでも、100 回すべてで完全な符号ができました。遺伝的アルゴリズムは全部の組み合わせを試すのではなく、うまくいった対応を 1 つずつ積み上げていくからです。</p>
+            <p>ただし時間はかかります。到達世代の中央値は、第 10 世代から第 32 世代に延びました。</p>
+          </div>
+          <div class="tut-side">
+            <div class="tut-fig tut-result"></div>
+            <div class="tut-try"></div>
+          </div>
+        </div>
+        <div class="tut-points">
+          <h3>見どころ</h3>
+          <ul>
+            <li>「合意した符号で伝わる餌場」が 1 つずつ増え、成功率が階段のように上がります（seed 1 では、6 か所で 72%、7 か所で 86%、8 か所で 96%）。</li>
+            <li>偶然水準は 12.5%、情報量の上限は 3 bit になります。</li>
+            <li>信号は 8 種類です。色だけでは見分けにくくなるので、形も合わせて見てください。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="tut-slide" data-ch="conds" hidden>
+        <h2>試してみましょう</h2>
+        <p class="tut-lead">説明は以上です。まずは「基本」の条件で「学習を開始」を押し、でたらめな模様が同じ模様にそろっていく様子を見てください。</p>
+        <h3>そのあとに試せること</h3>
+        <ul>
+          <li><strong>途中で条件を切り替える</strong>: 符号ができたあとに、左の「設定」で加点を「受信者だけ」にしたり、通信路を「遮断」にしたりすると、できていた符号がどうなるかを見られます。切り替えた世代は、グラフに縦線で残ります。</li>
+          <li><strong>seed を変える</strong>: 同じ条件でも、seed を変えると別の符号ができます。うまくいかない seed が見つかることもあります。</li>
+          <li><strong>100 回繰り返して数える</strong>: 「seed を変えて繰り返す」で、ある条件が何回中何回うまくいくかを数えられます。条件を変えて実行すると、結果を並べて比べられます。</li>
+          <li><strong>過去の世代に戻る</strong>: 「表示する世代」のスライダーを動かすと、符号ができていく途中の集団を 1 世代ずつ確かめられます。</li>
+        </ul>
+        <div class="tut-try" data-try="base"></div>
+      </section>
+
+    </div>
+
+    <div class="tut-foot">
+      <div class="tut-progress" aria-hidden="true"><i id="tut-progress"></i></div>
+      <span class="tut-count" id="tut-count" aria-live="polite"></span>
+      <button class="btn" id="tut-prev" type="button">← 前へ</button>
+      <button class="btn primary" id="tut-next" type="button">次へ →</button>
+    </div>
+  </div>
+</dialog>
 <script>
 // ==CORE-BEGIN==
 /*
@@ -1036,17 +1840,21 @@ const Lewis = (() => {
     $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; fn(b.dataset.v); segSync(id, b.dataset.v); });
   }
 
+  function applyPreset(id) {
+    const p = PRESETS.find((q) => q.id === id);
+    if (!p) return;
+    ui.cfg = Object.assign({}, Lewis.DEFAULTS, p.patch, { seed: ui.cfg.seed });
+    ui.maxGen = p.maxGen || 300;
+    ui.preset = p.id;
+    reset(); syncControls();
+  }
+
   function bindControls() {
     const box = $('presets');
     for (const p of PRESETS) {
       const b = el('button', 'preset'); b.type = 'button'; b.dataset.id = p.id;
       b.appendChild(el('b', null, p.name)); b.appendChild(el('span', null, p.desc));
-      b.addEventListener('click', () => {
-        ui.cfg = Object.assign({}, Lewis.DEFAULTS, p.patch, { seed: ui.cfg.seed });
-        ui.maxGen = p.maxGen || 300;
-        ui.preset = p.id;
-        reset(); syncControls();
-      });
+      b.addEventListener('click', () => applyPreset(p.id));
       box.appendChild(b);
     }
     $('btn-run').addEventListener('click', () => setLearning(!ui.learning));
@@ -1709,13 +2517,169 @@ const Lewis = (() => {
     requestAnimationFrame(frame);
   }
 
+
+  /* ---------- チュートリアル（スライド形式の解説ポップアップ） ---------- */
+  const TUT_SEEN_KEY = 'lewis-ga-tutorial-seen';
+  const TUT_CHAPTERS = [['intro', 'はじめに'], ['task', '1. タスク'], ['ga', '2. 学習の仕組み'], ['screen', '3. 画面の見方'], ['conds', '4. 10 の実験条件']];
+  // tools/experiments.js の実測（seed 1〜100）。counts は [完全な符号, partial pooling, 通信なし, その他] の回数
+  const TUT_RESULT = {
+    base: { counts: [100, 0, 0, 0], pi: '96.0%', piNote: '偶然水準 25%', reach: '第 10 世代', reachNote: '100 回すべてが到達' },
+    recv: { counts: [0, 2, 39, 59], other: '合意ができていない', pi: '31.8%', piNote: '偶然水準 25%', reach: '到達なし' },
+    blocked: { counts: [0, 0, 100, 0], pi: '25.0%', piNote: '偶然水準 25%', reach: '到達なし' },
+    mut0: { counts: [78, 22, 0, 0], pi: '94.5%', piNote: '偶然水準 25%', reach: '第 8 世代', reachNote: '78 回が到達。突然変異率が 0.5% なら 100 回すべてが到達' },
+    small: { gens: 8, counts: [10, 73, 0, 17], other: '合意済みだが乱れている 8 回、合意ができていない 9 回', pi: '52.2%', piNote: '偶然水準 25%', reach: '第 7 世代', reachNote: '10 回が到達' },
+    fewsig: { counts: [0, 100, 0, 0], pi: '72.2%', piNote: '上限 75%、偶然水準 25%' },
+    noise: { counts: [0, 0, 0, 100], other: '符号は合意済みだが乱れている', pi: '86.6%', piNote: '上限 90%、偶然水準 25%' },
+    grid: { counts: [86, 0, 0, 14], other: '方言が共存', pi: '94.7%', piNote: '近傍との成功率。集団全体の相手とは 91.0%', reach: '第 81 世代', reachNote: '86 回が到達' },
+    gridrecv: { counts: [0, 0, 0, 100], other: '合意ができていない', pi: '58.1%', piNote: '近傍との成功率。集団全体の相手とは 50.5%', reach: '到達なし' },
+    hard: { counts: [100, 0, 0, 0], pi: '95.8%', piNote: '偶然水準 12.5%', reach: '第 32 世代', reachNote: '100 回すべてが到達' },
+  };
+  const TUT_CHIP = {
+    N: (v) => `餌場の数: ${v} か所（基本は 4）`,
+    M: (v) => `信号の種類: ${v} 種類（基本は 4）`,
+    pop: (v) => `集団サイズ: ${v} 個体（基本は 100）`,
+    mut: (v) => `突然変異率: ${+(v * 100).toFixed(1)}%（基本は 2%）`,
+    noise: (v) => `聞き誤り率: ${Math.round(v * 100)}%（基本は 0%）`,
+    credit: (v) => `加点: ${v === 'receiver' ? '受信者だけ' : '送信者だけ'}（基本は両方）`,
+    channel: () => '通信路: 遮断（基本は通常）',
+    structure: (v) => `相手: ${v === 'grid' ? '格子の近傍 8 個体' : '自分自身'}（基本は集団全体）`,
+  };
+  const tut = { dlg: $('tut'), slides: [], idx: 0 };
+
+  // 画面の「個体の一覧」と同じ描き方で、1 個体の送信表（上段）と受信表（下段）を描く
+  function buildTutBlock(node) {
+    const S = node.dataset.s.split(',').map(Number), R = node.dataset.r.split(',').map(Number), N = S.length;
+    node.style.setProperty('--n', N);
+    node.setAttribute('role', 'img'); node.setAttribute('aria-label', '1 個体の送信表と受信表');
+    for (let s = 0; s < N; s++) { const c = el('span'); c.appendChild(shapeSVG(S[s], 18)); node.appendChild(c); }
+    for (let s = 0; s < N; s++) {
+      const c = el('span', 'r2'), list = [];
+      R.forEach((a, m) => { if (a === s) list.push(m); });
+      if (list.length === 1) c.appendChild(shapeSVG(list[0], 18));
+      else if (!list.length) c.appendChild(el('i', 'dot'));
+      else {
+        const st = el('span', 'stripes');
+        for (const m of list) { const bar = el('i'); bar.style.background = `var(--sig-${m + 1})`; st.appendChild(bar); }
+        c.appendChild(st);
+      }
+      node.appendChild(c);
+    }
+  }
+  function buildTutResult(box, r) {
+    const NAMES = ['完全な符号', 'partial pooling', '通信なし', r.other || 'その他'];
+    box.appendChild(el('div', 'tut-cap', `100 回の実測（各 ${r.gens || 300} 世代）`));
+    const bar = el('div', 'tut-bar'), keys = el('ul', 'tut-keys');
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', r.counts.map((c, k) => (c ? `${NAMES[k]} ${c} 回` : '')).filter(Boolean).join('、'));
+    r.counts.forEach((c, k) => {
+      if (!c) return;
+      const seg = el('i'); seg.style.width = c + '%'; seg.style.background = `var(--ser-${k + 1})`; seg.title = `${NAMES[k]}: ${c} 回`;
+      bar.appendChild(seg);
+      const li = el('li'), sw = el('i'); sw.style.background = `var(--ser-${k + 1})`;
+      li.append(sw, el('span', null, NAMES[k]), el('b', null, k === 3 && /回/.test(NAMES[k]) ? `計 ${c} 回` : `${c} 回`));
+      keys.appendChild(li);
+    });
+    box.append(bar, keys);
+    const dl = el('dl', 'tut-stats');
+    const stat = (label, value, note) => {
+      const d = el('div'), dd = el('dd', null, value);
+      if (note) { dd.appendChild(document.createTextNode(' ')); dd.appendChild(el('small', null, `（${note}）`)); }
+      d.append(el('dt', null, label), dd); dl.appendChild(d);
+    };
+    stat('平均成功率', r.pi, r.piNote);
+    if (r.reach) stat('完全な符号に達した世代（中央値）', r.reach, r.reachNote);
+    box.appendChild(dl);
+  }
+  function buildTutorial() {
+    const dlg = tut.dlg;
+    tut.slides = Array.from(dlg.querySelectorAll('.tut-slide'));
+    dlg.querySelectorAll('.sg').forEach((n) => n.appendChild(shapeSVG(+n.dataset.k, +n.dataset.size || 16)));
+    dlg.querySelectorAll('.blk').forEach(buildTutBlock);
+    const firstOf = (ch) => tut.slides.findIndex((s) => s.dataset.ch === ch);
+    const nav = $('tut-chapters');
+    for (const [id, name] of TUT_CHAPTERS) {
+      const b = el('button', null, name); b.type = 'button'; b.dataset.ch = id;
+      b.addEventListener('click', () => tutShow(firstOf(id)));
+      nav.appendChild(b);
+      const list = tut.slides.filter((s) => s.dataset.ch === id);
+      list.forEach((s, k) => s.insertBefore(el('div', 'tut-kicker', list.length > 1 ? `${name}（${k + 1} / ${list.length}）` : name), s.firstChild));
+      dlg.querySelectorAll(`[data-count="${id}"]`).forEach((n) => { n.textContent = `${list.length} 枚`; });
+    }
+    const tryButton = (box, id) => {
+      const p = PRESETS.find((q) => q.id === id);
+      const b = el('button', 'btn primary', `「${p.name}」の条件で試す`); b.type = 'button'; b.dataset.try = id;
+      b.addEventListener('click', () => { applyPreset(id); tutClose(); $('btn-run').focus(); });
+      box.append(b, el('span', 'hint', 'チュートリアルを閉じて、この条件を第 0 世代から始めます。閉じたあと「学習を開始」を押してください。'));
+    };
+    for (const s of tut.slides) {
+      const id = s.dataset.preset;
+      if (!id) continue;
+      const p = PRESETS.find((q) => q.id === id), chips = s.querySelector('.tut-chips');
+      const parts = Object.keys(p.patch).map((k) => TUT_CHIP[k](p.patch[k]));
+      if (p.maxGen) parts.push(`止める世代: ${p.maxGen}（基本は 300）`);
+      chips.appendChild(el('span', null, parts.length ? '基本から変えるところ:' : '基準の設定:'));
+      if (!parts.length) parts.push('餌場 4 か所', '信号 4 種類', '100 個体', '突然変異率 2%', '両方に加点', '相手は集団全体', '300 世代');
+      for (const t of parts) chips.appendChild(el('b', null, t));
+      buildTutResult(s.querySelector('.tut-result'), TUT_RESULT[id]);
+      tryButton(s.querySelector('.tut-try'), id);
+    }
+    dlg.querySelectorAll('.tut-try[data-try]').forEach((box) => tryButton(box, box.dataset.try));
+    dlg.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => tutShow(firstOf(b.dataset.goto))));
+    dlg.querySelectorAll('[data-goto-preset]').forEach((b) => b.addEventListener('click', () => tutShow(tut.slides.findIndex((s) => s.dataset.preset === b.dataset.gotoPreset))));
+
+    $('btn-tut').addEventListener('click', () => tutOpen(tut.idx === tut.slides.length - 1 ? 0 : tut.idx));
+    $('tut-close').addEventListener('click', tutClose);
+    $('tut-prev').addEventListener('click', () => tutShow(tut.idx - 1));
+    $('tut-next').addEventListener('click', () => { if (tut.idx === tut.slides.length - 1) tutClose(); else tutShow(tut.idx + 1); });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) tutClose(); });      // 枠の外（背景）を押したら閉じる
+    dlg.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'ArrowRight') { tutShow(tut.idx + 1); e.preventDefault(); }
+      else if (e.key === 'ArrowLeft') { tutShow(tut.idx - 1); e.preventDefault(); }
+    });
+    dlg.addEventListener('close', () => { try { localStorage.setItem(TUT_SEEN_KEY, '1'); } catch (e) { /* 保存できない環境では何もしない */ } });
+    tutShow(0);
+  }
+  function tutShow(i) {
+    const n = tut.slides.length;
+    tut.idx = clamp(i, 0, n - 1);
+    tut.slides.forEach((s, k) => { s.hidden = k !== tut.idx; });
+    const ch = tut.slides[tut.idx].dataset.ch;
+    const nav = $('tut-chapters');
+    nav.querySelectorAll('button').forEach((b) => {
+      const on = b.dataset.ch === ch;
+      b.setAttribute('aria-current', String(on));
+      if (on) {                                      // 狭い画面では章の並びが横にスクロールするので、いまの章を見える位置に寄せる
+        const nr = nav.getBoundingClientRect(), br = b.getBoundingClientRect();
+        if (nr.width) nav.scrollLeft += br.left - nr.left - (nr.width - br.width) / 2;
+      }
+    });
+    $('tut-count').textContent = `${tut.idx + 1} / ${n}`;
+    $('tut-progress').style.width = ((tut.idx + 1) / n * 100) + '%';
+    $('tut-prev').disabled = tut.idx === 0;
+    $('tut-next').textContent = tut.idx === n - 1 ? '閉じる' : '次へ →';
+    $('tut-body').scrollTop = 0;
+  }
+  function tutOpen(i) {
+    if (!tut.dlg.open) { if (tut.dlg.showModal) tut.dlg.showModal(); else tut.dlg.setAttribute('open', ''); }
+    tutShow(i == null ? tut.idx : i);
+    $('tut-next').focus();
+  }
+  function tutClose() { if (tut.dlg.close) tut.dlg.close(); else tut.dlg.removeAttribute('open'); }
+
   readTheme();
   bindControls(); bindHeat(); bindField(); buildCharts();
   reset(); syncControls();
+  buildTutorial();
   requestAnimationFrame(frame);
 
+  // はじめて開いたときは、チュートリアルを自動で表示する（2 回目以降は右上のボタンから）
+  let tutSeen = false;
+  try { tutSeen = localStorage.getItem(TUT_SEEN_KEY) === '1'; } catch (e) { /* 保存領域が使えない環境では毎回表示する */ }
+  if (!tutSeen) tutOpen(0);
+
   // 動作確認用（コンソールや自動テストから使う）
-  window.__app = { ui, demo, reset, setLearning, getView };
+  window.__app = { ui, demo, reset, setLearning, getView, tut, tutOpen, tutClose };
 })();
 </script>
 </body>

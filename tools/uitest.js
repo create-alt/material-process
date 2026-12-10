@@ -2,11 +2,65 @@
 const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 }, deviceScaleFactor: 1 });
+  const URL = 'file://' + require('path').resolve(__dirname, '..', 'index.html');
   const errors = [];
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
-  await page.goto('file://' + require('path').resolve(__dirname, '..', 'index.html'));
+  const watch = (p) => {
+    p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    p.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+  };
+  const check = (name, ok) => { if (!ok) errors.push('CHECK FAILED: ' + name); };
+
+  // ===== チュートリアル（はじめて開いたときは自動で表示される） =====
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1500, height: 1100 }, deviceScaleFactor: 1 });
+    const tp = await ctx.newPage(); watch(tp);
+    await tp.goto(URL); await tp.waitForTimeout(300);
+    const ts = () => tp.evaluate(() => ({ open: document.getElementById('tut').open, idx: __app.tut.idx, n: __app.tut.slides.length, count: document.getElementById('tut-count').textContent, title: __app.tut.slides[__app.tut.idx].querySelector('h2').textContent, visible: __app.tut.slides.filter((x) => !x.hidden).length }));
+    let t = await ts();
+    console.log('tutorial: first visit'.padEnd(34), JSON.stringify(t));
+    check('tutorial opens on first visit', t.open && t.idx === 0 && t.visible === 1);
+    await tp.click('#tut-next'); await tp.keyboard.press('ArrowRight'); await tp.keyboard.press('ArrowRight'); await tp.keyboard.press('ArrowLeft');
+    t = await ts(); check('next button and arrow keys', t.idx === 2);
+    await tp.click('#tut-prev'); t = await ts(); check('prev button', t.idx === 1);
+    await tp.click('#tut-chapters button[data-ch="conds"]'); t = await ts();
+    console.log('tutorial: chapter tab'.padEnd(34), JSON.stringify(t));
+    check('chapter tab jumps to the overview', t.title === '10 の条件の全体像');
+    // 条件のスライドが 10 条件すべてにあり、名前・設定の違い・実測が入っている
+    const conds = await tp.evaluate(() => __app.tut.slides.filter((x) => x.dataset.preset).map((x) => {
+      const name = document.querySelector('.preset[data-id="' + x.dataset.preset + '"] b').textContent;
+      const widths = [...x.querySelectorAll('.tut-bar i')].reduce((a, i) => a + parseFloat(i.style.width), 0);
+      return { id: x.dataset.preset, titleOk: x.querySelector('h2').textContent.endsWith(': ' + name), chips: x.querySelectorAll('.tut-chips b').length, widths, stats: x.querySelectorAll('.tut-stats dd').length, tryBtn: !!x.querySelector('.tut-try button') };
+    }));
+    const presetIds = await tp.evaluate(() => [...document.querySelectorAll('.preset')].map((b) => b.dataset.id));
+    console.log('tutorial: condition slides'.padEnd(34), conds.map((c) => c.id).join(','));
+    check('one slide per preset, in the same order', JSON.stringify(conds.map((c) => c.id)) === JSON.stringify(presetIds));
+    for (const c of conds) check('condition slide ' + c.id, c.titleOk && c.chips >= 1 && Math.abs(c.widths - 100) < 1e-6 && c.stats >= 1 && c.tryBtn);
+    // 全体像の表から条件のスライドへ移り、「この条件で試す」で条件を切り替える
+    await tp.click('.tut-jump[data-goto-preset="grid"]'); t = await ts();
+    check('jump link opens the grid slide', /格子/.test(t.title));
+    await tp.click('.tut-slide:not([hidden]) .tut-try button'); await tp.waitForTimeout(200);
+    const after = await tp.evaluate(() => ({ open: document.getElementById('tut').open, preset: __app.ui.preset, structure: __app.ui.run.cfg.structure, pop: __app.ui.run.cfg.pop, gen: __app.ui.run.gen, focus: document.activeElement.id }));
+    console.log('tutorial: try this condition'.padEnd(34), JSON.stringify(after));
+    check('try button applies the preset and closes', !after.open && after.preset === 'grid' && after.structure === 'grid' && after.pop === 400 && after.gen === 0 && after.focus === 'btn-run');
+    // 右上のボタンで開き直すと続きから。Esc で閉じる
+    await tp.click('#btn-tut'); t = await ts(); check('reopen resumes at the same slide', t.open && /格子/.test(t.title));
+    await tp.keyboard.press('Escape'); await tp.waitForTimeout(100); t = await ts(); check('Esc closes', !t.open);
+    // 最後のスライドでは「次へ」が「閉じる」になる
+    await tp.evaluate(() => __app.tutOpen(__app.tut.slides.length - 1));
+    check('last slide shows a close button', (await tp.textContent('#tut-next')) === '閉じる');
+    await tp.click('#tut-next'); t = await ts(); check('close button on the last slide', !t.open);
+    // 2 回目以降は自動では開かない
+    await tp.reload(); await tp.waitForTimeout(300); t = await ts();
+    console.log('tutorial: second visit'.padEnd(34), JSON.stringify({ open: t.open }));
+    check('tutorial stays closed on later visits', !t.open);
+    await ctx.close();
+  }
+
+  // ===== 学習と可視化（チュートリアルは表示済みの状態から始める） =====
+  const ctx = await browser.newContext({ viewport: { width: 1500, height: 1100 }, deviceScaleFactor: 1 });
+  await ctx.addInitScript(() => { try { localStorage.setItem('lewis-ga-tutorial-seen', '1'); } catch (e) { /* 何もしない */ } });
+  const page = await ctx.newPage(); watch(page);
+  await page.goto(URL);
   await page.waitForTimeout(400);
   const st = () => page.evaluate(() => { const u = __app.ui, r = u.run; return { gen: r.gen, pi: +r.mt.pi.toFixed(3), I: +r.mt.Ism.toFixed(2), learning: u.learning, follow: u.follow, view: __app.getView().g, N: r.cfg.N, M: r.cfg.M, pop: r.cfg.pop, credit: r.cfg.credit, events: r.events.length, maxGen: u.maxGen }; });
   const log = (label, v) => console.log(label.padEnd(34), JSON.stringify(v));

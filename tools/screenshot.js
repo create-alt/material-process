@@ -5,8 +5,11 @@ const { chromium } = require('playwright');
 const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
 const IMG = path.resolve(__dirname, '..', 'img');
 
+// チュートリアルは「表示済み」にして開く（はじめて開いたときの自動表示を止める）
 async function open(browser, width, height) {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: 'light' });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: 'light' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('lewis-ga-tutorial-seen', '1'); } catch (e) { /* 何もしない */ } });
+  const page = await ctx.newPage();
   await page.goto(URL);
   await page.waitForTimeout(300);
   return page;
@@ -59,6 +62,17 @@ async function learnTo(page, gen) {
   await learnTo(page, 100);
   await page.screenshot({ path: path.join(IMG, 'partial_pooling.jpg'), quality: 82 });
   console.log('partial pooling example:', await page.evaluate(() => document.getElementById('t-diag').textContent));
+  await page.close();
+
+  // 6. チュートリアル（タスクの説明と、条件の説明）
+  page = await open(browser, 1500, 1010);
+  const slideOf = (sel) => page.evaluate((q) => window.__app.tut.slides.findIndex((x) => x.matches(q)), sel);
+  await page.evaluate(() => window.__app.tutOpen(2));
+  await page.waitForTimeout(200);
+  await (await page.$('#tut')).screenshot({ path: path.join(IMG, 'tutorial_task.jpg'), quality: 88 });
+  await page.evaluate((k) => window.__app.tutOpen(k), await slideOf('[data-preset="grid"]'));
+  await page.waitForTimeout(200);
+  await (await page.$('#tut')).screenshot({ path: path.join(IMG, 'tutorial_condition.jpg'), quality: 88 });
   await page.close();
 
   await browser.close();
