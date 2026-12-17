@@ -197,7 +197,7 @@ function perceptron(opts) {
   const v5 = b.add('V', 600, gy, { kind: 'clk', clock: 'RST', hi: o.vw, lo: 0 }, 0, 'VRC'); b.gnd(v5 + '.n', 600, gy + 40); b.net(v5 + '.p', 'VRSTC', 640, gy - 40, true);
   const v6 = b.add('V', 780, gy, { kind: 'clk', clock: 'READ', hi: 5, lo: 0 }, 0, 'VRD'); b.gnd(v6 + '.n', 780, gy + 40); b.net(v6 + '.p', 'READ', 820, gy - 40, true);
   b.text(80, y0 - 50, '画素 9 個（黒 = 5 V）とバイアス');
-  b.text(220, y0 - 50, '行ドライバ'); b.text(430, cyX - 130, 'クロスバー（10×6）'); b.text(670, cyX - 270, '列の読み書き回路'); b.text(900, cyX - 230, '教師');
+  b.text(300, y0 - 50, '行ドライバ'); b.text(430, cyX - 130, 'クロスバー（10×6）'); b.text(670, cyX - 270, '列の読み書き回路'); b.text(900, cyX - 230, '教師');
   b.text(160, gy + 130, '行の電圧 VROW（読み 0.1 V／増やす +0.65 V／減らす −0.65 V）、列の書き込み電圧、読み出しの合図');
   const d = b.doc();
   d.protocol = { dt: 5e-4, phases: [{ name: '読み出し', steps: 1, clocks: { READ: 1 }, read: true }, { name: '増やす書き込み', steps: 1, clocks: { SET: 1 } }, { name: '減らす書き込み', steps: 1, clocks: { RST: 1 } }], evalClocks: { READ: 1 } };
@@ -223,6 +223,167 @@ G.push({
 <p><b>元の実験との違い。</b> 論文は 1 エポックぶんの誤差を計算機で合計してから書き込む（バッチ学習）。ここでは計算機を使わずに済むよう、1 枚見せるたびに回路が判定して書き込む方式にした。出力も論文の tanh ではなく、「正しい側に十分出ていれば更新しない」という比較器の判定に置き換えている。入力電圧は論文の ±0.1 V ではなく 0 V / 0.1 V にして、書き込みを 2 回（増やす・減らす）で済ませている。</p>`
 });
 
+/* ---------------------------------------------------------------------------
+ * トランジスタの自己学習ネットワーク（Dillavou ら 2023 の 4×4 周期格子）
+ * ------------------------------------------------------------------------- */
+function fetLattice(opts) {
+  const o = Object.assign({ eta: 0.5, seed: 1, glo: 2, gw: 2, scale: 0.04, offset: 0, vin: 0.225, R0: 100, C0: 22e-6 }, opts || {});
+  const b = B(), r = NNC.rng(o.seed * 7 + 3);
+  const X = c => 420 + c * 260, Y = rr => 160 + rr * 140;
+  const need = new Set(['0_0', '1_1', '1_3', '3_3', '3_1', '2_2']);
+  for (let k = 0; k < 4; k++) { need.add('0_' + k); need.add(k + '_0'); }
+  const nF = {}, nC = {};
+  for (let rr = 0; rr < 4; rr++) for (let c = 0; c < 4; c++) {
+    const k = rr + '_' + c;
+    nF[k] = b.add('NODE', X(c) - 10, Y(rr) - 10, {}, 0, 'F' + k); nC[k] = b.add('NODE', X(c) + 10, Y(rr) + 10, {}, 0, 'C' + k);
+    if (need.has(k)) { b.net(nF[k] + '.t', 'F' + rr + c, X(c) - 10, Y(rr) - 40, false, 3); b.net(nC[k] + '.t', 'C' + rr + c, X(c) + 30, Y(rr) - 40, false, 3); }
+  }
+  for (let rr = 0; rr < 4; rr++) for (let c = 0; c < 4; c++) {
+    const k = rr + '_' + c, x = X(c), y = Y(rr);
+    // 右隣へ
+    const eh = b.add('M:cl_edge_fet', x + 130, y, { G0: o.glo + o.gw * r(), R0: o.R0, C0: o.C0 }, 0, 'H' + k);
+    b.wire(nF[k] + '.t', eh + '.aF'); b.wire(nC[k] + '.t', eh + '.aC');
+    if (c < 3) { b.wire(eh + '.bF', nF[rr + '_' + (c + 1)] + '.t'); b.wire(eh + '.bC', nC[rr + '_' + (c + 1)] + '.t'); }
+    else { b.net(eh + '.bF', 'F' + rr + '0', x + 210, y - 10, false, 0); b.net(eh + '.bC', 'C' + rr + '0', x + 210, y + 10, false, 0); }
+    // 下隣へ
+    const ev = b.add('M:cl_edge_fet', x, y + 70, { G0: o.glo + o.gw * r(), R0: o.R0, C0: o.C0 }, 0, 'V' + k);
+    b.wire(nF[k] + '.t', ev + '.aF', [[x - 80, y - 10], [x - 80, y + 60]]); b.wire(nC[k] + '.t', ev + '.aC', [[x - 100, y + 10], [x - 100, y + 80]]);
+    if (rr < 3) { const k2 = (rr + 1) + '_' + c; b.wire(ev + '.bF', nF[k2] + '.t', [[x + 80, y + 60], [x + 80, y + 130]]); b.wire(ev + '.bC', nC[k2] + '.t', [[x + 100, y + 80], [x + 100, y + 150]]); }
+    else { b.net(ev + '.bF', 'F0' + c, x + 80, y + 110, false, 1); b.net(ev + '.bC', 'C0' + c, x + 100, y + 110, false, 1); }
+  }
+  // 電源: 同じ電圧をフリー網とクランプ網の同じ節点に与える
+  const src = (yy, p, node, id, label) => {
+    const v = b.add('V', 120, yy, p, 1, id);
+    b.net(v + '.p', 'F' + node, 180, yy - 20, false, 0); b.net(v + '.p', 'C' + node, 180, yy + 20, false, 0);
+    b.gnd(v + '.n', 80, yy + 30); b.text(60, yy - 36, label, 11);
+  };
+  src(160, { kind: 'in', ch: 0, scale: o.vin, offset: o.vin }, '33', 'X1', '入力 1 → 節点 (3,3)');
+  src(270, { kind: 'in', ch: 1, scale: o.vin, offset: o.vin }, '31', 'X2', '入力 2 → 節点 (3,1)');
+  src(380, { kind: 'dc', V: 0.33 }, '13', 'VP', '定電圧 V+ → 節点 (1,3)');
+  src(490, { kind: 'dc', V: 0.11 }, '11', 'VM', '定電圧 V− → 節点 (1,1)');
+  // 出力（差動）とクランプ回路
+  const K = b.add('M:cl_clamp_diff', 1640, 300, { eta: o.eta }, 0, 'K1');
+  b.net(K + '.OFp', 'F22', 1500, 270, false, 2); b.net(K + '.OCp', 'C22', 1500, 290, false, 2); b.net(K + '.OFm', 'F00', 1500, 310, false, 2); b.net(K + '.OCm', 'C00', 1500, 330, false, 2);
+  const tg = b.add('V', 1780, 340, { kind: 'tg', ch: 0, scale: o.scale, offset: o.offset }, 0, 'VT'); b.wire(K + '.L', tg + '.p', [[1780, 300]]); b.gnd(tg + '.n', 1780, 380);
+  const pr = b.add('DPROBE', 1640, 460, { role: 'out', ch: 0, scale: o.scale, offset: o.offset, name: '出力' }, 0, 'OUT');
+  b.net(pr + '.p', 'F22', 1580, 440, false, 2); b.net(pr + '.n', 'F00', 1580, 480, false, 2);
+  const ck = b.add('V', 1640, 600, { kind: 'clk', clock: 'LEARN', hi: 5, lo: 0 }, 0, 'VCK'); b.net(ck + '.p', 'LEARN', 1680, 570, true); b.gnd(ck + '.n', 1640, 640);
+  b.text(380, 60, '4×4 の節点を縦横につないだ格子（右端は左端へ、下端は上端へつながる）。箱 1 個がトランジスタ 2 個の自己学習エッジ。全部で 32 個', 12);
+  b.text(1560, 220, 'クランプ回路（出力 = 節点 (2,2) − 節点 (0,0)）'); b.text(1700, 610, '学習 / 凍結の合図');
+  const d = b.doc();
+  d.protocol = { dt: 1e-4, phases: [{ name: '提示して学習', steps: 1, clocks: { LEARN: 1 }, read: true }], evalClocks: { LEARN: 0 } };
+  return d;
+}
+G.push({
+  id: 'fet', group: '学習する回路', name: 'トランジスタの自己学習ネットワーク', sub: 'MOSFET 64 個の格子（Dillavou 2023 の回路）',
+  task: 'and', testSteps: 6000, expect: (a, b) => b.acc >= 0.99 && b.loss < a.loss * 0.6,
+  build: () => fetLattice({}),
+  html: `<h3>トランジスタの自己学習ネットワーク</h3>
+<p class="meta">もとにした研究: Dillavou ほか (2024) "Machine learning without a processor: Emergent learning in a nonlinear analog network"（→ 先行研究）</p>
+<p><b>何をする回路か。</b> 16 個の節点を縦横につないだ格子（端は反対側へつながる）。辺は 32 本あり、1 本 1 本が「自分で値を変える抵抗」になっている。入力の節点 2 個に電圧を与え、出力の節点 2 個の電圧の差を答えとして読む。層の区別も、順伝播・逆伝播の区別もない。</p>
+<p><b>しくみ。</b> 辺の抵抗は MOSFET（トランジスタ）で、ゲート電圧 G が高いほど電流が流れやすい。G はキャパシタにたまった電荷で決まる。同じ格子を 2 枚（フリー網とクランプ網）用意し、クランプ網の出力だけを正解のほうへ少し寄せる。各辺の回路は、2 枚の格子で自分の両端にかかる電圧の 2 乗を比べ、その差に比例した電流でキャパシタを充放電する。</p>
+<p style="text-align:center"><code>dG/dt = (V_F² − V_C²) / (V0 · R0 · C0)</code></p>
+<p>この式は「クランプ網のほうが消費電力が小さくなる向きに G を動かす」ことにあたり、結果として出力が正解に近づく。辺の中の回路（オペアンプ 4 個、乗算器 1 個、スイッチ 2 個、キャパシタ 1 個）は、モジュールをダブルクリックすると見られる。部品の値（22 µF、100 Ω、V0 ≈ 0.33 V など）は論文の付録に合わせてある。</p>
+<p><b>このシミュレータでの結果（正直な報告）。</b> AND・OR のような直線で分けられる課題は、6000 件ほどで正解率 100% になる。一方、論文で成功している XOR は、このシミュレータでは「平均は合うが 4 点の区別が弱い」状態で止まり、学習しきれなかった。ゲート電圧が低い領域で、更新則が前提にしている近似（辺を線形の抵抗とみなす）が崩れるためと考えている。実機との差が、トランジスタのモデル（理想的な 2 乗則）にあるのか、初期値や電圧の選び方にあるのかは切り分けられていない。XOR を学習させたいときは「多層パーセプトロン（深層抵抗ネットワーク）」の例を使う。</p>`
+});
+
+/* ---------------------------------------------------------------------------
+ * ホップフィールドネットワーク（連想記憶）
+ * ------------------------------------------------------------------------- */
+function hopfield() {
+  const b = B(), N = 9;
+  const pats = NNC.taskById('pix3').gen(1).filter((_, i) => i % 10 === 0).map(s => s.x);   // z, v, n のお手本
+  const W = []; for (let i = 0; i < N; i++) { W.push([]); for (let j = 0; j < N; j++) { let w = 0; for (const p of pats) w += p[i] * p[j]; W[i].push(i === j ? 0 : w); } }
+  const x0 = 520, y0 = 140, dx = 120, dy = 70, rows = N + 3;
+  const col = {};   // 列（V_j と −V_j）ごとに、最後に置いた分岐点
+  const tap = (j, neg, y) => {
+    const k = (neg ? 'n' : 'v') + j, x = x0 + j * dx + (neg ? 60 : 40);
+    const n = b.add('NODE', x, y, {}, 0, k + '_' + Math.round(y));
+    if (col[k]) b.wire(col[k] + '.t', n + '.t'); else b.net(n + '.t', (neg ? 'N' : 'V') + (j + 1), x, y0 - 40, false, 3);
+    col[k] = n; return n;
+  };
+  for (let i = 0; i < rows; i++) {
+    const y = y0 + i * dy + (i >= N ? 40 : 0); let prev = null;
+    if (i < N) {
+      const v = b.add('V', 120, y + 20, { kind: 'in', ch: i, scale: 1, offset: 0 }, 1, 'X' + (i + 1));
+      if (i > 0) b.wire('X' + i + '.n', v + '.n'); if (i === N - 1) b.gnd(v + '.n', 90, y + 50);
+      const nr = b.add('M:hop_neuron', 280, y + 20, {}, 0, 'N' + (i + 1));
+      b.wire(v + '.p', nr + '.X');
+      b.net(nr + '.V', 'V' + (i + 1), 360, y + 20, false, 0); b.net(nr + '.NV', 'N' + (i + 1), 360, y + 40, false, 0);
+      prev = nr + '.U';
+    }
+    for (let j = 0; j < N; j++) {
+      const w = i < N ? W[i][j] : pats[i - N][j];
+      if (!w) continue;
+      const x = x0 + j * dx;
+      const a = b.add('NODE', x - 30, y, {}, 0, 'r' + i + '_' + j);
+      const r = b.add('R', x, y + 30, { R: i < N ? 90e3 / Math.abs(w) : 10e3 }, 0, 'R' + i + '_' + j);
+      b.wire(r + '.a', a + '.t'); b.wire(r + '.b', tap(j, w < 0, y + 30) + '.t');
+      if (prev) b.wire(prev, a + '.t'); prev = a + '.t';
+    }
+    if (i >= N) { const pr = b.add('PROBE', x0 - 80, y, { role: 'out', ch: i - N, scale: 1, offset: 0, name: ['z', 'v', 'n'][i - N] + ' との一致' }, 0, 'OUT' + (i - N + 1)); b.wire(pr + '.t', 'r' + i + '_0.t'); }
+  }
+  const ck = b.add('V', 120, y0 + N * dy + 120, { kind: 'clk', clock: 'INIT', hi: 5, lo: 0 }, 0, 'VCK'); b.net(ck + '.p', 'INIT', 160, y0 + N * dy + 90, true); b.gnd(ck + '.n', 120, y0 + N * dy + 160);
+  b.text(80, y0 - 60, '最初の状態（画像 9 画素）'); b.text(230, y0 - 60, 'ニューロン 9 個');
+  b.text(x0 - 30, y0 - 90, '重みの抵抗: 横の線 = ニューロンの入力 U、縦の線 = 各ニューロンの出力 V と反転出力 −V（正の重みは V へ、負の重みは −V へつなぐ）');
+  b.text(x0 - 30, y0 + N * dy + 20, '読み出し: 覚えさせた 3 つの絵と、いまの状態がどれだけ一致しているか（抵抗 9 本の平均）');
+  b.text(170, y0 + N * dy + 125, '初期化の合図');
+  const d = b.doc();
+  d.protocol = { dt: 1e-4, evalDynamic: true, phases: [{ name: '初期値を入れる', steps: 2, clocks: { INIT: 1 } }, { name: '放っておく', steps: 40, clocks: {}, read: true }], evalClocks: {} };
+  return d;
+}
+G.push({
+  id: 'hopfield', group: '学習しない回路（しくみを見る）', name: 'ホップフィールドネットワーク', sub: '連想記憶。乱れた絵から覚えた絵を思い出す',
+  task: 'pix3', testSteps: 30, expect: (a, b) => b.acc >= 0.95,
+  build: hopfield,
+  html: `<h3>ホップフィールドネットワーク</h3>
+<p class="meta">もとにした研究: Hopfield (1984) の連続時間モデル。メモリスタでの実装は Cai ほか (2020)（→ 先行研究）</p>
+<p><b>何をする回路か。</b> 9 個のニューロンが互いに抵抗でつながった回路。3 つの絵（z・v・n）を「覚えた状態」として持っていて、1 画素まちがえた絵を最初の状態として入れると、回路が勝手に動いて、いちばん近い覚えた絵に落ち着く（連想記憶）。</p>
+<p><b>しくみ。</b> 各ニューロンは、キャパシタと、±1 V で頭打ちになるアンプ。ニューロン i の入力には、他のニューロン j の出力が抵抗を通ってつながる。抵抗の値が重みで、「i と j が同じ色になる絵が多いほど強く、同じ向きに引っぱる」ように決めてある（ヘブ則）。負の重みは、反転した出力 −V につなぐことで、抵抗だけで作る。</p>
+<ol><li><b>初期値を入れる</b>: 合図 INIT が High の間、スイッチが各ニューロンのキャパシタを入力画像の電圧（黒 +1 V、白 −1 V）にする。</li>
+<li><b>放っておく</b>: スイッチを切る。あとは抵抗を流れる電流がキャパシタを充放電するだけ。4 ms で落ち着く。</li></ol>
+<p>下の 3 本の読み出し線は、採点のためだけにある。いまの状態と 3 つの絵との一致度を抵抗の平均で出している。</p>
+<p><b>注意。</b> この回路は学習しない。抵抗値は設計のときに 3 つの絵から計算して決めたもので、動作中は変わらない。「学習を始める」を押すと、画像を 1 枚ずつ入れては思い出させる動作をくり返すだけで、正解率は最初から変わらない。回路図の配線の色（電圧）が、入力した絵から覚えた絵へ変わるのを見るための例。</p>`
+});
+
+/* ---------------------------------------------------------------------------
+ * ソフトマックス（勝者総取り）
+ * ------------------------------------------------------------------------- */
+function softmax() {
+  const b = B(), n = 3, x0 = 420, y = 300;
+  const srcs = [{ kind: 'in', ch: 0, scale: 0.05, offset: 0 }, { kind: 'in', ch: 1, scale: 0.05, offset: 0 }, { kind: 'dc', V: 0 }];
+  const vcc = b.add('V', 160, 140, { kind: 'dc', V: 5 }, 0, 'VCC'); b.gnd(vcc + '.n', 160, 180); b.net(vcc + '.p', 'VCC', 200, 100, false, 0);
+  let prevE = null;
+  for (let k = 0; k < n; k++) {
+    const x = x0 + k * 200;
+    const q = b.add('NPN', x, y, { Is: 1e-14, bf: 200, br: 1 }, 0, 'Q' + (k + 1));
+    const v = b.add('V', x - 90, y + 130, srcs[k], 0, k < 2 ? 'X' + (k + 1) : 'X0'); b.wire(v + '.p', q + '.b', [[x - 90, y]]); b.gnd(v + '.n', x - 90, y + 170);
+    const r = b.add('R', x + 10, y - 90, { R: 1000 }, 1, 'RL' + (k + 1)); b.wire(r + '.b', q + '.c'); b.net(r + '.a', 'VCC', x + 10, y - 150, false, 3);
+    const e = b.add('NODE', x + 10, y + 60, {}, 0, 'e' + k); b.wire(q + '.e', e + '.t'); if (prevE) b.wire(prevE + '.t', e + '.t'); prevE = e;
+    const pr = b.add('DPROBE', x + 80, y - 90, { role: k === 0 ? 'out' : 'mon', ch: 0, scale: 0.5, offset: 0.5, name: 'p' + (k + 1) }, 0, 'OUT' + (k + 1));
+    b.wire(pr + '.p', r + '.a', [[x + 80, y - 130], [x + 10, y - 130]]); b.wire(pr + '.n', r + '.b', [[x + 80, y - 50], [x + 10, y - 50]]);
+  }
+  const is = b.add('I', x0 + 210, y + 130, { kind: 'dc', V: 1e-3 }, 0, 'I0'); b.wire(is + '.p', 'e1.t', [[x0 + 210, y + 60]]);
+  const vee = b.add('V', x0 + 210, y + 220, { kind: 'dc', V: -5 }, 0, 'VEE'); b.wire(is + '.n', vee + '.p'); b.gnd(vee + '.n', x0 + 210, y + 260);
+  b.text(x0 - 120, y - 200, '負荷抵抗の両端の電圧 = 1 kΩ × 各トランジスタの電流（合計 1 mA を分け合う）');
+  b.text(x0 + 250, y + 135, '合計の電流を決める電流源（1 mA）');
+  const d = b.doc();
+  d.protocol = { dt: 1e-3, phases: [{ name: '提示', steps: 1, clocks: {}, read: true }], evalClocks: {} };
+  return d;
+}
+G.push({
+  id: 'softmax', group: '学習しない回路（しくみを見る）', name: 'ソフトマックス（勝者総取り）', sub: 'トランジスタ 3 個が 1 つの電流を分け合う',
+  task: 'sweep', testSteps: 10,
+  build: softmax,
+  html: `<h3>ソフトマックス（勝者総取り）</h3>
+<p class="meta">関連する研究: 勝者総取り回路によるソフトマックスの研究（→ 先行研究）。回路そのものは差動対を 3 本に増やした古典的な構成。</p>
+<p><b>何をする回路か。</b> 分類の最後に使う「ソフトマックス関数」を、トランジスタの性質だけで計算する。入力の電圧がいちばん高いトランジスタが電流の大部分を取り、出力の合計はいつも一定（確率の合計が 1）になる。</p>
+<p><b>しくみ。</b> 3 個のトランジスタのエミッタを 1 点にまとめ、そこから電流源で 1 mA を引く。バイポーラトランジスタの電流はベース電圧の指数関数なので、k 番目の取り分は exp(V_k / V_T) ÷ 全員の合計 になる（V_T は約 26 mV）。これはソフトマックスの式そのもの。負荷抵抗 1 kΩ の両端の電圧（0〜1 V）がそのまま確率を表す。</p>
+<p><b>見どころ。</b> 右の「出力の地図」は、入力 x1・x2 を平面全体で変えたときの p1（1 番目の取り分）。x1 が x2 と 0 V（3 番目の入力）の両方より高い領域だけが赤くなる。入力電源の倍率（1 目盛り 50 mV）を大きくすると境目が急になり、「勝者総取り」に近づく。</p>
+<p><b>注意。</b> この回路は学習しない。計算の部品としての例。</p>`
+});
+
+NNC.GALLERY_FN = { mlp, linearPot, perceptron, fetLattice, hopfield, softmax };
 NNC.galleryById = id => G.find(g => g.id === id);
 
 })(typeof window !== 'undefined' ? window : globalThis);

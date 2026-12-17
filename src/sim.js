@@ -80,6 +80,11 @@ NNC.TASKS = [
     }
   }
 ];
+NNC.TASKS.push({
+  id: 'sweep', name: '入力を振るだけ（学習なし）', kind: 'reg', nIn: 2, nOut: 1, view: 'map', noTarget: true,
+  desc: '正解のないタスク。入力 x1・x2 を平面全体で変えたときの回路の出力を、地図として見るだけ。学習しない回路（アンプやソフトマックスなど）のふるまいを調べるのに使う。',
+  gen() { const d = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) d.push({ x: [i - 1, j - 1], y: [0] }); return d; }
+});
 function clip(v) { return Math.max(-1, Math.min(1, v)); }
 NNC.taskById = id => NNC.TASKS.find(t => t.id === id) || NNC.TASKS[0];
 
@@ -195,12 +200,18 @@ class Runner {
 
   /** 素子の状態を動かさずに、入力 x に対する出力を読む（推論） */
   predict(x) {
+    if (this.protocol.evalDynamic) {
+      // 時間をかけて落ち着く回路（連想記憶など）: 手順どおりに動かして読み、素子の状態は元に戻す
+      const snap = this.ckt.snapshot(), t = this.simTime, last = this.last;
+      const out = this.present({ x });
+      this.ckt.restore(snap); this.simTime = t; this.last = last;
+      return out;
+    }
     this._apply({ x }, this.protocol.evalClocks);
     this.ckt.solveFrozen();
     return this.readOutputs();
   }
 
-  /** 全データで採点する（素子の状態は動かさない） */
   evaluate() {
     const snap = this.ckt.x.slice();
     let loss = 0, ok = 0; const outs = [];
@@ -242,7 +253,7 @@ class Runner {
     if (this.nIn < t.nIn) msgs.push(`このタスクは入力が ${t.nIn} 個ありますが、回路の入力電源（出すもの = 入力 x）は ${this.nIn} 個ぶんしかありません。`);
     if (this.nIn > t.nIn) msgs.push(`回路には入力 x${t.nIn + 1} 以降の電源がありますが、このタスクの入力は ${t.nIn} 個です（余った入力は 0 になります）。`);
     if (this.outs.length < t.nOut) msgs.push(`このタスクは出力が ${t.nOut} 個ありますが、「タスクの出力として読む」プローブは ${this.outs.length} 個です。`);
-    if (this.nTg === 0) msgs.push('教師 y を出す電源がありません。正解が回路に伝わらないので、学習は進みません（推論だけならこのままで構いません）。');
+    if (this.nTg === 0 && !t.noTarget && !this.protocol.evalDynamic) msgs.push('教師 y を出す電源がありません。正解が回路に伝わらないので、学習は進みません（推論だけならこのままで構いません）。');
     return msgs;
   }
 }

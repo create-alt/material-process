@@ -588,8 +588,43 @@ def('xbar_col', {
       b.wire(a + '.b', n + '.t'); b.wire(c + '.b', n + '.t', [[x + 70, 500], [x + 70, 400]]); b.wire(r + '.a', n + '.t'); b.gnd(r + '.b', x + 110, 550);
       b.net(n + '.t', 'ref' + name, x + 150, 400, false, 0);
     }
-    sel(760, 'A', 'UP', 'DN'); sel(1080, 'B', 'DN', 'UP');
+    sel(760, 'A', 'UP', 'DN'); sel(1160, 'B', 'DN', 'UP');
     b.text(160, -70, '上: 電流を電圧に変える回路とサンプル & ホールド　下: 更新の判定（UP / DN）と、書き込み電圧の選択', 11);
+    return b.doc();
+  }
+});
+
+/* ---------------------------------------------------------------------------
+ * ホップフィールドネットワークのニューロン（Hopfield 1984 のアンプ + RC）
+ * ------------------------------------------------------------------------- */
+def('hop_neuron', {
+  name: 'ホップフィールドのニューロン', short: 'ニューロン', cat: 'neuron', w: 100,
+  ref: 'cai2020',
+  params: [{ key: 'C', label: 'キャパシタ', unit: 'F', def: 100e-9 }, { key: 'gain', label: 'アンプの増幅率', unit: '倍', def: 10 }],
+  defaults: { C: 100e-9, gain: 10 },
+  desc: '入力節点 U にキャパシタと抵抗をつなぎ、その電圧を、出力が ±1 V で頭打ちになるアンプで増幅して V に出す。もう 1 個のアンプで符号を反転した −V も出す（負の重みを抵抗だけで作るため）。合図 INIT が High の間は、スイッチが U を初期値 X につなぐ。Low になると U は他のニューロンから抵抗を通って流れ込む電流だけで動く。Hopfield (1984) の連続時間モデルと同じ構成。',
+  law: 'C dU/dt = Σ 流れ込む電流 − U/R　／　V = ±1 V で頭打ちになる（増幅率 × U）　／　NV = −V',
+  apply(p) { return { C1: { C: p.C }, Rf: { R: 1e3 * (Math.max(1.01, p.gain) - 1) } }; },
+  build(p) {
+    const b = B();
+    const sw = b.add('SW', 240, 120, { Ron: 100, Roff: 1e9 }, 0, 'S1');
+    b.port('X', 140, 120, 'L', 0, sw + '.a', '初期値（INIT が High の間だけ U につながる）'); b.net(sw + '.c', 'INIT', 240, 70, true, 3);
+    const u = b.add('NODE', 320, 120, {}, 0, 'u'); b.wire(sw + '.b', u + '.t');
+    const c = b.add('C', 320, 180, { C: p.C, ic: 0 }, 1, 'C1'), rl = b.add('R', 380, 180, { R: 100e3 }, 1, 'Rl');
+    b.wire(c + '.a', u + '.t'); b.gnd(c + '.b', 320, 230); b.wire(rl + '.a', u + '.t', [[380, 120]]); b.gnd(rl + '.b', 380, 230);
+    const a1 = b.add('OPAMP', 500, 110, { A: 1e5, Vhi: 1, Vlo: -1 }, 0, 'U1');
+    b.wire(u + '.t', a1 + '.p', [[440, 120]]);
+    const rf = b.add('R', 500, 40, { R: 1e3 * (p.gain - 1) }, 0, 'Rf'), rg = b.add('R', 440, 60, { R: 1e3 }, 1, 'Rg');
+    const fb = b.add('NODE', 460, 100, {}, 0, 'fb'), o1 = b.add('NODE', 570, 110, {}, 0, 'o1');
+    b.wire(a1 + '.n', fb + '.t'); b.wire(a1 + '.o', o1 + '.t'); b.wire(rf + '.a', fb + '.t', [[460, 40]]); b.wire(rf + '.b', o1 + '.t', [[570, 40]]);
+    b.wire(rg + '.b', fb + '.t', [[440, 100]]); b.gnd(rg + '.a', 440, 20, 2);
+    const r1 = b.add('R', 640, 110, { R: 10e3 }, 0, 'R1'), a2 = b.add('OPAMP', 760, 120, { A: 1e5, Vhi: 12, Vlo: -12 }, 0, 'U2'), r2 = b.add('R', 760, 50, { R: 10e3 }, 0, 'R2');
+    const n2 = b.add('NODE', 700, 110, {}, 0, 'n2'), o2 = b.add('NODE', 830, 120, {}, 0, 'o2');
+    b.wire(o1 + '.t', r1 + '.a'); b.wire(r1 + '.b', n2 + '.t'); b.wire(a2 + '.n', n2 + '.t'); b.gnd(a2 + '.p', 720, 160); b.wire(a2 + '.o', o2 + '.t');
+    b.wire(r2 + '.a', n2 + '.t', [[700, 50]]); b.wire(r2 + '.b', o2 + '.t', [[830, 50]]);
+    b.port('U', 140, 300, 'R', 0, null, '入力節点（他のニューロンからの抵抗をここにつなぐ）'); b.net('P_U.t', 'U', 160, 300, false, 0); b.net(u + '.t', 'U', 320, 90, false, 3);
+    b.port('V', 140, 340, 'R', 1, null, '出力（−1〜+1 V）'); b.net('P_V.t', 'V', 160, 340, false, 0); b.net(o1 + '.t', 'V', 570, 160, false, 1);
+    b.port('NV', 140, 380, 'R', 2, null, '反転した出力'); b.net('P_NV.t', 'NV', 160, 380, false, 0); b.net(o2 + '.t', 'NV', 870, 120, false, 0);
     return b.doc();
   }
 });

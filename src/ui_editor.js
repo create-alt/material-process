@@ -427,7 +427,7 @@ A.fit = function () {
   for (const q of d.parts) {
     const g = NNC.partGeom(q, A.lib), b = g.box, r = (q.rot || 0) % 2;
     const hw = Math.max(Math.abs(r ? b[1] : b[0]), Math.abs(r ? b[3] : b[2])) + 14, hh = Math.max(Math.abs(r ? b[0] : b[1]), Math.abs(r ? b[2] : b[3])) + 14;
-    const ex = q.type === 'TEXT' ? (q.p.text || '').length * 12 : (q.type === 'NET' || q.type === 'PORT' ? 60 : 0);
+    const ex = q.type === 'TEXT' ? Math.min(300, (q.p.text || '').length * 6) : (q.type === 'NET' || q.type === 'PORT' ? 60 : 0);
     x1 = Math.min(x1, q.x - hw - (q.type === 'PORT' ? ex : 0)); x2 = Math.max(x2, q.x + hw + ex); y1 = Math.min(y1, q.y - hh - 20); y2 = Math.max(y2, q.y + hh);
   }
   const r = cv.getBoundingClientRect(), W = r.width || 800, H = r.height || 600;

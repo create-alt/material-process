@@ -202,7 +202,7 @@ function drawTaskView() {
     g.strokeStyle = C.axis; g.strokeRect(ox, oy, S, S);
     const px = x => ox + cs / 2 + (x + 1) / 2 * (S - cs), py = y => oy + S - cs / 2 - (y + 1) / 2 * (S - cs);
     const ev = r.lastEval;
-    r.data.forEach((s, i) => {
+    if (!r.task.noTarget) r.data.forEach((s, i) => {
       const pos = s.y[0] > 0, ok = ev && ev.outs[i] ? (ev.outs[i][0] > 0) === pos : true;
       g.lineWidth = 2; g.strokeStyle = '#fff'; g.fillStyle = pos ? '#c22f30' : '#1757ac';
       g.beginPath();
@@ -300,8 +300,7 @@ function drawCharts() {
   const r = A.runner;
   if (!r || $('#tab-learn').hidden) return;
   const cl = $('#ch-loss');
-  if (!cl) return;
-  lineChart(cl, r.history.map(hh => [hh.n, Math.max(hh.loss, 1e-9)]), { log: true, h: 130, color: C.blue, tip: v => '誤差 ' + v.toExponential(2) });
+  if (cl) lineChart(cl, r.history.map(hh => [hh.n, Math.max(hh.loss, 1e-9)]), { log: true, h: 130, color: C.blue, tip: v => '誤差 ' + v.toExponential(2) });
   const ca = $('#ch-acc');
   if (ca) lineChart(ca, r.history.map(hh => [hh.n, hh.acc * 100]), { min: 0, max: 100, h: 96, color: C.aqua, fmt: v => v.toFixed(0) + '%', tip: v => '正解率 ' + v.toFixed(0) + '%' });
   drawTaskView(); drawStates(); drawScope();
@@ -323,10 +322,14 @@ function renderLearn() {
   const el = $('#tab-learn'), r = A.runner;
   if (!r) { el.innerHTML = '<p class="muted">回路がありません。「回路例」から開くか、左の部品を置いてください。</p>'; return; }
   const t = r.task, cls = t.kind === 'class';
-  let h = `<div class="tiles"><div class="tile"><div class="k">見せたデータ</div><div class="v"><span id="tl-n">0</span><span class="small muted"> 件</span></div></div><div class="tile"><div class="k">誤差（全データ平均）</div><div class="v" id="tl-loss">–</div></div><div class="tile"><div class="k">正解率</div><div class="v" id="tl-acc">–</div></div></div><div class="small" id="tl-fail" style="color:#a3282a"></div>`;
-  h += `<div class="chart-t">誤差の推移</div><div class="chart-s">出力と正解の差の二乗平均（縦軸は対数）。横軸は回路に見せたデータの件数。</div><div class="chart"><canvas id="ch-loss"></canvas></div>`;
-  if (cls) h += `<div class="chart-t">正解率の推移</div><div class="chart"><canvas id="ch-acc"></canvas></div>`;
-  if (t.view === 'map') h += `<div class="chart-t">出力の地図</div><div class="chart-s">入力 (x1, x2) を平面全体で変えたときの、回路の出力。学習が進むと色の境目がデータを分ける形になる。</div><div class="chart"><canvas id="ch-task"></canvas></div><div class="legend"><span><i style="background:#257de0"></i>出力 −1</span><span><i style="background:#efefef;border:1px solid #ccc"></i>0</span><span><i style="background:#ec4647"></i>出力 +1</span><span>● 正解 +1</span><span>▲ 正解 −1</span><span>○ 囲み = 不正解</span></div>`;
+  let h = '';
+  if (t.noTarget) h += `<div class="info">このタスクには正解がないので、誤差や正解率は出ません。下の地図で回路の出力だけを見ます。</div>`;
+  else {
+    h += `<div class="tiles"><div class="tile"><div class="k">見せたデータ</div><div class="v"><span id="tl-n">0</span><span class="small muted"> 件</span></div></div><div class="tile"><div class="k">誤差（全データ平均）</div><div class="v" id="tl-loss">–</div></div><div class="tile"><div class="k">正解率</div><div class="v" id="tl-acc">–</div></div></div><div class="small" id="tl-fail" style="color:#a3282a"></div>`;
+    h += `<div class="chart-t">誤差の推移</div><div class="chart-s">出力と正解の差の二乗平均（縦軸は対数）。横軸は回路に見せたデータの件数。</div><div class="chart"><canvas id="ch-loss"></canvas></div>`;
+    if (cls) h += `<div class="chart-t">正解率の推移</div><div class="chart"><canvas id="ch-acc"></canvas></div>`;
+  }
+  if (t.view === 'map') h += `<div class="chart-t">出力の地図</div><div class="chart-s">入力 (x1, x2) を平面全体で変えたときの、回路の出力。${t.noTarget ? '' : '学習が進むと色の境目がデータを分ける形になる。'}</div><div class="chart"><canvas id="ch-task"></canvas></div><div class="legend"><span><i style="background:#257de0"></i>出力 −1</span><span><i style="background:#efefef;border:1px solid #ccc"></i>0</span><span><i style="background:#ec4647"></i>出力 +1</span>${t.noTarget ? '' : '<span>● 正解 +1</span><span>▲ 正解 −1</span><span>○ 囲み = 不正解</span>'}</div>`;
   else if (t.view === 'curve') h += `<div class="chart-t">入力と出力の関係</div><div class="chart-s">横軸が入力 x、縦軸が出力。</div><div class="chart"><canvas id="ch-task"></canvas></div><div class="legend"><span><i style="background:${C.orange};border-radius:50%"></i>正解のデータ</span><span><i style="background:${C.blue};height:3px;vertical-align:3px"></i>回路の出力</span></div>`;
   else if (t.view === 'bars') h += `<div class="chart-t">正解と出力の比較</div><div class="chart-s">横軸が正解、縦軸が回路の出力。斜めの線に乗れば正しい。</div><div class="chart"><canvas id="ch-task"></canvas></div><div class="legend"><span><i style="background:${C.blue};border-radius:50%"></i>出力 1</span><span><i style="background:${C.orange}"></i>出力 2</span></div>`;
   else if (t.view === 'pix') h += `<div class="chart-t">30 枚の画像と回路の答え</div><div class="chart-s">枠が緑なら正解、赤なら不正解。下の文字は回路が選んだ答え。クリックするとその画像を回路に入力する。</div><div class="pixgrid" id="pixgrid"></div>`;

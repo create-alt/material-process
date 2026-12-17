@@ -70,7 +70,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 #cv.placing { cursor: copy; }
 #status { flex: none; min-height: 26px; padding: 4px 10px; font-size: 12px; color: var(--ink2); background: var(--surface); border-top: 1px solid var(--line); }
 #status .warn { color: var(--warn-ink); background: var(--warn-bg); padding: 1px 6px; border-radius: 4px; margin-right: 6px; display: inline-block; }
-#hint { position: absolute; left: 10px; bottom: 8px; font-size: 11.5px; color: var(--ink2); background: rgba(255,255,255,.88); padding: 3px 8px; border-radius: 5px; pointer-events: none; max-width: calc(100% - 270px); }
+#hint { position: absolute; left: 10px; bottom: 8px; font-size: 11.5px; color: var(--ink2); background: rgba(255,255,255,.88); padding: 3px 8px; border-radius: 5px; pointer-events: none; max-width: calc(100% - 350px); }
 #readonly-note { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); font-size: 12px; background: var(--warn-bg); color: var(--warn-ink); padding: 4px 10px; border-radius: 6px; }
 #legend-v { position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: var(--ink2); background: rgba(255,255,255,.9); padding: 4px 8px; border-radius: 5px; display: flex; align-items: center; gap: 6px; }
 #legend-v .bar { width: 90px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #1757ac, #9dc8f7, #d9d9d9, #f3a1a1, #c22f30); }
@@ -1133,9 +1133,11 @@ NNC.flatten = function (doc, lib) {
 
 /** 回路図をコードで組み立てるための小さな道具（回路例とモジュールの定義に使う） */
 class DocBuilder {
-  constructor() { this.parts = []; this.wires = []; this.n = 0; }
+  constructor() { this.parts = []; this.wires = []; this.n = 0; this.ids = new Set(); }
   add(type, x, y, p, rot, id) {
     id = id || (type.replace(/[^A-Za-z]/g, '').slice(0, 3).toLowerCase() + (++this.n));
+    if (this.ids.has(id)) throw new Error('部品の名前が重複しています: ' + id);
+    this.ids.add(id);
     this.parts.push({ id, type, x: x || 0, y: y || 0, rot: rot || 0, p: p || {} });
     return id;
   }
@@ -1721,6 +1723,47 @@ def('cl_edge_lin', {
   }
 });
 
+/* 自己学習エッジ（デジタルポテンショ型）: Dillavou ら (2021) の「比較器 + XOR + 可変抵抗」 */
+def('cl_edge_pot', {
+  name: '自己学習エッジ（デジタルポテンショ型）', short: '可変抵抗エッジ', cat: 'learn', w: 120, h: 60,
+  ref: 'dillavou2021',
+  params: [
+    { key: 'pos0', label: '抵抗の段の初期値（0〜段数−1）', type: 'int', def: 64 },
+    { key: 'Rmax', label: '最大の抵抗値', unit: 'Ω', def: 100e3 },
+    { key: 'steps', label: '段数', type: 'int', def: 128 }
+  ],
+  defaults: { pos0: 64, Rmax: 100e3, steps: 128 },
+  desc: 'デジタル信号で抵抗値を 1 段ずつ変えられる可変抵抗（デジタルポテンショメータ）を、フリー網の辺とクランプ網の辺に 1 本ずつ使ったツインエッジ。2 本はいつも同じ値。2 個の計装アンプ（電圧制御電圧源）が辺の両端の電圧差 ΔV_F・ΔV_C を取り出し、2 個の比較器が「ΔV_C > ΔV_F か」「ΔV_C < 0 か」を判定し、XOR ゲートがその 2 つから「クランプ側の電圧差のほうが大きいか」を決める。クロック CLK が立ち上がるたびに、大きければ抵抗を 1 段上げ、そうでなければ 1 段下げる。Dillavou ら (2021) の基板と同じ論理。元の回路にある D フリップフロップ（比較結果を一時保存する回路）は、このシミュレータでは 1 ステップの中で比較結果が確定しているので省いている。',
+  law: 'CLK の立ち上がりごと:  |ΔV_C| > |ΔV_F| なら R を 1 段上げる、そうでなければ 1 段下げる　（R = 段 / (段数 − 1) × 最大値）',
+  apply(p) { return { P1: { pos0: p.pos0, Rmax: p.Rmax, steps: p.steps } }; },
+  build(p) {
+    const b = B();
+    const P1 = b.add('DPOT', 300, 120, { Rmax: p.Rmax, steps: p.steps, Rw: 100, pos0: p.pos0 }, 0, 'P1');
+    b.port('aF', 160, 100, 'L', 0, P1 + '.a1', 'フリー網の辺の一端');
+    b.port('aC', 160, 140, 'L', 1, P1 + '.a2', 'クランプ網の辺の一端');
+    b.port('bF', 160, 220, 'R', 0, null, 'フリー網の辺の他端'); b.port('bC', 160, 260, 'R', 1, null, 'クランプ網の辺の他端');
+    b.net('P_bF.t', 'bF', 180, 220, false, 0); b.net('P_bC.t', 'bC', 180, 260, false, 0);
+    b.net('P_aF.t', 'aF', 200, 70, false, 3); b.net('P_aC.t', 'aC', 200, 170, false, 1);
+    b.net(P1 + '.b1', 'bF', 380, 100, false, 0); b.net(P1 + '.b2', 'bC', 380, 140, false, 0);
+    // 計装アンプ: 辺の両端の電圧差を取り出す（辺からは電流を取らない）
+    const EF = b.add('VCVS', 620, 80, { gain: 1 }, 0, 'EF'), EC = b.add('VCVS', 620, 200, { gain: 1 }, 0, 'EC');
+    b.net(EF + '.cp', 'aF', 560, 70, false, 2); b.net(EF + '.cn', 'bF', 560, 90, false, 2); b.gnd(EF + '.on', 660, 120);
+    b.net(EC + '.cp', 'aC', 560, 190, false, 2); b.net(EC + '.cn', 'bC', 560, 210, false, 2); b.gnd(EC + '.on', 660, 240);
+    b.net(EF + '.op', 'dVF', 680, 70, false, 0); b.net(EC + '.op', 'dVC', 680, 190, false, 0);
+    // 比較器（出力は 0 V か 5 V）
+    const cmp = { A: 1e5, Vhi: 5, Vlo: 0 };
+    const U1 = b.add('OPAMP', 860, 80, cmp, 0, 'U1'), U2 = b.add('OPAMP', 860, 200, cmp, 0, 'U2');
+    b.net(U1 + '.n', 'dVF', 800, 70, false, 2); b.net(U1 + '.p', 'dVC', 800, 90, false, 2);
+    b.net(U2 + '.n', 'dVC', 800, 190, false, 2); b.gnd(U2 + '.p', 820, 240);
+    const X1 = b.add('GATE', 1000, 140, { kind: 'XOR' }, 0, 'X1');
+    b.wire(U1 + '.o', X1 + '.a', [[930, 80], [930, 130]]); b.wire(U2 + '.o', X1 + '.b', [[930, 200], [930, 150]]);
+    b.net(X1 + '.o', 'UD', 1050, 140, false, 0);
+    b.net(P1 + '.ud', 'UD', 290, 200, false, 1); b.net(P1 + '.clk', 'CLK', 310, 230, true, 1);
+    b.text(560, 30, '上: ΔV_F と ΔV_C を取り出す　右: ΔV_C > ΔV_F と ΔV_C < 0 を判定し、XOR で「R を上げるか下げるか」を決める', 11);
+    return b.doc();
+  }
+});
+
 /* クランプ回路（単一出力）: O_C = O_F + η (L − O_F) をアナログ帰還で作り続ける */
 def('cl_clamp', {
   name: 'クランプ回路（単一出力）', short: 'クランプ', cat: 'learn', w: 100, h: 60,
@@ -1880,7 +1923,7 @@ def('cl_layer', {
       for (let j = 0; j < M; j++) {
         const x = x0 + j * dx;
         const g0 = p.Glo + (p.Ghi - p.Glo) * r();
-        const ep = p.edge === 'pot' ? { pos0: Math.round(g0) } : (p.edge === 'fet' ? { G0: g0, R0: p.R0, C0: p.C0 } : { G0: g0, R0: p.R0, C0: p.C0 });
+        const ep = p.edge === 'pot' ? { pos0: Math.round(20 + 88 * r()) } : (p.edge === 'fet' ? { G0: g0, R0: p.R0, C0: p.C0 } : { G0: g0, R0: p.R0, C0: p.C0 });
         const e = b.add(etype, x, y, ep, 0, 'E' + (i + 1) + '_' + (j + 1));
         const nf = b.add('NODE', x - 80, y - 30, {}, 0, 'rf' + i + '_' + j), nc = b.add('NODE', x - 100, y + 30, {}, 0, 'rc' + i + '_' + j);
         b.wire(e + '.aF', nf + '.t', [[x - 80, y - 10]]); b.wire(e + '.aC', nc + '.t', [[x - 100, y + 10]]);
@@ -1906,6 +1949,156 @@ def('cl_layer', {
       b.port('oC' + (j + 1), x + 110, yb + 30, 'R', 2 * j + 1, colC[j] + '.t', '出力 ' + (j + 1) + '（クランプ網）');
     }
     b.text(x0 - 170, 60, '横の線 = 入力、縦の線 = 出力。交点ごとにツインエッジが 1 個（上の線がフリー網、下の線がクランプ網）', 12);
+    return b.doc();
+  }
+});
+
+/* ---------------------------------------------------------------------------
+ * メモリスタ・クロスバーと、その周辺回路（Prezioso ら 2015 の方式）
+ * ------------------------------------------------------------------------- */
+def('mem_xbar', {
+  name: 'メモリスタ・クロスバー', short: p => `クロスバー ${p.N}×${p.M}`, cat: 'synapse', w: 100,
+  ref: 'prezioso2015',
+  params: [
+    { key: 'N', label: '行（入力線）の本数', type: 'int', def: 3, min: 1, max: 12 },
+    { key: 'M', label: '列（出力線）の本数', type: 'int', def: 2, min: 1, max: 12 },
+    { key: 'Gon', label: '最大のコンダクタンス', unit: 'S', def: 100e-6 },
+    { key: 'Goff', label: '最小のコンダクタンス', unit: 'S', def: 10e-6 },
+    { key: 'Vth', label: '書き込みが始まる電圧', unit: 'V', def: 1.0 },
+    { key: 'k', label: '書き込みの速さ', unit: '1/(V·s)', def: 100 },
+    { key: 'seed', label: '初期値の乱数の種', type: 'int', def: 1 }
+  ],
+  defaults: { N: 3, M: 2, Gon: 100e-6, Goff: 10e-6, Vth: 1.0, k: 100, seed: 1 },
+  desc: '横の線（行）と縦の線（列）の交点すべてに、メモリスタを 1 個ずつ挟んだ格子。行に電圧をかけ、列を 0 V に保つと、列に流れ込む電流は「行の電圧 × 交点のコンダクタンス」の合計になる。つまり、オームの法則とキルヒホッフの法則だけで行列とベクトルの掛け算ができる。メモリスタの両端にしきい値より大きい電圧がかかると、そのメモリスタだけコンダクタンスが変わる。行と列に半分ずつの電圧をかければ、狙った交点だけを書き換えられる（V/2 方式）。',
+  law: 'I(列 i) = Σⱼ Gⱼᵢ · V(行 j)　（列を 0 V に保ったとき）',
+  grid: p => [p.N | 0, p.M | 0],
+  build(p) {
+    const b = B(), N = Math.max(1, Math.min(12, p.N | 0)), M = Math.max(1, Math.min(12, p.M | 0));
+    const r = NNC.rng((p.seed | 0) * 131 + N * 17 + M);
+    const x0 = 300, y0 = 120, dx = 100, dy = 70, rn = [], cn = [];
+    for (let i = 0; i < N; i++) {
+      const y = y0 + i * dy;
+      for (let j = 0; j < M; j++) {
+        const x = x0 + j * dx;
+        const m = b.add('MEM', x, y + 30, { Gon: p.Gon, Goff: p.Goff, Vp: p.Vth, Vn: p.Vth, k: p.k, w0: 0.25 + 0.5 * r(), window: 1 }, 0, 'M' + (i + 1) + '_' + (j + 1));
+        const a = b.add('NODE', x - 30, y, {}, 0, 'r' + i + '_' + j), c = b.add('NODE', x + 40, y + 30, {}, 0, 'c' + i + '_' + j);
+        b.wire(m + '.p', a + '.t'); b.wire(m + '.n', c + '.t');
+        if (j > 0) b.wire(rn[j - 1] + '.t', a + '.t'); else b.port('r' + (i + 1), x0 - 100, y, 'L', i, a + '.t', '行 ' + (i + 1) + '（入力線）');
+        rn[j] = a;
+        if (i > 0) b.wire(cn[j] + '.t', c + '.t');
+        cn[j] = c;
+      }
+    }
+    for (let j = 0; j < M; j++) { const pt = b.add('PORT', x0 + j * dx + 40, y0 + N * dy + 20, { name: 'c' + (j + 1), side: 'R', order: j, desc: '列 ' + (j + 1) + '（出力線）' }, 3, 'P_c' + (j + 1)); b.wire(cn[j] + '.t', pt + '.t'); }
+    b.text(x0 - 100, 60, '横の線 = 行（入力）、縦の線 = 列（出力）。交点ごとにメモリスタが 1 個', 12);
+    return b.doc();
+  }
+});
+
+def('xbar_row', {
+  name: '行ドライバ（クロスバーの入力側）', short: '行ドライバ', cat: 'synapse', w: 100, h: 40,
+  ref: 'prezioso2015',
+  params: [], defaults: {},
+  desc: 'クロスバーの行 1 本を駆動する回路。入力 X が High（画素が黒）のとき、行を全体共通の「行電圧の線 VROW」につなぐ。Low のときは 0 V につなぐ。VROW は、読み出しのとき +0.1 V、書き込み（増やす）のとき +0.65 V、書き込み（減らす）のとき −0.65 V になる。アナログスイッチ 2 個だけでできている。',
+  law: 'V(OUT) = X が High なら V(VROW)、Low なら 0 V',
+  build() {
+    const b = B();
+    const s1 = b.add('SW', 300, 120, { Ron: 1, Roff: 1e9 }, 0, 'S1'), s2 = b.add('SW', 300, 220, { Ron: 1, Roff: 1e9, invert: 1 }, 0, 'S2');
+    b.net(s1 + '.a', 'VROW', 220, 120, true, 2); b.gnd(s2 + '.a', 250, 250);
+    const n = b.add('NODE', 380, 120, {}, 0, 'n1');
+    b.wire(s1 + '.b', n + '.t'); b.wire(s2 + '.b', n + '.t', [[380, 220]]);
+    const px = b.port('X', 160, 60, 'L', 0, s1 + '.c', '入力（0 V = 白、5 V = 黒）');
+    b.wire(px + '.t', s2 + '.c', [[200, 60], [200, 180], [300, 180]]);
+    b.port('OUT', 160, 300, 'R', 0, null, 'クロスバーの行へ'); b.net('P_OUT.t', 'OUT', 180, 300, false, 0); b.net(n + '.t', 'OUT', 420, 120, false, 0);
+    return b.doc();
+  }
+});
+
+def('xbar_col', {
+  name: '列の読み書き回路（出力ニューロン + 更新の判定）', short: '読み書き回路', cat: 'synapse', w: 120,
+  ref: 'prezioso2015',
+  params: [{ key: 'Rf', label: '電流→電圧の変換抵抗 Rf', unit: 'Ω', def: 20e3 }],
+  defaults: { Rf: 20e3 },
+  desc: 'クロスバーの列 2 本（A と B）を受け持つ回路。重みは「A のコンダクタンス − B のコンダクタンス」で表す。①読み出し（READ が High）: 2 個のオペアンプが列を 0 V に保ちながら電流を電圧に変え、OUT = Rf ×（A の電流 − B の電流）を出す。その電圧をスイッチとキャパシタで覚えておく（サンプル & ホールド）。②判定: 比較器 2 個と論理ゲート 2 個が、覚えた出力と教師電圧 T から「増やす（UP）」「減らす（DN）」を決める。教師が正なのに出力が教師より低ければ UP、教師が負なのに出力が教師より高ければ DN、それ以外は何もしない。③書き込み: オペアンプの帰還をスイッチで短絡してフォロワに切り替え、UP / DN に応じて列を全体共通の書き込み電圧の線（VSETC・VRSTC）につなぐ。行ドライバの電圧と合わせて、しきい値を超えた交点だけが書き換わる。',
+  law: 'OUT = Rf (I_A − I_B)　／　UP = (T > 0) かつ (OUT < T)、DN = (T < 0) かつ (OUT > T)',
+  apply(p) { return { Rf1: { R: p.Rf }, Rf2: { R: p.Rf }, Rs: { R: p.Rf } }; },
+  build(p) {
+    const b = B(), oa = { A: 1e5, Vhi: 12, Vlo: -12 }, cmp = { A: 1e5, Vhi: 5, Vlo: 0 }, sw = { Ron: 1, Roff: 1e9 };
+    // --- 電流 → 電圧（2 段で差を取る）
+    const U1 = b.add('OPAMP', 320, 130, oa, 0, 'U1'), U2 = b.add('OPAMP', 600, 130, oa, 0, 'U2');
+    const Rf1 = b.add('R', 320, 60, { R: p.Rf }, 0, 'Rf1'), Rf2 = b.add('R', 600, 60, { R: p.Rf }, 0, 'Rf2'), Rs = b.add('R', 460, 120, { R: p.Rf }, 0, 'Rs');
+    const B1 = b.add('SW', 320, 20, Object.assign({ invert: 1 }, sw), 0, 'B1'), B2 = b.add('SW', 600, 20, Object.assign({ invert: 1 }, sw), 0, 'B2');
+    const nA = b.add('NODE', 260, 120, {}, 0, 'nA'), oA = b.add('NODE', 390, 130, {}, 0, 'oA'), nB = b.add('NODE', 540, 120, {}, 0, 'nB'), oB = b.add('NODE', 670, 130, {}, 0, 'oB');
+    b.wire(U1 + '.n', nA + '.t'); b.wire(U1 + '.o', oA + '.t'); b.wire(U2 + '.n', nB + '.t'); b.wire(U2 + '.o', oB + '.t');
+    b.wire(Rf1 + '.a', nA + '.t', [[260, 60]]); b.wire(Rf1 + '.b', oA + '.t', [[390, 60]]); b.wire(B1 + '.a', nA + '.t', [[260, 20]]); b.wire(B1 + '.b', oA + '.t', [[390, 20]]);
+    b.wire(Rf2 + '.a', nB + '.t', [[540, 60]]); b.wire(Rf2 + '.b', oB + '.t', [[670, 60]]); b.wire(B2 + '.a', nB + '.t', [[540, 20]]); b.wire(B2 + '.b', oB + '.t', [[670, 20]]);
+    b.wire(oA + '.t', Rs + '.a', [[390, 120]]); b.wire(Rs + '.b', nB + '.t');
+    b.net(B1 + '.c', 'READ', 320, -30, true, 3); b.net(B2 + '.c', 'READ', 600, -30, true, 3);
+    b.port('A', 160, 120, 'L', 0, nA + '.t', 'クロスバーの列 A（重みの ＋ 側）');
+    b.port('B', 160, 220, 'L', 1, null, 'クロスバーの列 B（重みの − 側）'); b.net('P_B.t', 'colB', 180, 220, false, 0); b.net(nB + '.t', 'colB', 540, 170, false, 1);
+    b.net(U1 + '.p', 'refA', 270, 170, false, 1); b.net(U2 + '.p', 'refB', 570, 190, false, 1);
+    b.net(oB + '.t', 'OUT', 710, 130, false, 0);
+    b.port('OUT', 160, 280, 'R', 0, null, '出力電圧'); b.net('P_OUT.t', 'OUT', 180, 280, false, 0);
+    b.port('T', 160, 340, 'R', 1, null, '教師電圧（正解なら正、不正解なら負）'); b.net('P_T.t', 'T', 180, 340, false, 0);
+    // --- サンプル & ホールド
+    const SH = b.add('SW', 860, 130, { Ron: 100, Roff: 1e9 }, 0, 'SH'), CH = b.add('C', 940, 180, { C: 10e-9, ic: 0 }, 1, 'CH');
+    b.net(SH + '.a', 'OUT', 800, 130, false, 2); b.net(SH + '.c', 'READ', 860, 80, true, 3);
+    b.wire(SH + '.b', CH + '.a', [[940, 130]]); b.gnd(CH + '.b', 940, 230); b.net(CH + '.a', 'HOLD', 980, 130, false, 0);
+    // --- 更新の判定
+    const C1 = b.add('OPAMP', 320, 400, cmp, 0, 'C1'), C2 = b.add('OPAMP', 320, 500, cmp, 0, 'C2');
+    b.net(C1 + '.p', 'T', 260, 410, false, 2); b.gnd(C1 + '.n', 270, 370, 2);
+    b.net(C2 + '.p', 'T', 260, 510, false, 2); b.net(C2 + '.n', 'HOLD', 260, 490, false, 2);
+    const GA = b.add('GATE', 480, 400, { kind: 'AND' }, 0, 'G1'), GN = b.add('GATE', 480, 500, { kind: 'NOR' }, 0, 'G2');
+    const j1 = b.add('NODE', 400, 390, {}, 0, 'j1'), j2 = b.add('NODE', 420, 510, {}, 0, 'j2');
+    b.wire(C1 + '.o', j1 + '.t'); b.wire(j1 + '.t', GA + '.a'); b.wire(j1 + '.t', GN + '.a', [[400, 490]]);
+    b.wire(C2 + '.o', j2 + '.t'); b.wire(j2 + '.t', GN + '.b'); b.wire(j2 + '.t', GA + '.b', [[420, 410]]);
+    b.net(GA + '.o', 'UP', 540, 400, false, 0); b.net(GN + '.o', 'DN', 540, 500, false, 0);
+    // --- 書き込みのときに列へかける電圧を選ぶ
+    function sel(x, name, cSet, cRst) {
+      const a = b.add('SW', x, 400, sw, 0, 'S' + name + '1'), c = b.add('SW', x, 500, sw, 0, 'S' + name + '2'), r = b.add('R', x + 110, 500, { R: 10e3 }, 1, 'Rp' + name);
+      b.net(a + '.a', 'VSETC', x - 80, 400, true, 2); b.net(c + '.a', 'VRSTC', x - 80, 500, true, 2);
+      b.net(a + '.c', cSet, x, 350, false, 3); b.net(c + '.c', cRst, x, 450, false, 3);
+      const n = b.add('NODE', x + 110, 400, {}, 0, 'q' + name);
+      b.wire(a + '.b', n + '.t'); b.wire(c + '.b', n + '.t', [[x + 70, 500], [x + 70, 400]]); b.wire(r + '.a', n + '.t'); b.gnd(r + '.b', x + 110, 550);
+      b.net(n + '.t', 'ref' + name, x + 150, 400, false, 0);
+    }
+    sel(760, 'A', 'UP', 'DN'); sel(1160, 'B', 'DN', 'UP');
+    b.text(160, -70, '上: 電流を電圧に変える回路とサンプル & ホールド　下: 更新の判定（UP / DN）と、書き込み電圧の選択', 11);
+    return b.doc();
+  }
+});
+
+/* ---------------------------------------------------------------------------
+ * ホップフィールドネットワークのニューロン（Hopfield 1984 のアンプ + RC）
+ * ------------------------------------------------------------------------- */
+def('hop_neuron', {
+  name: 'ホップフィールドのニューロン', short: 'ニューロン', cat: 'neuron', w: 100,
+  ref: 'cai2020',
+  params: [{ key: 'C', label: 'キャパシタ', unit: 'F', def: 100e-9 }, { key: 'gain', label: 'アンプの増幅率', unit: '倍', def: 10 }],
+  defaults: { C: 100e-9, gain: 10 },
+  desc: '入力節点 U にキャパシタと抵抗をつなぎ、その電圧を、出力が ±1 V で頭打ちになるアンプで増幅して V に出す。もう 1 個のアンプで符号を反転した −V も出す（負の重みを抵抗だけで作るため）。合図 INIT が High の間は、スイッチが U を初期値 X につなぐ。Low になると U は他のニューロンから抵抗を通って流れ込む電流だけで動く。Hopfield (1984) の連続時間モデルと同じ構成。',
+  law: 'C dU/dt = Σ 流れ込む電流 − U/R　／　V = ±1 V で頭打ちになる（増幅率 × U）　／　NV = −V',
+  apply(p) { return { C1: { C: p.C }, Rf: { R: 1e3 * (Math.max(1.01, p.gain) - 1) } }; },
+  build(p) {
+    const b = B();
+    const sw = b.add('SW', 240, 120, { Ron: 100, Roff: 1e9 }, 0, 'S1');
+    b.port('X', 140, 120, 'L', 0, sw + '.a', '初期値（INIT が High の間だけ U につながる）'); b.net(sw + '.c', 'INIT', 240, 70, true, 3);
+    const u = b.add('NODE', 320, 120, {}, 0, 'u'); b.wire(sw + '.b', u + '.t');
+    const c = b.add('C', 320, 180, { C: p.C, ic: 0 }, 1, 'C1'), rl = b.add('R', 380, 180, { R: 100e3 }, 1, 'Rl');
+    b.wire(c + '.a', u + '.t'); b.gnd(c + '.b', 320, 230); b.wire(rl + '.a', u + '.t', [[380, 120]]); b.gnd(rl + '.b', 380, 230);
+    const a1 = b.add('OPAMP', 500, 110, { A: 1e5, Vhi: 1, Vlo: -1 }, 0, 'U1');
+    b.wire(u + '.t', a1 + '.p', [[440, 120]]);
+    const rf = b.add('R', 500, 40, { R: 1e3 * (p.gain - 1) }, 0, 'Rf'), rg = b.add('R', 440, 60, { R: 1e3 }, 1, 'Rg');
+    const fb = b.add('NODE', 460, 100, {}, 0, 'fb'), o1 = b.add('NODE', 570, 110, {}, 0, 'o1');
+    b.wire(a1 + '.n', fb + '.t'); b.wire(a1 + '.o', o1 + '.t'); b.wire(rf + '.a', fb + '.t', [[460, 40]]); b.wire(rf + '.b', o1 + '.t', [[570, 40]]);
+    b.wire(rg + '.b', fb + '.t', [[440, 100]]); b.gnd(rg + '.a', 440, 20, 2);
+    const r1 = b.add('R', 640, 110, { R: 10e3 }, 0, 'R1'), a2 = b.add('OPAMP', 760, 120, { A: 1e5, Vhi: 12, Vlo: -12 }, 0, 'U2'), r2 = b.add('R', 760, 50, { R: 10e3 }, 0, 'R2');
+    const n2 = b.add('NODE', 700, 110, {}, 0, 'n2'), o2 = b.add('NODE', 830, 120, {}, 0, 'o2');
+    b.wire(o1 + '.t', r1 + '.a'); b.wire(r1 + '.b', n2 + '.t'); b.wire(a2 + '.n', n2 + '.t'); b.gnd(a2 + '.p', 720, 160); b.wire(a2 + '.o', o2 + '.t');
+    b.wire(r2 + '.a', n2 + '.t', [[700, 50]]); b.wire(r2 + '.b', o2 + '.t', [[830, 50]]);
+    b.port('U', 140, 300, 'R', 0, null, '入力節点（他のニューロンからの抵抗をここにつなぐ）'); b.net('P_U.t', 'U', 160, 300, false, 0); b.net(u + '.t', 'U', 320, 90, false, 3);
+    b.port('V', 140, 340, 'R', 1, null, '出力（−1〜+1 V）'); b.net('P_V.t', 'V', 160, 340, false, 0); b.net(o1 + '.t', 'V', 570, 160, false, 1);
+    b.port('NV', 140, 380, 'R', 2, null, '反転した出力'); b.net('P_NV.t', 'NV', 160, 380, false, 0); b.net(o2 + '.t', 'NV', 870, 120, false, 0);
     return b.doc();
   }
 });
@@ -1976,8 +2169,8 @@ NNC.TASKS = [
   },
   {
     id: 'reg2', name: '2 入力 2 出力の線形回帰', kind: 'reg', nIn: 2, nOut: 2, view: 'bars',
-    desc: 'Dillavou ら (2021) の実験と同じ形の課題。出力 1 = 0.15·x1 + 0.20·x2、出力 2 = 0.25·x1 + 0.10·x2 を同時に学習する（x は 0〜1）。',
-    gen(seed) { const r = rng(seed + 5), d = []; for (let i = 0; i < 24; i++) { const a = 0.2 + 0.8 * r(), b = 0.2 + 0.8 * r(); d.push({ x: [a, b], y: [0.15 * a + 0.20 * b, 0.25 * a + 0.10 * b] }); } return d; }
+    desc: 'Dillavou ら (2021) の実験と同じ形の課題。出力 1 = 0.30·x1 + 0.20·x2、出力 2 = 0.15·x1 + 0.35·x2 を同時に学習する（x は 0〜1）。',
+    gen(seed) { const r = rng(seed + 5), d = []; for (let i = 0; i < 24; i++) { const a = 0.2 + 0.8 * r(), b = 0.2 + 0.8 * r(); d.push({ x: [a, b], y: [0.30 * a + 0.20 * b, 0.15 * a + 0.35 * b] }); } return d; }
   },
   {
     id: 'pix3', name: '3×3 画素の文字（z・v・n）', kind: 'class', nIn: 9, nOut: 3, view: 'pix',
@@ -1995,6 +2188,11 @@ NNC.TASKS = [
     }
   }
 ];
+NNC.TASKS.push({
+  id: 'sweep', name: '入力を振るだけ（学習なし）', kind: 'reg', nIn: 2, nOut: 1, view: 'map', noTarget: true,
+  desc: '正解のないタスク。入力 x1・x2 を平面全体で変えたときの回路の出力を、地図として見るだけ。学習しない回路（アンプやソフトマックスなど）のふるまいを調べるのに使う。',
+  gen() { const d = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) d.push({ x: [i - 1, j - 1], y: [0] }); return d; }
+});
 function clip(v) { return Math.max(-1, Math.min(1, v)); }
 NNC.taskById = id => NNC.TASKS.find(t => t.id === id) || NNC.TASKS[0];
 
@@ -2110,12 +2308,18 @@ class Runner {
 
   /** 素子の状態を動かさずに、入力 x に対する出力を読む（推論） */
   predict(x) {
+    if (this.protocol.evalDynamic) {
+      // 時間をかけて落ち着く回路（連想記憶など）: 手順どおりに動かして読み、素子の状態は元に戻す
+      const snap = this.ckt.snapshot(), t = this.simTime, last = this.last;
+      const out = this.present({ x });
+      this.ckt.restore(snap); this.simTime = t; this.last = last;
+      return out;
+    }
     this._apply({ x }, this.protocol.evalClocks);
     this.ckt.solveFrozen();
     return this.readOutputs();
   }
 
-  /** 全データで採点する（素子の状態は動かさない） */
   evaluate() {
     const snap = this.ckt.x.slice();
     let loss = 0, ok = 0; const outs = [];
@@ -2157,7 +2361,7 @@ class Runner {
     if (this.nIn < t.nIn) msgs.push(`このタスクは入力が ${t.nIn} 個ありますが、回路の入力電源（出すもの = 入力 x）は ${this.nIn} 個ぶんしかありません。`);
     if (this.nIn > t.nIn) msgs.push(`回路には入力 x${t.nIn + 1} 以降の電源がありますが、このタスクの入力は ${t.nIn} 個です（余った入力は 0 になります）。`);
     if (this.outs.length < t.nOut) msgs.push(`このタスクは出力が ${t.nOut} 個ありますが、「タスクの出力として読む」プローブは ${this.outs.length} 個です。`);
-    if (this.nTg === 0) msgs.push('教師 y を出す電源がありません。正解が回路に伝わらないので、学習は進みません（推論だけならこのままで構いません）。');
+    if (this.nTg === 0 && !t.noTarget && !this.protocol.evalDynamic) msgs.push('教師 y を出す電源がありません。正解が回路に伝わらないので、学習は進みません（推論だけならこのままで構いません）。');
     return msgs;
   }
 }
@@ -2275,8 +2479,824 @@ G.push({
 <p>Kendall らは抵抗値の更新を計算機で行い、回路化は提案にとどめている。ここでは Dillavou らの帰還回路（乗算器 + キャパシタ）を各エッジに持たせ、更新まで回路で行っている。ナッジは電流の注入ではなく、電圧の固定（Coupled Learning の方式）で与えている。素子の値はこのシミュレータ用に選んだもので、論文の値ではない。</p>`
 });
 
+/* ---------------------------------------------------------------------------
+ * 線形の自己学習ネットワーク（デジタルポテンショメータ）
+ * ------------------------------------------------------------------------- */
+function linearPot(opts) {
+  const o = Object.assign({ eta: 0.5, seed: 2 }, opts || {});
+  const b = B();
+  const srcs = [{ kind: 'in', ch: 0, scale: 1, offset: 0 }, { kind: 'in', ch: 1, scale: 1, offset: 0 }, { kind: 'dc', V: 0 }];
+  const cy = 260, sy0 = cy - 40;
+  const sIds = sourceColumn(b, 150, sy0, 40, srcs);
+  const L1 = b.add('M:cl_layer', 350, cy, { N: 3, M: 2, edge: 'pot', tie: 1, seed: o.seed }, 0, 'L1');
+  fanIn(b, sIds, 150, sy0, 40, L1, ['in1', 'in2', 'in3'], 290, cy - 20);
+  for (let j = 0; j < 2; j++) {
+    const y = cy - 80 + j * 160;
+    const K = b.add('M:cl_clamp', 620, y, { eta: o.eta }, 0, 'K' + (j + 1));
+    const n = b.add('NODE', 480, y - 10, {}, 0, 'J' + (j + 1));
+    b.wire(L1 + '.oF' + (j + 1), n + '.t', [[440 + 20 * j, cy - 30 + 40 * j], [440 + 20 * j, y - 10]]);
+    b.wire(n + '.t', K + '.OF');
+    b.wire(L1 + '.oC' + (j + 1), K + '.OC', [[460 - 20 * j + 60 * j, cy - 10 + 40 * j], [460 - 20 * j + 60 * j, y + 10]]);
+    const pr = b.add('PROBE', 480, y - 10, { role: 'out', ch: j, scale: 1, offset: 0, name: '出力 ' + (j + 1) }, 0, 'OUT' + (j + 1));
+    b.wire(n + '.t', pr + '.t');
+    const tg = b.add('V', 780, y + 30, { kind: 'tg', ch: j, scale: 1, offset: 0 }, 0, 'VT' + (j + 1));
+    b.wire(K + '.L', tg + '.p', [[780, y]]); b.gnd(tg + '.n', 780, y + 70);
+  }
+  const ck = b.add('V', 150, cy + 190, { kind: 'clk', clock: 'CLK', hi: 5, lo: 0 }, 0, 'VCK');
+  b.net(ck + '.p', 'CLK', 190, cy + 160, true); b.gnd(ck + '.n', 150, cy + 230);
+  b.text(100, sy0 - 50, '入力 2 個と、基準の 0 V');
+  b.text(290, cy - 70, '可変抵抗の格子（3×2）');
+  b.text(580, cy - 140, 'クランプ回路');
+  b.text(760, cy - 100, '教師');
+  b.text(200, cy + 195, '更新の合図（立ち上がるたびに全エッジが 1 段動く）');
+  const d = b.doc();
+  d.protocol = { dt: 1e-3, phases: [{ name: '提示', steps: 1, clocks: {}, read: true }, { name: '更新', steps: 1, clocks: { CLK: 1 } }], evalClocks: {} };
+  return d;
+}
+G.push({
+  id: 'linear', group: '学習する回路', name: '線形の自己学習ネットワーク', sub: '可変抵抗 + 比較器 + XOR（Dillavou 2021 の方式）',
+  task: 'reg2', testSteps: 3000, expect: (a, b) => b.loss < a.loss * 0.2,
+  build: () => linearPot({}),
+  html: `<h3>線形の自己学習ネットワーク</h3>
+<p class="meta">もとにした研究: Dillavou, Stern, Liu, Durian (2022) "Demonstration of Decentralized, Physics-Driven Learning"（→ 先行研究）</p>
+<p><b>何をする回路か。</b> 抵抗だけでできたネットワークは、出力の電圧が入力の電圧の「重みつき平均」になる。その重み（抵抗値）を、回路自身が 1 段ずつ変えて、目標の足し算・定数倍（線形回帰）を学習する。ソフトウェアでいうと、活性化関数のない 1 層のネットワーク（ADALINE）にあたる。</p>
+<p><b>しくみ。</b> 同じ形の抵抗ネットワークを 2 枚重ねて使う（フリー網とクランプ網）。フリー網は入力だけを与えたときの答えを出す。クランプ網は、出力を「フリー網の答えを正解のほうへ η だけ寄せた電圧」に固定する。各エッジは自分の両端の電圧差を 2 枚で比べ、クランプ網のほうが大きければ抵抗を上げ（電流を減らし）、小さければ下げる。これは Coupled Learning の式 dG/dt ∝ V_F² − V_C² の符号だけを使った更新で、エッジは自分の両端の電圧しか見ていない。</p>
+<table><tr><th>ソフトウェアの部品</th><th>この回路での実体</th></tr>
+<tr><td>重み</td><td>128 段のデジタルポテンショメータの抵抗値（100 Ω〜100 kΩ）</td></tr>
+<tr><td>順伝播</td><td>キルヒホッフの法則（回路が勝手に解く）</td></tr>
+<tr><td>誤差の計算</td><td>クランプ回路（フォロワ 2 個と抵抗 2 本）</td></tr>
+<tr><td>重みの更新</td><td>比較器 2 個と XOR ゲート 1 個</td></tr></table>
+<p><b>見どころ。</b> 「更新」の段階で CLK が立ち上がるたびに、全エッジが必ず 1 段動く（止まることができない）。そのため誤差は 0 まで下がらず、ある高さで細かく揺れ続ける。元の論文でも同じ「誤差の床」が報告されている。</p>
+<p><b>元の実験との違い。</b> 論文のネットワークは 9 節点・16 エッジの網目だが、ここでは見やすいように入力 3 本（x1・x2・0 V）× 出力 2 本の格子（6 エッジ）にした。論文ではクランプ電圧を外部の装置が計算して与えているが、ここでは Dillavou ら (2023) のアナログのクランプ回路を使い、計算機なしで完結させている。XOR のような非線形の課題は、この回路では原理的に学習できない（タスクを XOR に替えて確かめられる）。</p>`
+});
+
+/* ---------------------------------------------------------------------------
+ * パーセプトロン（メモリスタ・クロスバー）
+ * ------------------------------------------------------------------------- */
+function perceptron(opts) {
+  const o = Object.assign({ seed: 1, vr: 0.1, vw: 0.65, m: 0.2 }, opts || {});
+  const b = B(), N = 10, y0 = 80;
+  const ids = [];
+  for (let j = 0; j < N; j++) ids.push(b.add('V', 120, y0 + j * 60, j < 9 ? { kind: 'in', ch: j, scale: 2.5, offset: 2.5 } : { kind: 'dc', V: 5 }, 1, j < 9 ? 'X' + (j + 1) : 'XB'));
+  for (let k = 1; k < N; k++) b.wire(ids[k - 1] + '.n', ids[k] + '.n');
+  b.gnd(ids[N - 1] + '.n', 90, y0 + (N - 1) * 60 + 30);
+  const cyX = y0 + (N - 1) * 30;
+  const X = b.add('M:mem_xbar', 480, cyX, { N, M: 6, seed: o.seed }, 0, 'XB1');
+  for (let j = 0; j < N; j++) {
+    const rd = b.add('M:xbar_row', 260, y0 + j * 60, {}, 0, 'RD' + (j + 1));
+    b.wire(ids[j] + '.p', rd + '.X');
+    const py = cyX - (N - 1) * 10 + j * 20, vx = 350 + 8 * (j < N / 2 ? j : N - 1 - j);
+    b.wire(rd + '.OUT', X + '.r' + (j + 1), [[vx, y0 + j * 60], [vx, py]]);
+  }
+  for (let i = 0; i < 3; i++) {
+    const y = cyX - 200 + i * 200;
+    const K = b.add('M:xbar_col', 720, y, {}, 0, 'CL' + (i + 1));
+    const pA = cyX - 50 + (2 * i) * 20, pB = pA + 20, vx = 570 + 16 * (2 - i);
+    b.wire(X + '.c' + (2 * i + 1), K + '.A', [[vx + 8, pA], [vx + 8, y - 10]]);
+    b.wire(X + '.c' + (2 * i + 2), K + '.B', [[vx, pB], [vx, y + 10]]);
+    const n = b.add('NODE', 840, y - 10, {}, 0, 'JO' + (i + 1));
+    b.wire(K + '.OUT', n + '.t');
+    const pr = b.add('PROBE', 840, y - 10, { role: 'out', ch: i, scale: o.m, offset: 0, name: ['z', 'v', 'n'][i] }, 0, 'OUT' + (i + 1));
+    b.wire(n + '.t', pr + '.t');
+    const tg = b.add('V', 920, y + 50, { kind: 'tg', ch: i, scale: o.m, offset: 0 }, 0, 'VT' + (i + 1));
+    b.wire(K + '.T', tg + '.p', [[920, y + 10]]); b.gnd(tg + '.n', 920, y + 90);
+  }
+  // 全体共通の線: 行の電圧、列の書き込み電圧、読み出しの合図
+  const gy = y0 + N * 60 + 60;
+  const v1 = b.add('V', 200, gy + 60, { kind: 'dc', V: o.vr }, 0, 'VR'), v2 = b.add('V', 200, gy, { kind: 'clk', clock: 'SET', hi: o.vw - o.vr, lo: 0 }, 0, 'VS'), v3 = b.add('V', 200, gy - 60, { kind: 'clk', clock: 'RST', hi: -o.vw - o.vr, lo: 0 }, 0, 'VRS');
+  b.gnd(v1 + '.n', 200, gy + 100); b.wire(v1 + '.p', v2 + '.n'); b.wire(v2 + '.p', v3 + '.n'); b.net(v3 + '.p', 'VROW', 240, gy - 100, true);
+  const v4 = b.add('V', 420, gy, { kind: 'clk', clock: 'SET', hi: -o.vw, lo: 0 }, 0, 'VSC'); b.gnd(v4 + '.n', 420, gy + 40); b.net(v4 + '.p', 'VSETC', 460, gy - 40, true);
+  const v5 = b.add('V', 600, gy, { kind: 'clk', clock: 'RST', hi: o.vw, lo: 0 }, 0, 'VRC'); b.gnd(v5 + '.n', 600, gy + 40); b.net(v5 + '.p', 'VRSTC', 640, gy - 40, true);
+  const v6 = b.add('V', 780, gy, { kind: 'clk', clock: 'READ', hi: 5, lo: 0 }, 0, 'VRD'); b.gnd(v6 + '.n', 780, gy + 40); b.net(v6 + '.p', 'READ', 820, gy - 40, true);
+  b.text(80, y0 - 50, '画素 9 個（黒 = 5 V）とバイアス');
+  b.text(300, y0 - 50, '行ドライバ'); b.text(430, cyX - 130, 'クロスバー（10×6）'); b.text(670, cyX - 270, '列の読み書き回路'); b.text(900, cyX - 230, '教師');
+  b.text(160, gy + 130, '行の電圧 VROW（読み 0.1 V／増やす +0.65 V／減らす −0.65 V）、列の書き込み電圧、読み出しの合図');
+  const d = b.doc();
+  d.protocol = { dt: 5e-4, phases: [{ name: '読み出し', steps: 1, clocks: { READ: 1 }, read: true }, { name: '増やす書き込み', steps: 1, clocks: { SET: 1 } }, { name: '減らす書き込み', steps: 1, clocks: { RST: 1 } }], evalClocks: { READ: 1 } };
+  return d;
+}
+G.push({
+  id: 'perceptron', group: '学習する回路', name: 'パーセプトロン（メモリスタ・クロスバー）', sub: '3×3 画素の文字を 3 種類に分ける（Prezioso 2015 の方式）',
+  task: 'pix3', testSteps: 1500, expect: (a, b) => b.acc >= 0.9,
+  build: () => perceptron({}),
+  html: `<h3>パーセプトロン（メモリスタ・クロスバー）</h3>
+<p class="meta">もとにした研究: Prezioso ほか (2015) "Training and operation of an integrated neuromorphic network based on metal-oxide memristors"（→ 先行研究）</p>
+<p><b>何をする回路か。</b> 1 層だけのニューラルネットワーク（パーセプトロン）。3×3 画素の白黒画像 30 枚を「z」「v」「n」の 3 種類に分ける。入力は画素 9 個とバイアス 1 個の計 10 本、出力は 3 個。</p>
+<p><b>しくみ。</b> 重みは、行と列の交点にあるメモリスタのコンダクタンス。1 個の重みを 2 個のメモリスタの差（G_A − G_B）で表すので、10 行 × 6 列 = 60 個のメモリスタを使う。</p>
+<ol><li><b>読み出し</b>: 黒い画素の行に 0.1 V をかける。列に流れる電流の合計が、そのまま「重み × 入力」の合計になる。列の回路がこれを電圧に変える。</li>
+<li><b>判定</b>: 各列の回路が、出力と教師電圧を比べて「重みを増やす」「減らす」「何もしない」を決める。比較器 2 個と論理ゲート 2 個だけ。</li>
+<li><b>書き込み</b>: 黒い画素の行に +0.65 V、増やしたい列に −0.65 V をかける。交点のメモリスタにだけ 1.3 V がかかり、しきい値（1.0 V）を超えてコンダクタンスが上がる。片方だけがかかった交点は 0.65 V なので変わらない（V/2 方式）。次に符号を逆にして、減らしたい交点を書き換える。</li></ol>
+<p>1 回の書き込みで動く量は誤差の大きさによらず一定で、向きだけが誤差で決まる。これは元の論文の「マンハッタン則」と同じ考え方。</p>
+<table><tr><th>ソフトウェアの部品</th><th>この回路での実体</th></tr>
+<tr><td>重み行列</td><td>メモリスタのクロスバー（差動ペア）</td></tr>
+<tr><td>行列 × ベクトル</td><td>オームの法則とキルヒホッフの法則</td></tr>
+<tr><td>誤差の符号</td><td>比較器 + AND / NOR ゲート</td></tr>
+<tr><td>重みの更新</td><td>しきい値を超える電圧パルス</td></tr></table>
+<p><b>元の実験との違い。</b> 論文は 1 エポックぶんの誤差を計算機で合計してから書き込む（バッチ学習）。ここでは計算機を使わずに済むよう、1 枚見せるたびに回路が判定して書き込む方式にした。出力も論文の tanh ではなく、「正しい側に十分出ていれば更新しない」という比較器の判定に置き換えている。入力電圧は論文の ±0.1 V ではなく 0 V / 0.1 V にして、書き込みを 2 回（増やす・減らす）で済ませている。</p>`
+});
+
+/* ---------------------------------------------------------------------------
+ * トランジスタの自己学習ネットワーク（Dillavou ら 2023 の 4×4 周期格子）
+ * ------------------------------------------------------------------------- */
+function fetLattice(opts) {
+  const o = Object.assign({ eta: 0.5, seed: 1, glo: 2, gw: 2, scale: 0.04, offset: 0, vin: 0.225, R0: 100, C0: 22e-6 }, opts || {});
+  const b = B(), r = NNC.rng(o.seed * 7 + 3);
+  const X = c => 420 + c * 260, Y = rr => 160 + rr * 140;
+  const need = new Set(['0_0', '1_1', '1_3', '3_3', '3_1', '2_2']);
+  for (let k = 0; k < 4; k++) { need.add('0_' + k); need.add(k + '_0'); }
+  const nF = {}, nC = {};
+  for (let rr = 0; rr < 4; rr++) for (let c = 0; c < 4; c++) {
+    const k = rr + '_' + c;
+    nF[k] = b.add('NODE', X(c) - 10, Y(rr) - 10, {}, 0, 'F' + k); nC[k] = b.add('NODE', X(c) + 10, Y(rr) + 10, {}, 0, 'C' + k);
+    if (need.has(k)) { b.net(nF[k] + '.t', 'F' + rr + c, X(c) - 10, Y(rr) - 40, false, 3); b.net(nC[k] + '.t', 'C' + rr + c, X(c) + 30, Y(rr) - 40, false, 3); }
+  }
+  for (let rr = 0; rr < 4; rr++) for (let c = 0; c < 4; c++) {
+    const k = rr + '_' + c, x = X(c), y = Y(rr);
+    // 右隣へ
+    const eh = b.add('M:cl_edge_fet', x + 130, y, { G0: o.glo + o.gw * r(), R0: o.R0, C0: o.C0 }, 0, 'H' + k);
+    b.wire(nF[k] + '.t', eh + '.aF'); b.wire(nC[k] + '.t', eh + '.aC');
+    if (c < 3) { b.wire(eh + '.bF', nF[rr + '_' + (c + 1)] + '.t'); b.wire(eh + '.bC', nC[rr + '_' + (c + 1)] + '.t'); }
+    else { b.net(eh + '.bF', 'F' + rr + '0', x + 210, y - 10, false, 0); b.net(eh + '.bC', 'C' + rr + '0', x + 210, y + 10, false, 0); }
+    // 下隣へ
+    const ev = b.add('M:cl_edge_fet', x, y + 70, { G0: o.glo + o.gw * r(), R0: o.R0, C0: o.C0 }, 0, 'V' + k);
+    b.wire(nF[k] + '.t', ev + '.aF', [[x - 80, y - 10], [x - 80, y + 60]]); b.wire(nC[k] + '.t', ev + '.aC', [[x - 100, y + 10], [x - 100, y + 80]]);
+    if (rr < 3) { const k2 = (rr + 1) + '_' + c; b.wire(ev + '.bF', nF[k2] + '.t', [[x + 80, y + 60], [x + 80, y + 130]]); b.wire(ev + '.bC', nC[k2] + '.t', [[x + 100, y + 80], [x + 100, y + 150]]); }
+    else { b.net(ev + '.bF', 'F0' + c, x + 80, y + 110, false, 1); b.net(ev + '.bC', 'C0' + c, x + 100, y + 110, false, 1); }
+  }
+  // 電源: 同じ電圧をフリー網とクランプ網の同じ節点に与える
+  const src = (yy, p, node, id, label) => {
+    const v = b.add('V', 120, yy, p, 1, id);
+    b.net(v + '.p', 'F' + node, 180, yy - 20, false, 0); b.net(v + '.p', 'C' + node, 180, yy + 20, false, 0);
+    b.gnd(v + '.n', 80, yy + 30); b.text(60, yy - 36, label, 11);
+  };
+  src(160, { kind: 'in', ch: 0, scale: o.vin, offset: o.vin }, '33', 'X1', '入力 1 → 節点 (3,3)');
+  src(270, { kind: 'in', ch: 1, scale: o.vin, offset: o.vin }, '31', 'X2', '入力 2 → 節点 (3,1)');
+  src(380, { kind: 'dc', V: 0.33 }, '13', 'VP', '定電圧 V+ → 節点 (1,3)');
+  src(490, { kind: 'dc', V: 0.11 }, '11', 'VM', '定電圧 V− → 節点 (1,1)');
+  // 出力（差動）とクランプ回路
+  const K = b.add('M:cl_clamp_diff', 1640, 300, { eta: o.eta }, 0, 'K1');
+  b.net(K + '.OFp', 'F22', 1500, 270, false, 2); b.net(K + '.OCp', 'C22', 1500, 290, false, 2); b.net(K + '.OFm', 'F00', 1500, 310, false, 2); b.net(K + '.OCm', 'C00', 1500, 330, false, 2);
+  const tg = b.add('V', 1780, 340, { kind: 'tg', ch: 0, scale: o.scale, offset: o.offset }, 0, 'VT'); b.wire(K + '.L', tg + '.p', [[1780, 300]]); b.gnd(tg + '.n', 1780, 380);
+  const pr = b.add('DPROBE', 1640, 460, { role: 'out', ch: 0, scale: o.scale, offset: o.offset, name: '出力' }, 0, 'OUT');
+  b.net(pr + '.p', 'F22', 1580, 440, false, 2); b.net(pr + '.n', 'F00', 1580, 480, false, 2);
+  const ck = b.add('V', 1640, 600, { kind: 'clk', clock: 'LEARN', hi: 5, lo: 0 }, 0, 'VCK'); b.net(ck + '.p', 'LEARN', 1680, 570, true); b.gnd(ck + '.n', 1640, 640);
+  b.text(380, 60, '4×4 の節点を縦横につないだ格子（右端は左端へ、下端は上端へつながる）。箱 1 個がトランジスタ 2 個の自己学習エッジ。全部で 32 個', 12);
+  b.text(1560, 220, 'クランプ回路（出力 = 節点 (2,2) − 節点 (0,0)）'); b.text(1700, 610, '学習 / 凍結の合図');
+  const d = b.doc();
+  d.protocol = { dt: 1e-4, phases: [{ name: '提示して学習', steps: 1, clocks: { LEARN: 1 }, read: true }], evalClocks: { LEARN: 0 } };
+  return d;
+}
+G.push({
+  id: 'fet', group: '学習する回路', name: 'トランジスタの自己学習ネットワーク', sub: 'MOSFET 64 個の格子（Dillavou 2023 の回路）',
+  task: 'and', testSteps: 6000, expect: (a, b) => b.acc >= 0.99 && b.loss < a.loss * 0.6,
+  build: () => fetLattice({}),
+  html: `<h3>トランジスタの自己学習ネットワーク</h3>
+<p class="meta">もとにした研究: Dillavou ほか (2024) "Machine learning without a processor: Emergent learning in a nonlinear analog network"（→ 先行研究）</p>
+<p><b>何をする回路か。</b> 16 個の節点を縦横につないだ格子（端は反対側へつながる）。辺は 32 本あり、1 本 1 本が「自分で値を変える抵抗」になっている。入力の節点 2 個に電圧を与え、出力の節点 2 個の電圧の差を答えとして読む。層の区別も、順伝播・逆伝播の区別もない。</p>
+<p><b>しくみ。</b> 辺の抵抗は MOSFET（トランジスタ）で、ゲート電圧 G が高いほど電流が流れやすい。G はキャパシタにたまった電荷で決まる。同じ格子を 2 枚（フリー網とクランプ網）用意し、クランプ網の出力だけを正解のほうへ少し寄せる。各辺の回路は、2 枚の格子で自分の両端にかかる電圧の 2 乗を比べ、その差に比例した電流でキャパシタを充放電する。</p>
+<p style="text-align:center"><code>dG/dt = (V_F² − V_C²) / (V0 · R0 · C0)</code></p>
+<p>この式は「クランプ網のほうが消費電力が小さくなる向きに G を動かす」ことにあたり、結果として出力が正解に近づく。辺の中の回路（オペアンプ 4 個、乗算器 1 個、スイッチ 2 個、キャパシタ 1 個）は、モジュールをダブルクリックすると見られる。部品の値（22 µF、100 Ω、V0 ≈ 0.33 V など）は論文の付録に合わせてある。</p>
+<p><b>このシミュレータでの結果（正直な報告）。</b> AND・OR のような直線で分けられる課題は、6000 件ほどで正解率 100% になる。一方、論文で成功している XOR は、このシミュレータでは「平均は合うが 4 点の区別が弱い」状態で止まり、学習しきれなかった。ゲート電圧が低い領域で、更新則が前提にしている近似（辺を線形の抵抗とみなす）が崩れるためと考えている。実機との差が、トランジスタのモデル（理想的な 2 乗則）にあるのか、初期値や電圧の選び方にあるのかは切り分けられていない。XOR を学習させたいときは「多層パーセプトロン（深層抵抗ネットワーク）」の例を使う。</p>`
+});
+
+/* ---------------------------------------------------------------------------
+ * ホップフィールドネットワーク（連想記憶）
+ * ------------------------------------------------------------------------- */
+function hopfield() {
+  const b = B(), N = 9;
+  const pats = NNC.taskById('pix3').gen(1).filter((_, i) => i % 10 === 0).map(s => s.x);   // z, v, n のお手本
+  const W = []; for (let i = 0; i < N; i++) { W.push([]); for (let j = 0; j < N; j++) { let w = 0; for (const p of pats) w += p[i] * p[j]; W[i].push(i === j ? 0 : w); } }
+  const x0 = 520, y0 = 140, dx = 120, dy = 70, rows = N + 3;
+  const col = {};   // 列（V_j と −V_j）ごとに、最後に置いた分岐点
+  const tap = (j, neg, y) => {
+    const k = (neg ? 'n' : 'v') + j, x = x0 + j * dx + (neg ? 60 : 40);
+    const n = b.add('NODE', x, y, {}, 0, k + '_' + Math.round(y));
+    if (col[k]) b.wire(col[k] + '.t', n + '.t'); else b.net(n + '.t', (neg ? 'N' : 'V') + (j + 1), x, y0 - 40, false, 3);
+    col[k] = n; return n;
+  };
+  for (let i = 0; i < rows; i++) {
+    const y = y0 + i * dy + (i >= N ? 40 : 0); let prev = null;
+    if (i < N) {
+      const v = b.add('V', 120, y + 20, { kind: 'in', ch: i, scale: 1, offset: 0 }, 1, 'X' + (i + 1));
+      if (i > 0) b.wire('X' + i + '.n', v + '.n'); if (i === N - 1) b.gnd(v + '.n', 90, y + 50);
+      const nr = b.add('M:hop_neuron', 280, y + 20, {}, 0, 'N' + (i + 1));
+      b.wire(v + '.p', nr + '.X');
+      b.net(nr + '.V', 'V' + (i + 1), 360, y + 20, false, 0); b.net(nr + '.NV', 'N' + (i + 1), 360, y + 40, false, 0);
+      prev = nr + '.U';
+    }
+    for (let j = 0; j < N; j++) {
+      const w = i < N ? W[i][j] : pats[i - N][j];
+      if (!w) continue;
+      const x = x0 + j * dx;
+      const a = b.add('NODE', x - 30, y, {}, 0, 'r' + i + '_' + j);
+      const r = b.add('R', x, y + 30, { R: i < N ? 90e3 / Math.abs(w) : 10e3 }, 0, 'R' + i + '_' + j);
+      b.wire(r + '.a', a + '.t'); b.wire(r + '.b', tap(j, w < 0, y + 30) + '.t');
+      if (prev) b.wire(prev, a + '.t'); prev = a + '.t';
+    }
+    if (i >= N) { const pr = b.add('PROBE', x0 - 80, y, { role: 'out', ch: i - N, scale: 1, offset: 0, name: ['z', 'v', 'n'][i - N] + ' との一致' }, 0, 'OUT' + (i - N + 1)); b.wire(pr + '.t', 'r' + i + '_0.t'); }
+  }
+  const ck = b.add('V', 120, y0 + N * dy + 120, { kind: 'clk', clock: 'INIT', hi: 5, lo: 0 }, 0, 'VCK'); b.net(ck + '.p', 'INIT', 160, y0 + N * dy + 90, true); b.gnd(ck + '.n', 120, y0 + N * dy + 160);
+  b.text(80, y0 - 60, '最初の状態（画像 9 画素）'); b.text(230, y0 - 60, 'ニューロン 9 個');
+  b.text(x0 - 30, y0 - 90, '重みの抵抗: 横の線 = ニューロンの入力 U、縦の線 = 各ニューロンの出力 V と反転出力 −V（正の重みは V へ、負の重みは −V へつなぐ）');
+  b.text(x0 - 30, y0 + N * dy + 20, '読み出し: 覚えさせた 3 つの絵と、いまの状態がどれだけ一致しているか（抵抗 9 本の平均）');
+  b.text(170, y0 + N * dy + 125, '初期化の合図');
+  const d = b.doc();
+  d.protocol = { dt: 1e-4, evalDynamic: true, phases: [{ name: '初期値を入れる', steps: 2, clocks: { INIT: 1 } }, { name: '放っておく', steps: 40, clocks: {}, read: true }], evalClocks: {} };
+  return d;
+}
+G.push({
+  id: 'hopfield', group: '学習しない回路（しくみを見る）', name: 'ホップフィールドネットワーク', sub: '連想記憶。乱れた絵から覚えた絵を思い出す',
+  task: 'pix3', testSteps: 30, expect: (a, b) => b.acc >= 0.95,
+  build: hopfield,
+  html: `<h3>ホップフィールドネットワーク</h3>
+<p class="meta">もとにした研究: Hopfield (1984) の連続時間モデル。メモリスタでの実装は Cai ほか (2020)（→ 先行研究）</p>
+<p><b>何をする回路か。</b> 9 個のニューロンが互いに抵抗でつながった回路。3 つの絵（z・v・n）を「覚えた状態」として持っていて、1 画素まちがえた絵を最初の状態として入れると、回路が勝手に動いて、いちばん近い覚えた絵に落ち着く（連想記憶）。</p>
+<p><b>しくみ。</b> 各ニューロンは、キャパシタと、±1 V で頭打ちになるアンプ。ニューロン i の入力には、他のニューロン j の出力が抵抗を通ってつながる。抵抗の値が重みで、「i と j が同じ色になる絵が多いほど強く、同じ向きに引っぱる」ように決めてある（ヘブ則）。負の重みは、反転した出力 −V につなぐことで、抵抗だけで作る。</p>
+<ol><li><b>初期値を入れる</b>: 合図 INIT が High の間、スイッチが各ニューロンのキャパシタを入力画像の電圧（黒 +1 V、白 −1 V）にする。</li>
+<li><b>放っておく</b>: スイッチを切る。あとは抵抗を流れる電流がキャパシタを充放電するだけ。4 ms で落ち着く。</li></ol>
+<p>下の 3 本の読み出し線は、採点のためだけにある。いまの状態と 3 つの絵との一致度を抵抗の平均で出している。</p>
+<p><b>注意。</b> この回路は学習しない。抵抗値は設計のときに 3 つの絵から計算して決めたもので、動作中は変わらない。「学習を始める」を押すと、画像を 1 枚ずつ入れては思い出させる動作をくり返すだけで、正解率は最初から変わらない。回路図の配線の色（電圧）が、入力した絵から覚えた絵へ変わるのを見るための例。</p>`
+});
+
+/* ---------------------------------------------------------------------------
+ * ソフトマックス（勝者総取り）
+ * ------------------------------------------------------------------------- */
+function softmax() {
+  const b = B(), n = 3, x0 = 420, y = 300;
+  const srcs = [{ kind: 'in', ch: 0, scale: 0.05, offset: 0 }, { kind: 'in', ch: 1, scale: 0.05, offset: 0 }, { kind: 'dc', V: 0 }];
+  const vcc = b.add('V', 160, 140, { kind: 'dc', V: 5 }, 0, 'VCC'); b.gnd(vcc + '.n', 160, 180); b.net(vcc + '.p', 'VCC', 200, 100, false, 0);
+  let prevE = null;
+  for (let k = 0; k < n; k++) {
+    const x = x0 + k * 200;
+    const q = b.add('NPN', x, y, { Is: 1e-14, bf: 200, br: 1 }, 0, 'Q' + (k + 1));
+    const v = b.add('V', x - 90, y + 130, srcs[k], 0, k < 2 ? 'X' + (k + 1) : 'X0'); b.wire(v + '.p', q + '.b', [[x - 90, y]]); b.gnd(v + '.n', x - 90, y + 170);
+    const r = b.add('R', x + 10, y - 90, { R: 1000 }, 1, 'RL' + (k + 1)); b.wire(r + '.b', q + '.c'); b.net(r + '.a', 'VCC', x + 10, y - 150, false, 3);
+    const e = b.add('NODE', x + 10, y + 60, {}, 0, 'e' + k); b.wire(q + '.e', e + '.t'); if (prevE) b.wire(prevE + '.t', e + '.t'); prevE = e;
+    const pr = b.add('DPROBE', x + 80, y - 90, { role: k === 0 ? 'out' : 'mon', ch: 0, scale: 0.5, offset: 0.5, name: 'p' + (k + 1) }, 0, 'OUT' + (k + 1));
+    b.wire(pr + '.p', r + '.a', [[x + 80, y - 130], [x + 10, y - 130]]); b.wire(pr + '.n', r + '.b', [[x + 80, y - 50], [x + 10, y - 50]]);
+  }
+  const is = b.add('I', x0 + 210, y + 130, { kind: 'dc', V: 1e-3 }, 0, 'I0'); b.wire(is + '.p', 'e1.t', [[x0 + 210, y + 60]]);
+  const vee = b.add('V', x0 + 210, y + 220, { kind: 'dc', V: -5 }, 0, 'VEE'); b.wire(is + '.n', vee + '.p'); b.gnd(vee + '.n', x0 + 210, y + 260);
+  b.text(x0 - 120, y - 200, '負荷抵抗の両端の電圧 = 1 kΩ × 各トランジスタの電流（合計 1 mA を分け合う）');
+  b.text(x0 + 250, y + 135, '合計の電流を決める電流源（1 mA）');
+  const d = b.doc();
+  d.protocol = { dt: 1e-3, phases: [{ name: '提示', steps: 1, clocks: {}, read: true }], evalClocks: {} };
+  return d;
+}
+G.push({
+  id: 'softmax', group: '学習しない回路（しくみを見る）', name: 'ソフトマックス（勝者総取り）', sub: 'トランジスタ 3 個が 1 つの電流を分け合う',
+  task: 'sweep', testSteps: 10,
+  build: softmax,
+  html: `<h3>ソフトマックス（勝者総取り）</h3>
+<p class="meta">関連する研究: 勝者総取り回路によるソフトマックスの研究（→ 先行研究）。回路そのものは差動対を 3 本に増やした古典的な構成。</p>
+<p><b>何をする回路か。</b> 分類の最後に使う「ソフトマックス関数」を、トランジスタの性質だけで計算する。入力の電圧がいちばん高いトランジスタが電流の大部分を取り、出力の合計はいつも一定（確率の合計が 1）になる。</p>
+<p><b>しくみ。</b> 3 個のトランジスタのエミッタを 1 点にまとめ、そこから電流源で 1 mA を引く。バイポーラトランジスタの電流はベース電圧の指数関数なので、k 番目の取り分は exp(V_k / V_T) ÷ 全員の合計 になる（V_T は約 26 mV）。これはソフトマックスの式そのもの。負荷抵抗 1 kΩ の両端の電圧（0〜1 V）がそのまま確率を表す。</p>
+<p><b>見どころ。</b> 右の「出力の地図」は、入力 x1・x2 を平面全体で変えたときの p1（1 番目の取り分）。x1 が x2 と 0 V（3 番目の入力）の両方より高い領域だけが赤くなる。入力電源の倍率（1 目盛り 50 mV）を大きくすると境目が急になり、「勝者総取り」に近づく。</p>
+<p><b>注意。</b> この回路は学習しない。計算の部品としての例。</p>`
+});
+
+NNC.GALLERY_FN = { mlp, linearPot, perceptron, fetLattice, hopfield, softmax };
 NNC.galleryById = id => G.find(g => g.id === id);
 
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ===== papers.js ===== */
+/* papers.js — 先行研究のまとめ（落合陽一フォーマット）。reports/ の Markdown と同じ内容の短縮版 */
+(function (root) {
+'use strict';
+const NNC = root.NNC = root.NNC || {};
+
+NNC.PAPER_GROUPS = [
+  { id: 'cl', name: 'Coupled Learning（自分で学習する抵抗ネットワーク）' },
+  { id: 'ep', name: '平衡伝播法（Equilibrium Propagation）' },
+  { id: 'mem', name: 'メモリスタのクロスバー' },
+  { id: 'pnn', name: '物理ニューラルネットワークの全体像・有名アーキテクチャの回路' }
+];
+
+// update: 'circuit' = 重みの更新を回路だけで行う / 'external' = 外部の計算機が行う / 'sim' = シミュレーション・提案のみ
+NNC.PAPERS = [
+  /* ===================== Coupled Learning ===================== */
+  {
+    id: 'stern2021', group: 'cl',
+    title: 'Supervised Learning in Physical Networks: From Machine Learning to Learning Machines',
+    short: 'Coupled Learning（結合学習）の原典',
+    authors: 'M. Stern ほか', year: 2021, venue: 'Physical Review X 11, 021045', arxiv: '2011.03861',
+    read: '本文 1–13 ページ + Appendix A–D（全文）。図は本文の説明とキャプションで確認（図の画像は見ていない）',
+    weights: '辺のコンダクタンス（配管網 = 抵抗網）', update: 'sim',
+    updateNote: '計算機上の数値実験のみ。学習則そのものは各辺の局所則',
+    what: '配管網やばねの網のような物理ネットワークが、外から設計されなくても自分で目的の応答を覚える学習則 Coupled Learning（結合学習）を提案した理論・数値計算の論文。入力だけを与えたフリー状態と、出力も目標寄りに押さえたクランプ状態を比べるだけで各辺が自分の値を直す。配管網は抵抗ネットワークと同じ式で書けるので、回路の学習則としてそのまま使える。',
+    novel: '従来の方法は全体の誤差の勾配を計算して各辺を外から書き換えるので、遠くの辺の情報と目標値そのものが必要で、物理素子には実行できない。Coupled Learning は各辺が自分の両端の値だけで更新でき、目標値は境界条件としてだけ入る。クランプ項だけを持つ先行の局所則 directed aging が失敗する配管網でも成功する。',
+    key: '監督者が出力ノードを、フリー状態の値から目標へ割合 η だけ寄せた値に固定してクランプ状態を作る。各辺は「フリー状態のエネルギー − クランプ状態のエネルギー」を自分のパラメータで偏微分した量に比例して変わる。η が小さいとき、この更新は誤差関数の勾配降下とほぼ同じ向きになる。',
+    verify: 'すべて計算機上の数値実験。ノード数 64〜2048 の不規則な配管網でソース 10・ターゲット 10 のランダムな課題を学習させ、誤差が指数関数的に機械精度まで下がった。MNIST の 0 と 1 の分類（主成分 25 個を入力、出力 2 ノード）では訓練精度 98%・テスト精度 95%。',
+    discuss: 'フリーとクランプの 2 状態は同じ網に同時には与えられず、実機でどう差を取るかが最大の課題だと著者が述べている。η は小さいほど勾配に近いが、小さすぎると差がノイズに埋もれる。コンダクタンスは負になれないので実現できる写像に限りがある。電圧を固定するクランプなので η→0 でも厳密な勾配降下にはならない。',
+    next: [
+      'Scellier & Bengio「Equilibrium Propagation」(2017): 小さく押す（ナッジ）発想の元',
+      'Kendall ほか arXiv:2006.01981: 同形の則を電流注入のクランプで導いた',
+      'Movellan (1991) Contrastive Hebbian Learning: 2 状態を比べる学習の原型',
+      'Dillavou ほか (2022, 2024): この則の実機化'
+    ],
+    circuit: [
+      '辺 j の流れは I_j = k_j Δp_j（k はコンダクタンス、Δp は両端の電圧降下）。境界条件を与えると全散逸パワー P = ½ Σ k_j Δp_j² を最小にする状態に落ち着く。',
+      'クランプの与え方: p_T^C = p_T^F + η (P_T − p_T^F)。P_T は目標値、η ≪ 1。',
+      '更新: dk_j/dt = (α/2η) { [Δp_j^F]² − [Δp_j^C]² }。フリー状態で電圧降下が大きい辺は k が増え、クランプ状態で大きい辺は k が減る。',
+      '1 ステップ = フリー状態を解く → クランプ状態を解く → 全辺を更新。訓練例は毎ステップ 1 つ無作為に選ぶ。',
+      '参考値: η = 10⁻³、α = 5×10⁻⁴、初期 k = 1、下限 k ≥ 10⁻⁶ で打ち切り。',
+      'ノイズがあるとフリーとクランプの差は η² に比例して小さくなるので、η を大きくした方がよい。η ≈ 1 では勾配との一致が悪くなる。'
+    ],
+    used: 'すべての自己学習エッジの学習則 dG/dt ∝ V_F² − V_C² と、クランプ電圧 O_C = O_F + η(T − O_F) のもと。'
+  },
+  {
+    id: 'dillavou2021', group: 'cl',
+    title: 'Demonstration of Decentralized, Physics-Driven Learning',
+    short: '可変抵抗と比較器だけで学習する線形ネットワークの実機',
+    authors: 'S. Dillavou ほか', year: 2022, venue: 'Physical Review Applied 18, 014040', arxiv: '2108.00275',
+    read: '本文 1–8 ページ + Appendix A–C（全文）。図 1・6・7 は画像で目視',
+    weights: 'デジタルポテンショメータの抵抗値', update: 'circuit',
+    updateNote: '各辺の比較器と XOR が抵抗を増減。クランプ電圧は外部のスーパーバイザが与える',
+    what: '可変抵抗をつないだ回路のネットワークが、CPU もメモリも使わずに自分で抵抗値を直して学習することを実験室で初めて示した。入力ノードに電圧をかけると出力ノードの電圧は物理法則でナノ秒程度で決まり、これが順方向の計算になる。各辺に載せた比較器と論理ゲートが、誤差逆伝播の代わりに抵抗の増減を決める。',
+    novel: '2 つの境界条件での応答を比べる学習は、同じ系の 2 状態を同時に知る必要があるため、それまで計算機シミュレーションでしか実現されていなかった。この論文は同じ抵抗値を持つ双子のネットワークを 2 枚作り、片方にフリー、もう片方にクランプの境界条件を同時にかけて解決した。メモリも時間方向の信号も要らず、辺を増やしても 1 ステップの時間が増えない。',
+    key: '1 本の辺の基板にフリー用とクランプ用のデジタルポテンショメータ（デジタル信号で抵抗値を段階的に変える部品）を 1 個ずつ載せ、常に同じ値に保つ。連続的な学習則を「クランプ側の電圧降下の絶対値の方が大きければ 1 段上げ、そうでなければ 1 段下げる」という符号だけの則に置き換え、比較器 2 個と XOR ゲート 1 個で判定する。',
+    verify: '2 辺の分圧器で出力が目標電圧に追従した。16 辺・9 ノードの網では、決まった入力に決まった出力を返す課題で誤差が 4 桁以上、線形回帰でテスト誤差が 2 桁以上下がり、アヤメ（Iris）の分類でテスト精度 95% 超に達した。課題を 7 種類順に切り替えて学び直せること、辺を 5 本切っても誤差が回復することも示した。',
+    discuss: 'ネットワークが線形なので XOR のような非線形の課題はできない。抵抗が 128 段の離散値で、比較器のノイズ（約 0.01 V）とバイアスがあるため誤差に下限が残る。理論は η ≪ 1 を仮定するが、実機ではノイズに負けないよう η = 0.1〜0.5 を使う。クランプ電圧の印加と測定はデータ収録カード（計算機）で行っている。',
+    next: [
+      'Stern ほか (2021): 学習則の原典',
+      'Bernstein ほか「signSGD」(2018): 勾配の符号だけで学習できる根拠',
+      'Wycoff ほか (2022): 同期なしの更新',
+      'Dillavou ほか (2024): トランジスタによる非線形化'
+    ],
+    circuit: [
+      '可変抵抗は 100 kΩ のデジタルポテンショメータ（AD5220）。128 段・等間隔で 1 段 ≈ 781 Ω、範囲 0〜100 kΩ、初期値は中央（約 50 kΩ）。',
+      '1 本の辺 = 比較器 2 個 + XOR ゲート + D フリップフロップ + ポテンショメータ 2 個（フリー用とクランプ用。同じ増減信号とクロックで動く）。',
+      '離散則: |ΔV^C| > |ΔV^F| なら抵抗を +1 段、そうでなければ −1 段。毎クロック必ず動く。回路では ΔV^C > ΔV^F の比較と ΔV^C の符号判定の XOR を取る。',
+      'クランプ電圧: V_C^O = η V^D + (1 − η) V_F^O（V^D は目標電圧）。η は分圧器・アロステリー 0.5、回帰 0.2、Iris 0.1。',
+      '入力電圧は 0〜5 V。クロックは電圧印加・測定の都合で 3〜5 Hz（ネットワーク自体の落ち着きはナノ秒程度）。',
+      '注意: 第 2 の比較の向きは本文（ΔV^C < 0）と式 C2・図 7B（0 < ΔV^C）で食い違う。比較器まわりの抵抗値と配線の極性は記載なし。'
+    ],
+    used: 'モジュール「自己学習エッジ（デジタルポテンショ型）」（比較器 2 個 + XOR + 2 連デジタルポテンショメータ）と、回路例「線形の自己学習ネットワーク」。クランプ電圧は論文では外部のスーパーバイザが与えるが、シミュレータではモジュール「クランプ回路（単一出力）」（Dillavou ほか 2024 のアナログ帰還回路）で与える。'
+  },
+  {
+    id: 'dillavou2023', group: 'cl',
+    title: 'Machine Learning Without a Processor: Emergent Learning in a Nonlinear Electronic Metamaterial',
+    short: 'トランジスタの網が計算機なしで XOR を学習する',
+    authors: 'S. Dillavou ほか', year: 2024, venue: 'PNAS 121 (28), e2319718121', arxiv: '2311.00537',
+    read: '本文 1–8 ページ + Appendix A–G（全文）。図 1・3・4・5・7 は画像で目視',
+    weights: 'MOSFET のゲート電圧（キャパシタに保持）', update: 'circuit',
+    updateNote: 'オペアンプと乗算器の帰還回路が連続的に更新。外部は入力・ラベルと凍結信号だけ',
+    what: 'トランジスタ（MOSFET）を「ゲート電圧で値が変わる非線形の抵抗」として辺に使い、32 本の辺が自分でゲート電圧を連続的に書き換えて学習する完全アナログの回路ネットワーク。線形の抵抗網では原理的にできない XOR と非線形回帰を、計算機なしで学習した。学習した課題はマイクロ秒で実行できる。',
+    novel: '先行の実機（Dillavou ほか 2022）は線形・離散値・クロック同期・符号だけの近似則だった。この回路は非線形の電流–電圧特性を持ち、学習変数が連続で、クロックなしで動き、近似ではない Coupled Learning の則そのものを実装している。平衡伝播法で非線形回路を学習する先行研究はシミュレーションか、中央処理に頼るものだった。',
+    key: '双子のネットワークの対応する 2 個のトランジスタのゲートを 1 個のコンデンサ（22 µF）につなぎ、ゲート電圧を共有させる。各辺のアナログ回路（オペアンプ + アナログ乗算器）がフリー側とクランプ側の電圧降下の二乗の差 V_F² − V_C² に比例する電流を作り、コンデンサを充放電する。非線形性は、導電率が両端ノードの平均電圧にも依存することから生じる。',
+    verify: 'XOR（入力 2、差動出力、訓練データ 4 点、η = 0.5）を 10 秒学習させ、5 秒付近で正しい出力表になった。8 点の非線形回帰（η = 1）は約 4 秒で学習した。29 種類の回帰課題すべてで、誤差が平均 → 傾き → 曲率の順に減り、単純な関数から先に覚える性質（スペクトルバイアス）に似たふるまいを示した。',
+    discuss: '学習回路は 1 辺あたり約 100 mW と電力を食う（推論時は切れる）。コンデンサのアナログ記憶は長時間の保持が悪い。更新回路の小さなバイアスがゲート電圧を押し続け、1 秒を超えると多くが上下の端に張り付く。学習則は「フリーとクランプで辺の平均電圧がほぼ同じ」という仮定に基づき、まれに逆向きに更新されうる。',
+    next: [
+      'Dillavou ほか「Nonlinear Classification Without a Processor」(2023): 同じ回路でデータ点の多い分類',
+      'Stern ほか (2024): 同じ回路で低消費電力の解へ偏らせる',
+      'Scellier ほか「Energy-Based Learning Algorithms for Analog Computing」(2023): CHL・EP・CL の比較',
+      'Kendall ほか arXiv:2006.01981: ダイオードと能動素子による層状回路の平衡伝播法'
+    ],
+    circuit: [
+      'トランジスタ（オーム領域で使用）: I ∝ (G − V_th − V̄) ΔV。V_th ≈ 0.7 V、V̄ は両端ノードの平均電圧。ゲート電圧 G が低い辺ほど導電率が小さく非線形性が強い。',
+      '学習則: dG/dt = (V_F² − V_C²) / (V₀ R₀ C₀)。R₀ = 100 Ω、C₀ = 22 µF、V₀ ≈ 0.33 V。学習の時定数 τ₀ ≈ 18 ms。',
+      '帰還回路: オペアンプ（11 倍）で両網の電圧降下を増幅 → 10 kΩ で 2 つずつ平均 → 乗算器 AD633（出力 = ΔXΔY/10 V）が (V_F² − V_C²)/V₀ を出力 → R₀ を通してコンデンサへ。',
+      'クランプ回路: O^C = ηL + (1 − η)O。ボルテージフォロワ → 分圧比 η のポテンショメータ → フォロワ。差動出力では反転加算アンプで L± = (O₊ + O₋)/2 ± L/2 を作る。',
+      '電圧と時間: ノード電圧 0〜0.45 V、ゲート電圧 約 1.1〜5.7 V（下限はダイオードで 1.1 V）。データ 1 点ごとに 100 µs だけ学習を解凍し、凍結して次の点へ。',
+      'XOR の条件: 入力 0 V / 0.45 V、定電圧 V₋ = 0.11 V・V₊ = 0.33 V、ラベル [0, L₀, L₀, 0]（L₀ = −0.087 V）、η = 0.5。トランジスタの利得係数と電源電圧は記載なし。'
+    ],
+    used: 'モジュール「自己学習エッジ（トランジスタ型）」（MOSFET 2 個 + ゲートのキャパシタ + オペアンプ 4 個 + 乗算器の帰還回路）、「クランプ回路（単一出力）」「クランプ回路（差動出力）」、回路例「トランジスタの自己学習ネットワーク」。'
+  },
+  {
+    id: 'wycoff2022', group: 'cl',
+    title: 'Desynchronous Learning in a Physics-Driven Learning Network',
+    short: '各辺がばらばらに更新しても学習できる',
+    authors: 'J. F. Wycoff ほか', year: 2022, venue: 'The Journal of Chemical Physics 156, 144903', arxiv: '2201.04626',
+    read: '本文 1–5 ページ + 参考文献（全文。付録なし）。図 3・4 は画像で目視',
+    weights: 'デジタルポテンショメータの抵抗値', update: 'circuit',
+    updateNote: '各辺の発振回路が更新するかを決める。全体のトリガ信号は残る',
+    what: 'Dillavou ほか (2022) の自己調整する抵抗ネットワークで、全部の辺を同時に更新するのをやめ、各辺が確率 p でばらばらに更新しても学習できることを、シミュレーションと実機の両方で示した。著者は「非同期（desynchronous）学習」と呼んでいる。',
+    novel: 'それまでの分散型の学習機械は、全素子が同時に更新するための全体同期に頼っていた。この論文は同期が不要であることを示し、物理学習ネットワークから非局所性の最後の名残を取り除いた。離散値の実機では、非同期にした方がかえって誤差が小さくなる場合があることも示した。',
+    key: '各辺に自前の発振回路を載せ、全体から配るバイアス電圧と発振波形を比較器で比べて、その辺を今回更新するかどうかを決める。部品のばらつきで周期と位相がずれるので、辺どうしの更新は独立になる。辺を確率的に選ぶことは、確率的勾配降下（SGD）のミニバッチと同じ形の拡散項で書ける。',
+    verify: '連続値の抵抗のシミュレーション（143 辺）で、p = 0.1〜1 のどれでも誤差曲線が「ステップ数 × p」で重なった。16 辺の実機では、2 入力 2 出力のアロステリー課題（25 課題平均）の最終誤差が p を下げるほど小さくなった（約 5×10⁻⁴ → 約 2×10⁻⁴、図の読み取り）。',
+    discuss: '課題が難しくなる（出力数が増える）と非同期の利点は小さくなり、16 辺の実機では 2 入力 2 出力の回帰には利点が出なかった。実機は依然として全体クロックで起動しており、各辺への 1 ビットの通信は残る。更新確率が p になると学習はその分だけ遅くなる。',
+    next: [
+      'Dillavou ほか (2022): 元の実機',
+      'Chaudhari & Soatto (2018): SGD を勾配降下 + 拡散として書く定式化',
+      'Stern ほか arXiv:2112.11399: 平衡を待たずに更新する学習',
+      'Srivastava ほか「Dropout」(2014): 似ているが別物の確率的手法'
+    ],
+    circuit: [
+      '辺の回路は Dillavou ほか (2022) と同じ（16 辺、128 段のデジタルポテンショメータ、比較器 + XOR）。各辺に発振回路 1 個を追加。',
+      '離散則: |ΔV^C| + σ > |ΔV^F| なら抵抗を +1 段、そうでなければ −1 段。σ は比較器のバイアスで、0〜0.05 V の一様乱数として現れる（実測）。',
+      '確率的更新: 各辺は確率 p で上の更新を行い、それ以外は何もしない。p = 1 が同期。全体のバイアス電圧を変えると p を選べる。',
+      'p = 50% のとき、辺の対の更新の相関は 0.01 程度。連続値のシミュレーションでは実効的な学習率が p 倍になるだけで最終誤差は変わらない。',
+      '発振回路の周波数と詳細な結線、η と学習率の値は記載なし。'
+    ],
+    used: '背景として参照（モジュールなし）。同期なしでも学習できることの根拠。'
+  },
+
+  /* ===================== 平衡伝播法 ===================== */
+  {
+    id: 'scellier2017', group: 'ep',
+    title: 'Equilibrium Propagation: Bridging the Gap Between Energy-Based Models and Backpropagation',
+    short: '平衡伝播法の原典（2 回の平衡の差で勾配を得る）',
+    authors: 'B. Scellier, Y. Bengio', year: 2017, venue: 'Frontiers in Computational Neuroscience 11:24（他論文の参考文献による。arXiv 版 PDF には掲載先の記載なし）', arxiv: '1602.05179',
+    read: '全 21 ページ（本文 1–6 節、参考文献、Appendix A–C）。図はキャプションのみ',
+    weights: 'ホップフィールド網の結合 W（数式上のモデル）', update: 'sim',
+    updateNote: 'GPU 上の数値実験。電気回路は登場しない',
+    what: 'エネルギーベースモデル（状態がエネルギー関数の極小に落ち着くことで計算するモデル）を学習させる枠組み Equilibrium Propagation（平衡伝播法）の提案。入力を固定して平衡させる「フリー相」と、出力を目標へ少しだけ引っ張ってもう一度平衡させる「ナッジ相」の 2 回の平衡を比べるだけで、目的関数の勾配が得られる。',
+    novel: '誤差逆伝播法は逆向きパス専用の回路・計算が必要だが、平衡伝播法は第 2 相も第 1 相と同じダイナミクスで済む。出力を完全にクランプする Contrastive Hebbian Learning は 2 つの相が別のエネルギーの谷に落ちると学習が壊れるが、わずかにずらすだけなので同じ谷に留まり、きちんと定義された目的関数の勾配になる。',
+    key: '全エネルギー F = E + βC を導入した点。β = 0 がフリー相、小さい β ≠ 0 がナッジ相で、勾配は 2 つの平衡点での ∂F/∂θ の差を β で割ったものになる。ホップフィールド型では ∂F/∂W_ij = −ρ(u_i)ρ(u_j) なので、シナプスの両端のニューロン活動の積だけで決まる局所則になる。',
+    verify: 'MNIST で、隠れ層 1・2・3 層（各 500 ユニット）の対称結合リカレントネットを GPU 上で学習した。訓練誤差は 3 構成とも 0.00% まで下がり、汎化誤差は構成により 2〜3%。層別の正確な値は本文に数値としては記載がない。',
+    discuss: '重みの対称性 W_ij = W_ji が必要。フリー相の緩和が長く、層が増えると急に長くなる（20 → 100 → 500 反復）。理論上は学習率は全層共通のはずだが、実験では層ごとに変えないと動かなかった。アナログ回路で実装すれば効率的になりうると述べるに留まり、回路は出てこない。',
+    next: [
+      'Kendall ほか (2020): この枠組みを抵抗・ダイオード回路に移したもの',
+      'Bengio & Fischer arXiv:1510.02777: 第 2 相の初期変化が誤差微分に対応する',
+      'Movellan (1990) Contrastive Hebbian Learning、Pineda / Almeida (1987) recurrent backpropagation',
+      'Hertz ほか (1997)「Nonlinear backpropagation」: アナログ実装の示唆'
+    ],
+    circuit: [
+      'エネルギー: E = ½ Σ u_i² − ½ Σ W_ij ρ(u_i)ρ(u_j) − Σ b_i ρ(u_i)（W は対称）。コスト C = ½‖y − d‖²（d は目標）。F = E + βC。',
+      'ダイナミクス: ds/dt = −∂F/∂s。出力ユニットには外力 β(d_i − y_i) が加わる。F は単調に減り、固定点で止まる。',
+      '学習則: ΔW_ij ∝ (1/β) [ ρ(u_i^β)ρ(u_j^β) − ρ(u_i^0)ρ(u_j^0) ]。β は正でも負でもよい。',
+      '逆伝播との対応: 前向きパス ↔ フリー相、逆向きパス ↔ ナッジ相。出力に加えた摂動が隠れ層へ逆向きに伝わり、誤差微分を運ぶ。',
+      '数値実装: ρ(s) = min(max(0, s), 1)、s ← clip(s − ε ∂F/∂s, 0, 1)、ε = 0.5、β = 1.0。784-500-10 でフリー相 20 反復・ナッジ相 4 反復。'
+    ],
+    used: '平衡伝播法の原理（フリー相とナッジ相の差で学習する）の解説。'
+  },
+  {
+    id: 'kendall2020', group: 'ep',
+    title: 'Training End-to-End Analog Neural Networks with Equilibrium Propagation',
+    short: '抵抗とダイオードの回路に平衡伝播法を載せる設計',
+    authors: 'J. Kendall ほか', year: 2020, venue: 'arXiv プレプリント（PDF に掲載先の記載なし）', arxiv: '2006.01981',
+    read: '全 31 ページ（本文 1–6 節、参考文献、Appendix A–D）。図 1–3 は画像で確認、図 4 はキャプションのみ',
+    weights: 'プログラマブル抵抗のコンダクタンス', update: 'sim',
+    updateNote: '定常状態は SPICE、抵抗値の書き換えは Python。更新回路は提案のみ',
+    what: '重みを「書き換え可能な抵抗のコンダクタンス（抵抗の逆数）」、活性化関数を「ダイオード」で作ったアナログ回路を、確率的勾配降下で学習させる原理的な方法。抵抗・ダイオード・電圧源・電流源でできた回路はキルヒホッフの法則のおかげでエネルギー関数を持つので、平衡伝播法がそのまま使える。各抵抗の更新量は、その抵抗の両端の電圧降下だけで決まる。',
+    novel: 'メモリスタのクロスバーで誤差逆伝播を加速する従来法は、前向きと逆向きで別の回路を使うため素子ばらつきによる勾配誤差が層ごとに蓄積し、層間のデジタル・アナログ変換器が電力の大半を食う。この方法は 2 つの相で同じ回路を使い、更新則が局所的なので、変換器なしで推論も学習もアナログのまま通せる。',
+    key: '素子の電流–電圧特性を積分した「擬似パワー」の総和が回路のエネルギー関数になり、定常状態はその停留点である。出力ノードに電流 I = −β ∂ℓ/∂Ŷ を注入すると平衡伝播法の定理がそのまま適用できる。層を進むと電圧が小さくなるので、前向きに電圧を A 倍・後ろ向きに電流を 1/A 倍する「双方向アンプ」を各ニューロンに入れる。',
+    verify: 'SPICE で 2 相の定常状態を計算し、勾配計算と抵抗値の書き換えは Python で行った。XOR は隠れ 2 ニューロンの回路が 1000 反復で学習した。MNIST は隠れ 100 ニューロン 1 層の回路を 10 エポック学習してテスト誤差 3.43%（ロジスティック回帰は 7.27%）。',
+    discuss: '抵抗値を実際に書き換える回路は実装もシミュレーションもしておらず、ソフトウェアで更新している。メモリスタの素子ばらつきや更新の偏りは範囲外と明言している。SPICE が遅く（10 エポックで 1 週間）、学習曲線は未収束。双方向アンプは理想の制御電源として扱われ、実回路や消費電力は論じていない。',
+    next: [
+      'Scellier (2024): この回路を理想素子で高速にシミュレートする方法',
+      'Johnson (2010)「Nonlinear electrical networks」: 擬似パワーによるエネルギー定式化の元',
+      'Ernoult ほか arXiv:2005.04168: 第 1 相の状態の記憶を不要にする',
+      'Fuller ほか (2019): クロスバーの外積更新（更新を回路で実現する候補）'
+    ],
+    circuit: [
+      'ニューロン: 入力ノードとグラウンドの間にダイオード 2 個を逆並列に置き、それぞれに電圧源（0.3 V と −0.7 V）を直列に入れる。ダイオードは I = I_S (exp(ΔV/(ηV_T)) − 1)、I_S ≈ 1 µA、V_T ≈ 25.85 mV、η = 2。',
+      '双方向アンプ: V2 = A·V1、I1 = I2/A（前向きは電圧制御電圧源、後ろ向きは電流制御電流源）。A = 4。',
+      '入力: 重みが正しか取れないので X と −X の両方を与え、1 V のバイアスノードを置く。XOR は −2 V / +2 V の 2 入力 + バイアス。',
+      'ナッジ: 出力はクラスごとに 2 ノード。I_k+ = β(Y_k + Ŷ_k− − Ŷ_k+)、I_k− = β(Ŷ_k+ − Ŷ_k− − Y_k) を流し込む。β は XOR で 0.001。',
+      '更新: G ← G − (α/β) [ (ΔV^β)² − (ΔV^0)² ]。ΔV は抵抗の両端電圧。初期値は XOR で 1e-4〜0.1 S の一様乱数、下限 1e-7 S。',
+      '注意: 0.3 V / −0.7 V をどちら向きのダイオードに付けるかは本文に明記がない。本文の「0〜1 V で線形」と図 3 の負のノード電圧（−0.79 V）は整合せず、論文からは確定できない。'
+    ],
+    used: 'モジュール「ダイオードニューロン（ツイン）」（逆並列ダイオード + バイアス電圧源 + 双方向アンプ）、素子「双方向アンプ」、モジュール「自己学習エッジ（乗算器型・線形）」（論文が仮定した理想的なプログラマブル抵抗を乗算器と電流源で作ったもの）とそれを並べた「学習する層（自己学習エッジの格子）」、回路例「多層パーセプトロン（深層抵抗ネットワーク）」。論文では抵抗値の更新は計算機が行うが、シミュレータでは Dillavou ほか (2024) の帰還回路で回路化した。'
+  },
+  {
+    id: 'scellier2024', group: 'ep',
+    title: 'A Fast Algorithm to Simulate Nonlinear Resistive Networks',
+    short: '非線形抵抗ネットワークを高速に解くアルゴリズム',
+    authors: 'B. Scellier', year: 2024, venue: 'ICML 2024（PMLR 235）', arxiv: '2402.11674',
+    read: '全 27 ページ（本文 1–5 節、参考文献、Appendix A–F）。図はテキスト抽出とキャプションで確認',
+    weights: '可変抵抗のコンダクタンス', update: 'sim',
+    updateNote: '理想素子を仮定した計算機シミュレーション',
+    what: '電圧源・電流源・線形抵抗・ダイオードからなる回路の定常状態を、SPICE を使わずに高速に計算するアルゴリズム。素子を理想化すると、定常状態を求める問題が線形不等式制約つきの凸二次計画問題になり、ノード電圧を順に厳密に最小化していく座標降下法で解ける。これを使って Kendall ほか (2020) の回路を平衡伝播法で大規模に学習させた。',
+    novel: '従来は汎用の SPICE を使うか（隠れ 100 ニューロンで 10 エポックに 1 週間）、線形ネットワークに限定するしかなかった。この方法は同じ構成を 10 エポック 30 分で回し、パラメータ数 327 倍のネットを 1 エポックあたり 160 倍速く学習した。隠れ層 2 層・3 層の深い抵抗ネットワークの学習も初めて示した。',
+    key: '理想ダイオード（オフなら電流ゼロ、オンなら電圧降下ゼロ）と理想電圧源はノード電圧への制約になり、抵抗と電流源はエネルギーになる。1 つのノード電圧の最小点は「隣接ノード電圧のコンダクタンス重み付き平均」で、それをダイオードが許す区間に切り詰めれば厳密解になる。層状の網は偶数層と奇数層を交互に一括更新できる。',
+    verify: 'MNIST で 5 種類の深層抵抗ネットワークを平衡伝播法（±β の中心化版）で学習し、誤差逆伝播と比較した。テスト誤差は隠れ 100 で 3.46%、1024 で 1.57%、2 層 1.48%、3 層 1.66%、32768 で 1.33% で、逆伝播（3.30 / 1.54 / 1.45 / 1.50 / 1.30%）とほぼ同等だった。',
+    discuss: '素子の理想性が前提で、著者自身が単純化しすぎに見えるかもしれないと認めている。実ダイオードには順方向電圧降下、逆方向リーク、導通時の抵抗がある。平衡伝播法の実装には回路の二重化か外部メモリが必要で、抵抗 + 電圧源 + スイッチ型のナッジでは β を負にできない。入力を 100〜4000 倍に増幅している点も現実の電圧範囲としては大きい。',
+    next: [
+      'Scellier & Mishra arXiv:2312.15063: 非線形抵抗ネットワークの万能近似定理',
+      'Dillavou ほか (2022, 2024): 実機の自己学習抵抗回路',
+      'Laborieux ほか (2021): 中心化した平衡伝播法の原典',
+      'Scellier ほか (2022) Agnostic EP: 外部メモリなしで更新する方法'
+    ],
+    circuit: [
+      '定常状態: E(v) = ½ Σ g_jk (v_j − v_k)² + Σ i_jk (v_j − v_k) を、ダイオード枝ごとの v_j ≤ v_k と電圧源枝ごとの等式の制約のもとで最小化する。E は凸なので解は一意。',
+      '座標降下: p_k = (Σ g_kj v_j + Σ 電流源) / Σ g_kj を計算し、ダイオードで決まる下限・上限に切り詰める。',
+      '構成: 入力は +A·x と −A·x の両方（A ≫ 1）、層間は可変抵抗で全結合、隠れノードとグラウンドの間にダイオード 1 個（偶数番は v ≥ 0、奇数番は v ≤ 0）、出力は線形。',
+      'ナッジ回路: 各出力ノードとグラウンドの間に「スイッチ + コンダクタンス β の抵抗 + 目標電圧源 y」を直列。推論時は開、学習時は閉。',
+      '学習則: Δg = (η/(2β)) [ (v⁰)² − (v^β)² ]（v は抵抗の両端電圧）。ナッジで電圧降下が大きくなった抵抗はコンダクタンスを下げる。',
+      '注意: ダイオードの制約の向きが式 5（v_j ≤ v_k）と直後の本文説明（v_j ≥ v_k）で食い違う。バイアスを回路でどう作るかは記載なし。'
+    ],
+    used: '回路例「多層パーセプトロン（深層抵抗ネットワーク）」の構成（入力を x と −x の両方で与える、隠れノードにダイオード、出力は線形）。'
+  },
+  {
+    id: 'scellier2022', group: 'ep',
+    title: 'Agnostic Physics-Driven Deep Learning',
+    short: '重みの更新まで物理系の緩和に任せる平衡伝播法',
+    authors: 'B. Scellier ほか', year: 2022, venue: 'arXiv プレプリント（PDF に掲載先の記載なし）', arxiv: '2205.15021',
+    read: '全 30 ページ（本文 1–7 節、参考文献、Appendix A–D）。図はキャプションのみ',
+    weights: '制御つまみに結合した物理パラメータ θ', update: 'sim',
+    updateNote: '物理系の緩和に任せる提案。検証は数値シミュレーションのみ',
+    what: '平衡伝播法をさらに進めて、重みの更新まで物理系の緩和に任せる手順 Agnostic Equilibrium Propagation（Æqprop）の提案。重み θ も状態と同じくエネルギーを最小化する変数とみなし、各重みに「制御つまみ u」を結合しておく。フリー相では u を調整して θ を動かないよう保ち、ナッジ相では u を固定して出力を目標へ引っ張ると、θ が自然に勾配降下 1 歩分だけ動く。',
+    novel: '通常の平衡伝播法には実装上 3 つの課題がある。エネルギー関数のパラメータ微分の式を知っている必要がある、重みを物理的に書き換える仕組みが別に要る、第 1 相の平衡状態を記憶しておく必要がある、の 3 つである。Æqprop はこの 3 つとも不要にする。試行錯誤型の手法と違い、各サンプルで本当の 1 次の勾配ステップになる。',
+    key: '全体エネルギー 𝓔 = ‖u − θ‖²/(2ε) + E(θ, x, s) + β·C(s, y) を使う。手順を踏むと θ_t = θ_{t−1} − εβ ∂C/∂θ + 高次の項、つまり学習率 εβ の確率的勾配降下になる（定理 1）。ε と β が有限でも各ステップでリアプノフ関数が必ず減る（定理 2）。',
+    verify: '数値シミュレーションのみ（物理実験なし）。線形回帰では β = 0.01 で通常の勾配降下と区別がつかなかった。ホップフィールド型ネットの MNIST（全結合、隠れ 2048）でテスト誤差 1.29%（中心化版）、畳み込みで 0.76%。FashionMNIST は中心化版で全結合 9.28%、畳み込み 9.17%。',
+    discuss: '各重みに制御つまみが必要で、フリー相の間じゅう重みを一定に保つリアルタイム制御が要る点が最大の制約だと著者が認めている。エネルギー最小点の存在と滑らかさが前提で、学習中に別の極小へ飛ぶと乱れる。具体的な物理系・回路での実現方法は示されていない。',
+    next: [
+      'Stern ほか (2021): 出力を電圧でクランプする変種（一般には損失の勾配にならないと指摘）',
+      'Dillavou ほか (2022): 可変抵抗回路での実機実証',
+      'Ernoult ほか (2020) Continual EqProp: 第 1 相の記憶を不要にする別解',
+      'Laborieux ほか (2021): 中心化した平衡伝播法'
+    ],
+    circuit: [
+      '電気回路としての構成・素子値は記載なし。抽象的な物理系（状態 s、パラメータ θ、入力 x、制御つまみ u）の式だけがある。',
+      'フリー相: 入力を与え β = 0 で平衡させつつ、θ が前の値に留まるよう u を調整する（著者は比例制御 u ← u + η_u(θ_前 − θ) を使う）。',
+      'ナッジ相: u を固定して β > 0 で緩和させると θ_t = θ_{t−1} − εβ ∂C/∂θ + O(ε²β + εβ²)。',
+      'ナッジの 3 変種: 0→β（楽観的）、−β→0（悲観的）、−β/2→+β/2（中心化）。',
+      '「重みも緩和する変数にする」という設計思想の参考になるが、回路の部品に直接落とせる情報は少ない。'
+    ],
+    used: '背景として参照（モジュールなし）。'
+  },
+
+  /* ===================== メモリスタのクロスバー ===================== */
+  {
+    id: 'prezioso2015', group: 'mem',
+    title: 'Training and Operation of an Integrated Neuromorphic Network Based on Metal-Oxide Memristors',
+    short: 'メモリスタ・クロスバーのパーセプトロンをその場で学習',
+    authors: 'M. Prezioso ほか', year: 2015, venue: 'Nature 521, 61–64', arxiv: '1412.0611',
+    read: 'PDF 全 21 ページ（本文、図 1–4、Supplementary 図 S1–S8）。式 (1)–(5) と図 1・3・4・S5・S8 は画像で確認、他の補足図はテキスト抽出のみ',
+    weights: 'メモリスタ 2 個の差 G⁺ − G⁻（10〜100 μS）', update: 'external',
+    updateNote: '行列積だけが回路。誤差の符号の計算とパルス生成は計算機と測定器',
+    what: 'メモリスタ（電圧の履歴で抵抗値が変わり、電源を切っても値を保つ素子）を格子状の配線の交点に置いた「クロスバー」で、1 層のパーセプトロン（入力 10、出力 3、重み 30 個）を実際に作った実験。3×3 画素の白黒画像を 3 クラス（z, v, n）に分ける課題を、計算機上のモデルを使わずに回路の上で学習させ、30 パターンすべてを正しく分類した。',
+    novel: 'それまでのメモリスタ・ニューラルネットの実演は、素子 1 個ごとに外部配線で切り離すか、交点ごとにトランジスタを付ける必要があった。この論文は交点にトランジスタのないクロスバーで、素子ばらつきを学習が成り立つ水準まで下げて動かした最初の例だと著者は述べている。トランジスタが要らないので集積密度を大きく上げられる。',
+    key: '酸化物の積層を最適化して素子ごとのばらつきを小さくしたこと。素子の電流–電圧特性が非線形なので、選択した行と列に ±V/2 ずつ加える「V/2 方式」で狙った素子だけを書き換えられること。重みの更新量ではなく符号だけを使う Manhattan 則を採用し、固定振幅のパルス 1 発で上げるか下げるかするだけにしたこと。',
+    verify: '12×12 クロスバーのうち 10×6 の部分（メモリスタ 60 個）を使い、30 パターン（3 文字の原型 + 各文字 1 画素反転の 9 種）で学習した。初期コンダクタンスを約 35 μS に揃えた 6 通りの初期状態で、平均 15 エポックで誤分類 0 に達した。データが少ないので学習用とテスト用は同じ 30 パターン。',
+    discuss: '固定振幅パルスによる実際の変化量は素子の現在のコンダクタンスに強く依存するので、Manhattan 則は近似的にしか実現できていない。行列積だけがクロスバーの物理で行われ、活性化関数・誤差計算・符号決定は外部の電子機器が行う。規模は 1 層・重み 30 個で、テストセットが学習セットと同じである。',
+    next: [
+      'Alibart ほか Nat. Commun. 4, 2072 (2013): ex situ と in situ の両方の学習（未読）',
+      'Schiffmann ほか (1994): Manhattan 則の出典',
+      'Likharev「CrossNets」(2011): CMOS/メモリスタ混成ネットの構想',
+      'Merrikh Bayat ほか (2017): 同じ素子で 2 層に拡張'
+    ],
+    circuit: [
+      '10 行 × 6 列。行 = 入力（画素 9 + バイアス 1）、列 = 出力 3 個 × 差動の 2 本。重み W = G⁺ − G⁻。出力電流 I_i = Σ W_ij V_j（数 μA 程度）。列は外部回路で仮想接地に保つ。',
+      '入力電圧: 黒画素 +0.1 V、白画素 −0.1 V、バイアス −0.1 V。ニューロンは f = tanh(βI)、β = 2×10⁴ A⁻¹。目標は正解クラス +0.85、それ以外 −0.85。',
+      '学習則: Δ_ij = e_i V_j を 30 パターン分足し、ΔW_ij = η sgn(Σ Δ_ij)（1 エポックに 1 回のバッチ更新）。',
+      '書き込み: +1.3 V のセット（上げる）パルスと −1.3 V のリセット（下げる）パルス、幅 500 μs。V/2 方式で選択素子に 1.3 V、半選択素子に 0.65 V（計算値）がかかる。',
+      'パルス 1 発の変化: G = 20 μS でセット約 +60 μS・リセット約 −5 μS、G = 65 μS でセット約 +24 μS・リセット約 −55 μS。しきい値はセット約 +0.8〜+1.2 V、リセット約 −0.8〜−1.4 V。',
+      '電圧と状態変化の関係を表すモデル式は本文・補足とも記載なし。'
+    ],
+    used: '素子「メモリスタ」（しきい値つき）、モジュール「メモリスタ・クロスバー」「行ドライバ」「列の読み書き回路」、V/2 方式の書き込み、回路例「パーセプトロン（メモリスタ・クロスバー）」とタスク「3×3 画素の文字（z・v・n）」。論文では誤差の符号の計算と書き込みパルスの生成は外部の計算機と測定器が行うが、シミュレータでは比較器とスイッチの周辺回路で行う（更新は 1 件ごと）。'
+  },
+  {
+    id: 'gokmen2016', group: 'mem',
+    title: 'Acceleration of Deep Neural Network Training with Resistive Cross-Point Devices',
+    short: '確率パルスの一致で全素子を同時に更新する RPU の提案',
+    authors: 'T. Gokmen, Y. Vlasov', year: 2016, venue: 'Frontiers in Neuroscience 10, 333', arxiv: '1603.07341',
+    read: 'PDF 全 19 ページ（本文、図 1–5、表 1–2）。式は主要ページを画像で確認、図 3 の曲線は画像で見ていない',
+    weights: '抵抗素子の配列 2 枚の差 g⁺ − g⁻', update: 'sim',
+    updateNote: '提案と数値シミュレーション・見積もりのみ。実チップの実験はない',
+    what: '深層ニューラルネットの学習を桁違いに速くするための素子概念 RPU（重みを保存し、その場で更新の計算もする抵抗素子）の提案。クロスバーの行と列から確率的なパルス列を送り、交点で 2 つのパルスが重なったときだけ素子のコンダクタンスが少し変わるようにすると、重み更新が全素子同時に終わる。そのために素子と周辺回路が満たすべき仕様を、MNIST の学習シミュレーションから逆算した。',
+    novel: 'それまでの研究はメモリ用に開発された素子をそのまま使う進め方で、加速率は 27 倍〜2140 倍にとどまっていた。この論文は逆に、学習アルゴリズムとシステムの側から素子に求める仕様を決める。順伝播・逆伝播だけでなく重み更新も一定時間で終えることで、CPU 比 約 30,000 倍の加速が見込めると主張する。',
+    key: '確率計算（数値を 0/1 のランダムなビット列の「1 の割合」で表す方法）を使い、掛け算を AND（同時に 1 か）に置き換えたこと。素子は「半分の電圧ではほとんど変化せず、全電圧で変化する」非線形性を持てばよく、交点に乗算回路は要らない。素子の非理想性を 1 つずつ調べ、上げ下げの対称性が最も厳しい条件だと突き止めた。',
+    verify: '全結合ネット 784-256-128-10 を MNIST で 30 エポック学習するシミュレーション。浮動小数点の基準モデルはテスト誤り 2.0% で、確率更新はビット列の長さ 10 で基準と区別がつかない。各非理想性について基準より 0.3% 悪化までを許容線として閾値を求め、速度・面積・電力は机上計算した。',
+    discuss: 'すべてシミュレーションと見積もりで、仕様（1000 階調、上げ下げの差 5% 以内、平均 24 MΩ など）を満たす実素子は示されていない。全部の非理想性を閾値ぎりぎりで重ねると誤りは 5.0% まで悪化する。線形応答の素子では学習が収束しない。活性化関数や誤差の計算はデジタル回路に任せる混成構成である。',
+    next: [
+      'Gokmen & Haensch (2019): 対称性の要求を外すアルゴリズム（Tiki-Taka）',
+      'Burr ほか (2014/2015): 相変化メモリで 16.5 万シナプスの実験',
+      'Soudry ほか (2015): メモリスタ多層ネットのオンライン勾配降下',
+      'Gokmen ほか Front. Neurosci. 11, 538 (2017): CNN への拡張と雑音・飽和の管理'
+    ],
+    circuit: [
+      '確率更新則: w_ij ← w_ij ± Δw_min Σ (A_i ∧ B_j)（ビット列の長さ BL 回の和）。A, B は確率 C·x_i、C·δ_j で 1 になる乱数ビット。学習率は η = BL·Δw_min·C²。',
+      'パルス: 上げる更新は行に +V_S/2、列に −V_S/2。重なった瞬間だけ素子に V_S がかかり変化する。下げる更新は極性を入れ替える。1 ns パルス、BL = 10。',
+      '素子に求める非線形性: k = Δg(V_S/2)/Δg(V_S)。k = 0.5（線形）では収束せず、k < 0.1 で基準並み。',
+      '素子仕様: 動作電圧 ±1 V、平均抵抗 24 MΩ、1000 階調、上げ下げの非対称 5% 以内、上げ下げ比の素子間ばらつき 6% 未満。',
+      '読み出し: 2 枚の配列に ±1 V のパルスを加え、オペアンプ積分器（仮想接地、帰還キャパシタ 57 fF）が差動電流を 80 ns 積分して 9 ビット ADC で読む。',
+      '物理的な素子モデルの式は記載なし（一致 1 回で重みが ±Δw_min 変わる抽象モデル）。'
+    ],
+    used: '背景として参照（モジュールなし）。素子に求められる対称性・状態数の根拠。メモリスタの「端で変化が鈍る」設定で非対称性を試せる。'
+  },
+  {
+    id: 'gokmen2020', group: 'mem',
+    title: 'Algorithm for Training Neural Networks on Resistive Device Arrays',
+    short: '非対称な素子でも学習できる Tiki-Taka アルゴリズム',
+    authors: 'T. Gokmen, W. Haensch', year: 2019, venue: 'arXiv プレプリント（arXiv ページに掲載先の記載なし）', arxiv: '1909.07908',
+    read: 'PDF 全 26 ページ（本文、参考文献）。式 (3)–(8) と図 1、素子モデルの節は画像で確認、図 2–7 の曲線は画像で見ていない',
+    weights: '更新素子と参照素子の差。行列 2 枚 W = γA + C', update: 'sim',
+    updateNote: 'アルゴリズムの提案と数値シミュレーションのみ。実チップの実験はない',
+    what: '抵抗素子のクロスバーで学習するとき、素子が「上げるパルス」と「下げるパルス」で同じ大きさだけ変化しない（非対称）と、普通の確率的勾配降下法はうまく学習できない。この論文は重み行列を 2 枚の行列の和 W = γA + C で表し、勾配をまず A にためてから C にゆっくり移す学習手順 Tiki-Taka を提案し、非対称な素子でも理想素子と同じ精度が出ることをシミュレーションで示した。',
+    novel: 'Gokmen & Vlasov (2016) などは「上げ下げの差を数 % 以内に」という厳しい対称性を素子に要求しており、材料開発の大きな壁だった。この論文は素子ではなくアルゴリズムの側でその要求を外した。追加の操作はすべて配列全体に並列にかけられるので、クロスバーの速度・電力の利点を保てる（実行時間は 5/3 倍以下）。',
+    key: '非対称な素子では更新則に −η|Δw|G(w) という余分な項が入り、素子が勝手に持ち込んだ隠れたコスト関数の最小化に相当する、という見立て。上げ下げが等しくなる点（対称点）を重み 0 に合わせる「対称点シフト」を行う。A はランダムな更新では 0 へ引き戻されるので平均勾配の符号だけが残り、それを 1 列ずつ読んで C に足す。',
+    verify: '強い非対称性を持つ素子モデルを入れた学習シミュレーション。MNIST 全結合では通常の勾配降下が誤り約 15% なのに対し Tiki-Taka は約 2%（浮動小数点と同等）、MNIST の CNN では約 8% に対し 1.0%（浮動小数点 0.8%）だった。文字単位の LSTM でも大きく改善した。',
+    discuss: '上げ下げ両方向に変化できる素子が前提で、相変化メモリのような片方向素子にはそのまま使えない。コンダクタンスの飽和（重みの上下限）は解決しない。LSTM では A から C へ移すときの読み出し雑音が精度を下げた。行列が 2 枚必要で面積が最大 2 倍になり、なぜ効くかの理論はまだ十分でないと著者自身が述べる。',
+    next: [
+      'Gokmen & Vlasov (2016): RPU の仕様',
+      'Gokmen ほか Front. Neurosci. 11, 538 (2017): 雑音管理・飽和管理の手法',
+      'Gokmen ほか Front. Neurosci. 12, 745 (2018): LSTM',
+      'Tang ほか (2018) ECRAM、Li ほか (2018): 対称性のよい交点素子'
+    ],
+    circuit: [
+      '重み: w = K (g − g_ref)。g は更新される素子、g_ref は固定の参照素子、K は周辺回路のゲイン。',
+      '素子モデル: 上げ Δw⁺(w) = Δw₀ (1 − 1.66 w)、下げ Δw⁻(w) = Δw₀ (1 + 1.66 w)、Δw₀ = 0.001。重みは約 ±0.6 で飽和し、w = 0 が対称点。',
+      '実際の更新則: w ← w − ηΔw·F(w) − η|Δw|·G(w)。G(w) = 1.66 w の項が常に w を 0 に引くので、通常の勾配降下は最適点にとどまれない。',
+      '対称点シフト: 上げと下げを交互に並べたパルス列を配列全体に加えると各素子は対称点へ集まる。その値を参照素子に写す。',
+      'Tiki-Taka: 1 データごとに A ← A + η (x ⊗ δ)。ns 回ごとに A の 1 列を読んで C ← C + λ (u ⊗ v)。MNIST では η = 0.01、λ = 0.02、γ = 1、ns = 1。',
+      '注意: arXiv 版の式 (5) は反対称成分の符号が式 (4) や図 1C と合わない。G(w) = (下げ − 上げ)/(2Δw₀) とすると本文の説明と一致する（調査メモの作成者の計算）。'
+    ],
+    used: '背景として参照（モジュールなし）。非対称な素子で学習が偏る理由。'
+  },
+  {
+    id: 'merrikh2018', group: 'mem',
+    title: 'Implementation of Multilayer Perceptron Network with Highly Uniform Passive Memristive Crossbar Circuits',
+    short: 'クロスバー 2 枚とオペアンプで動く 2 層パーセプトロン',
+    authors: 'F. Merrikh Bayat ほか', year: 2017, venue: 'arXiv プレプリント（arXiv ページに掲載先の記載なし）', arxiv: '1712.01253',
+    read: 'PDF 全 26 ページ（本文 16 ページ + 補足 10 ページ）。図 4・S2・S6 は画像で確認、他の図はテキスト抽出のみ',
+    weights: 'メモリスタ 2 個の差 G⁺ − G⁻（10〜100 μS）', update: 'external',
+    updateNote: '主結果は計算機で学習した重みの書き込み。回路上の学習は予備実験のみ',
+    what: 'メモリスタの 20×20 クロスバー 2 枚と市販のオペアンプを基板上でつなぎ、隠れ層 1 つの多層パーセプトロン（入力 16、隠れ 10、出力 4）を丸ごとアナログのハードウェアで動かした実験。4×4 画素の文字（A, T, V, X）を分類する。交点にトランジスタのない受動型クロスバーで、推論の全過程をハードウェアだけで行った。',
+    novel: '受動型メモリスタ回路で動く分類器として、それまでの例（60 素子）より約 1 桁多い 428 個の素子を使った。多くの先行研究が測定データを外部計算機で後処理してシステム全体を模擬していたのに対し、2 層分の行列積とニューロンの非線形を実際に回路でつないで動かした。',
+    key: 'しきい値電圧のばらつきを狭くした製造技術と、読んで確かめながら書く自動調整アルゴリズム。ニューロンはオペアンプ 3 段で、1 段目が仮想接地を保ちつつ電流を電圧に変え、2 段目が 2 行の差をとり、大きな入力で出力が飽和することを tanh に似た活性化関数として使う。3 段目で出力を ±0.2 V に縮め、次の層のメモリスタを誤って書き換えないようにする。',
+    verify: '学習パターン 40 個、テストパターン 640 個（学習画像の 1 画素を反転）で評価した。計算機で学習した重みを書き込む方式で、不良素子の値を学習モデルに織り込んだ場合は学習 100%・テスト 81.4%（ソフトウェアは 100% と 82.34%）。分類速度は毎秒約 30 万パターン。',
+    discuss: '回路の上での学習（固定振幅パルス）は 3 クラス課題で正解率 70% にとどまり、書き込み方式より常に悪かった。原因は素子ごとのしきい値ばらつきで、固定振幅では吸収できない。素子の 1〜2.5% は最初の導通処理に失敗して固着する。配線抵抗による電圧降下のため、V/2 方式では約 40×40 が上限と見積もっている。',
+    next: [
+      'Kataeva ほか (2015): 可変振幅パルスによる回路上の学習の改善',
+      'Prezioso ほか IEDM 2015: 素子モデルの出典',
+      'Alibart ほか Nanotechnology 23, 075201 (2012): 読んで確かめながら書く調整アルゴリズム',
+      'Chakrabarti ほか (2017): CMOS と集積した 3D クロスバー'
+    ],
+    circuit: [
+      '第 1 層 17 列 × 20 行（入力 16 + バイアス 1、隠れ 10 × 差動 2 行）、第 2 層 11 × 8。入力は列に電圧（±0.2 V）、ニューロンは行につながる。',
+      '隠れ層: V_H ≈ 0.2 tanh[ 10⁶ (I⁺ − I⁻) ]。出力層: V_out ≈ 10⁶ (I⁺ − I⁻)。',
+      'ニューロン 1 段目: 反転増幅器 2 個（帰還抵抗 2 kΩ）が行を仮想接地に保ちながら電流を電圧に変える。',
+      '2 段目: 入力抵抗 10 kΩ × 2、帰還 500 kΩ の差動増幅。大入力での飽和を tanh 状の活性化として使う。3 段目（隠れ層のみ）で出力を ±0.2 V に収める。',
+      'しきい値: セット平均 +1.0 V、リセット平均 −1.28 V。回路上の学習は幅 500 μs・固定振幅 ±1.3 V のパルスと V/2 方式。',
+      '注意: 図の部品値から計算したゲインは 10⁵ V/A で、式の 10⁶ との対応は論文中で説明されていない。素子のモデル式は PDF 内に記載なし。'
+    ],
+    used: 'モジュール「列の読み書き回路」の読み出し部分の構成（オペアンプで列を 0 V に保ちながら電流を電圧に変え、2 列の差を取る）。'
+  },
+
+  /* ===================== 物理ニューラルネットワークの全体像・有名アーキテクチャ ===================== */
+  {
+    id: 'wright2022', group: 'pnn',
+    title: 'Deep physical neural networks enabled by a backpropagation algorithm for arbitrary physical systems',
+    short: '順方向は実機・逆方向は計算機で学習する物理 NN',
+    authors: 'L. G. Wright ほか', year: 2022, venue: 'Nature 601, 549–555（掲載時の題は「Deep physical neural networks trained with backpropagation」。読んだのは arXiv v1, 2021）', arxiv: '2104.13386',
+    read: 'arXiv v1 の 60 ページ全部（本文 + Supplementary 1〜4）。回路図（Fig. S11）は画像で目視',
+    weights: '入力電圧波形の倍率とオフセット（素子値は固定）', update: 'external',
+    updateNote: '順方向だけ実機。勾配計算と更新は計算機（デジタルモデル）',
+    what: '物理系の入出力変換をそのまま「層」として重ね、深層ニューラルネットワークとして使う物理ニューラルネットワーク（PNN）の提案。光、機械（振動するチタン板）、電子回路（トランジスタ入りの RLC 発振回路）の 3 種類で分類を実演した。学習には、順方向は実機、逆方向は計算機の中の微分可能モデルで行う physics-aware training（PAT）を使う。',
+    novel: 'それまでの物理学習ハードウェアの実験は勾配を使わない方法に頼っていた。誤差逆伝播を物理系で行う提案は、線形性や無散逸などの制約があるか、全部を数値シミュレーションの中で学習する方式だった。PAT は任意の物理系の列を、実機を使いながら逆伝播で学習できる。光 PNN の母音分類で PAT は 93%、シミュレーション内の学習は最高でも約 40% だった。',
+    key: '順方向と逆方向で別の関数を使う自動微分を作ること。順方向は実機、逆方向は微分可能なデジタルモデルのヤコビアンで勾配を見積もる。誤差は実機の本当の出力から計算され、ヤコビアンも実機の本当の中間出力の点で評価されるので、モデルと実機のずれが層をまたいで積み上がりにくい。',
+    verify: 'MNIST のテスト精度は機械 PNN 87%、電子回路 PNN 93%、光とデジタル線形層のハイブリッド PNN 97%。物理変換を恒等写像に置き換えた対照モデルは機械 PNN の場合 10%（当てずっぽう）で、機能の大半が物理変換から来ていることを確かめた。',
+    discuss: '学習に計算機とデジタルモデルが必要で、回路だけで自律的に学習するわけではない。電子回路 PNN は雑音が大きく（同じ入力に対する出力のずれが最大振幅の 5% 超）、入出力を 70 次元に落として 7 個の PNN の合議で補っている。MNIST のような易しい課題では物理系の利得は最大でも約 5 倍と著者自身が見積もっている。',
+    next: [
+      'Stern ほか (2021): 物理系自身が学習する Coupled Learning',
+      'Lopez-Pastor & Marquardt arXiv:2103.04992: Hamiltonian echo backpropagation',
+      'Hughes ほか (2019): 波動の物理をアナログ再帰型ネットとして使う',
+      'Lillicrap ほか (2016): PAT が近いと述べている feedback alignment'
+    ],
+    circuit: [
+      '回路は直列の 1 ループ: 電圧源 → トランジスタ（図中ラベル J111 JFET）→ 出力ノード → インダクタ 4.7 mH → 抵抗 1 kΩ。100 pF のキャパシタが電圧源側の配線とゲートの間に入る（結線は図の目視）。',
+      '入力データとパラメータは 1 本の時系列電圧として加える。70 サンプルの入力波形 → 70 サンプルの出力波形。入力電圧は −10〜10 V。',
+      '素子値（R, L, C）は固定。学習するのは電圧波形の各サンプルにかける倍率 a とオフセット b（x = a·y + b）、スキップ結合と出力合成の重み。',
+      '学習則: 順方向 x[l+1] = f_p(x[l], θ[l])（実機）、逆方向はデジタルモデル f_m のヤコビアンで g_θ[l] = (∂f_m/∂θ)ᵀ g_y[l]、更新 θ ← θ − η·g_θ。',
+      'トランジスタの上側端子がドレインかソースか、グラウンドの位置、電源電圧は記載なし。'
+    ],
+    used: '背景として参照（モジュールなし）。順方向だけ実機・逆方向は計算機という方式との対比。'
+  },
+  {
+    id: 'momeni2024', group: 'pnn',
+    title: 'Training of Physical Neural Networks',
+    short: '物理 NN の学習法を横断的に整理した総説',
+    authors: 'A. Momeni ほか', year: 2024, venue: 'arXiv プレプリント（v1 に掲載誌の記載なし）', arxiv: '2406.03372',
+    read: '本文全部（Box 1・2、Fig. 1〜4 の説明、Table 1）。参考文献は電子回路に関係するものだけ確認',
+    weights: '（総説。手法による）', update: 'sim',
+    updateNote: '総説で独自の実験はない。回路だけで学習できるかを手法ごとに整理',
+    what: '物理系の性質を使って計算する物理ニューラルネットワーク（PNN）を、どうやって学習させるかという観点だけで横断的に整理した総説。光、電子回路、音響、機械などの媒体を区別せず、学習法を「逆伝播を使うもの」「物理の動きそのものに勾配降下をさせるもの」「層ごとの局所的な目的関数を使うもの」などに分けて比べている。',
+    novel: 'それまでの総説は光や電子など媒体ごとに、主に推論性能と応用を扱っていた。この総説は学習法を軸に、必要なメモリ量、収束までの時間、更新できるパラメータ、デジタルモデルが要るかどうかを 1 枚の表にまとめた。1960 年代から 2024 年までの年表も付いている。',
+    key: 'PNN を 2 種類に分ける見方。行列とベクトルの積などの数学演算と 1 対 1 に対応するように作るもの（例: メモリスタのクロスバー）と、対応を捨てて物理系が自然に行う変換をそのまま学習するもの。そのうえで、学習の順方向・逆方向のどちらを実機でやるかで各手法を位置づける。',
+    verify: '総説なので新しい実験はなく、各手法の実証例を引用している。回路だけで学習できる方式の実証済みの代表例は、2 つのネットワークを結合した Coupled Learning の抵抗網（線形と非線形）である。平衡伝播法のメモリスタ実装などは、2 相の状態を保持する外部メモリを使っている。',
+    discuss: 'どの方法も、逆伝播がデジタルで達成している規模と性能にはまだ届いていない。局所学習が実験室規模を超えて逆伝播の性能を再現できるかは「まったく明らかでない」と書いている。理想の学習法の条件として、モデル不要、時間とエネルギーで得をする、個体差・ドリフト・雑音に強い、の 3 つを挙げ、全部を満たす方法はまだないと結論している。',
+    next: [
+      'Dillavou ほか (2022): 線形抵抗網の Coupled Learning 実機',
+      'Dillavou ほか (2024): トランジスタによる非線形抵抗網',
+      'Kendall ほか (2020): 非線形抵抗網の平衡伝播法',
+      'Yi ほか Nat. Electron. 6, 45–51 (2023): メモリスタ・クロスバーでの活動差学習（未読）'
+    ],
+    circuit: [
+      'シミュレーション内の学習と physics-aware training はデジタルモデルが必要で、回路だけでは学習できない。',
+      '平衡伝播法 / Coupled Learning: 境界条件の違う 2 つの平衡状態を比べる局所則。デジタルモデルは不要で、2 つのネットワークを結合する実装なら回路だけで学習できる。',
+      '物理的な逆伝播（随伴法など）: 線形で相反な系に誤差信号を逆向きに流す。非線形関数と微分はデジタルに任せる混合信号が多い。',
+      '重みを揺らして勾配を見積もる方法は物理系の知識が要らないが、更新回数がパラメータ数に比例して遅い。',
+      'デジタルモデルなしで勾配降下を実現する方法は、GPU での学習に比べて 4 桁のエネルギー削減につながりうると述べている。'
+    ],
+    used: '学習法の分類（「使い方」の解説で引用）。モジュールなし。'
+  },
+  {
+    id: 'stern2024', group: 'pnn',
+    title: 'Physical learning of power-efficient solutions',
+    short: '自己学習回路が消費電力の小さい解を選ぶ学習則',
+    authors: 'M. Stern ほか', year: 2024, venue: 'APL Machine Learning 2（掲載時の題は「Training self-learning circuits for power-efficient solutions」。読んだのは arXiv v1, 2023）', arxiv: '2310.10437',
+    read: '15 ページ全部（本文 I〜V、Appendix A〜D）。Fig. 3 の数値は画像で目視',
+    weights: 'トランジスタのゲートのキャパシタ電荷', update: 'circuit',
+    updateNote: 'フリー側とクランプ側の測定の増幅率を変えるだけで回路が更新',
+    what: '可変抵抗の網が各辺の電圧降下だけで自分の抵抗値を更新する「自己学習回路」について、覚えた後の消費電力をさらに下げる方法を示した論文。方法は 2 つで、コンダクタンスを小さい値から始めることと、学習則に「フリー状態の電力も減らす」項を足すこと。誤差と電力の間に引き換えの関係があることを理論・シミュレーション・実験で確かめた。',
+    novel: 'これまでの研究は主に省電力なハードウェアを作ることに注力しており、学習アルゴリズム自体を省電力にする研究は少なかった。この論文は、学習則がもともと回路の消費電力の差で書かれていることを利用して、局所性を保ったまま電力最小化を学習則に組み込んだ。誤差の増加は λ の 2 乗、電力の削減は λ の 1 乗に比例する。',
+    key: 'Coupled Learning は、フリー状態とクランプ状態の消費電力の差を下げるようにコンダクタンスを変える。ここにフリー状態の電力に重み λ をかけた項を足す。フリー状態の電力は辺ごとの和に分けられるので、足した後も各辺が自分の電圧降下だけで更新できる。λ = 1 にするとクランプ状態の電力だけを下げる既知の学習則 directed aging になる。',
+    verify: '64 ノードの線形抵抗網のシミュレーションで 2 入力 2 出力の線形回帰を学習させた。実験は 4×4 の正方格子（周期境界）のトランジスタ網で、150 通りの課題を各 20 秒学習させ、λ を 0〜0.055 で変えた。λ を上げるほど誤差が増えて電力が減る関係が、実験とシミュレーションの両方で見えた。',
+    discuss: '電力を下げると誤差が上がる。ただし実機には雑音による誤差の下限があるので、そこまでは実質ただで電力を下げられるというのが著者の主張。可変素子には最小コンダクタンスがあり、低コンダクタンスでは応答がばらつきに敏感になる。検証した課題は回帰と小さな分類（Iris）だけである。',
+    next: [
+      'Stern ほか (2021): Coupled Learning の原論文',
+      'Dillavou ほか (2022): デジタルポテンショメータ版の実機',
+      'Dillavou ほか (2024): この論文の実験装置',
+      'directed aging の論文: λ = 1 の極限に当たる学習則'
+    ],
+    circuit: [
+      '学習則: dk/dt = −(α/η) ∂/∂k [ P^C − (1 − λ) P^F ]。P = ½ Σ k_i ΔV_i² は網の消費電力。',
+      '辺ごとに書くと dk_i/dt = −(α/2η) [ (ΔV_i^C)² − (1 − λ)(ΔV_i^F)² ]（電力の式を代入した形で、論文には書かれていない）。',
+      '回路での実現: フリー状態の網とクランプ状態の網からの測定の増幅率を変える（利得の具体値は記載なし）。',
+      '実験条件: η = 0.22、実効学習率 1/(24 ms)、電圧源 0 V と約 0.45 V、λ は 0〜0.055。',
+      'λ の動的制御: dλ/dt = (1/ρ) [ (L̃/L)^p − 1 ] λ。誤差 L が許容誤差 L̃ より大きければ λ を下げ、小さければ上げる。'
+    ],
+    used: '背景として参照（モジュールなし）。消費電力を下げる学習則。'
+  },
+  {
+    id: 'cai2020', group: 'pnn',
+    title: 'Harnessing Intrinsic Noise in Memristor Hopfield Neural Networks for Combinatorial Optimization',
+    short: 'メモリスタのホップフィールド網で最適化問題を解く',
+    authors: 'F. Cai ほか', year: 2019, venue: 'arXiv プレプリント（arXiv 版に掲載誌の記載なし）', arxiv: '1903.11194',
+    read: '本文と Supplementary Material の全部（24 ページ）。参考文献リストは読んでいない。補足の一部の式と回路図は画像のため文字として取れていない',
+    weights: 'メモリスタのコンダクタンス', update: 'external',
+    updateNote: '学習しない。重みは問題から決めて外から書き込むだけ',
+    what: 'メモリスタのクロスバーでホップフィールドネットワーク（全結合で対称な重みを持つ再帰型ネットワーク）を作り、組合せ最適化問題の Max-Cut を解いた研究。重み行列をコンダクタンスとして書き込み、行列とベクトルの積をオームの法則とキルヒホッフの法則でアナログに計算する。アナログ回路の雑音を、局所解から抜け出すための資源として使う。',
+    novel: 'これまでのメモリスタ加速器はアナログ雑音を抑え込む必要があったが、この研究は雑音を計算に役立てる。乱数をデジタル回路で作る代わりに、クロスバーの計算自体の雑音と、追加の 1 行のメモリスタが出す雑音を使う設計を提案している。60 ノードの Max-Cut で、CPU・GPU より解までのエネルギーが 1 万倍以上小さいとシミュレーションで見積もった。',
+    key: '2 値のホップフィールド網に雑音項を足した更新則。ニューロンの状態を行に電圧として加え、選んだ列の電流（重みつき和）を比較器でしきい値判定し、結果を状態に書き戻す。雑音はサイクルが進むにつれて小さくする（焼きなまし）と成績が最も良い。雑音を下げられない場合は、しきい値を後半ほど厳しくすればほぼ同じ効果が得られる。',
+    verify: '128×64 のメモリスタ配列のうち 60×60 の部分に 60 ノードの Max-Cut の重みを書き込み、行列ベクトル積をアナログで行った。雑音なし、大きな一定雑音、減衰する雑音を比べ、減衰する雑音で最適解に達した。規模・速度・エネルギーの見積もりは、配線抵抗などを入れた回路シミュレーションによる。',
+    discuss: '実験でアナログなのは行列ベクトル積だけで、しきい値判定・雑音の注入は制御用の計算機で行っている。性能比較の表はこの方式だけシミュレーション値である。配列が大きくなると配線抵抗による誤差が増え、密な問題では約 100×100 を超えるとデジタルと同じ精度を保てない。この回路は学習をせず、重みは問題から決まる値を外から書き込むだけである。',
+    next: [
+      'Hopfield のネットワークの原論文',
+      '最適化問題をイジング / ホップフィールド形式へ写像する方法の論文',
+      '同じグループのメモリスタ・クロスバーでのアナログ行列ベクトル積の論文',
+      'コヒーレント・イジングマシン、デジタルアニーラ（比較対象）'
+    ],
+    circuit: [
+      '更新則: u_i = Σ W_ij v_j、v_i = +1（u_i + 雑音 ≥ θ_i のとき）/ −1（それ以外）。W は対角が 0 の対称行列。',
+      '雑音なしで 1 ノードずつ更新すると、エネルギー E = −½ Σ W_ij v_i v_j + Σ θ_i v_i は減る一方になる（先頭の ½ は抽出テキストが崩れており推測）。',
+      'Max-Cut の写像: w_ij = −a_ij（a は隣接行列）。カット数 = ½ (−Σ w_ij − E)。',
+      '回路: 重み = メモリスタのコンダクタンス。行に状態ベクトルの電圧、列に電流和。列電流を比較器でしきい値判定し、結果をバッファに書き戻して次のサイクルの入力にする。',
+      '正負の表現（提案）: 2 本の行に相補的な電圧を加え、2 本の列電流の差を比較器で判定する。',
+      '数値: シミュレーションの標準は R_ON = 10 kΩ、R_OFF = 1 MΩ。一定雑音の最適な大きさは 60 ノードで約 1.5。10 ノードずつまとめて更新するのが最も良かった。'
+    ],
+    used: '回路例「ホップフィールドネットワーク」（重み = コンダクタンス、ニューロン = しきい値つきアンプ）。専用のモジュールはない。'
+  },
+  {
+    id: 'wta2025', group: 'pnn',
+    title: 'Voltage Mode Winner-Take-All Circuit for Neuromorphic Systems',
+    short: '電流源を分け合うトランジスタで作るソフトマックス回路',
+    authors: 'A. M. Zyarah, D. Kudithipudi', year: 2025, venue: 'arXiv プレプリント（掲載先の記載なし）', arxiv: '2507.04338',
+    read: '本文 6 ページ全部（Table 1, 2 を含む）。回路図は素子名だけ確認し、結線は本文の説明から読んだ',
+    weights: '重みなし（入力電圧を比べる部品）', update: 'sim',
+    updateNote: '学習しない部品。評価は回路シミュレーションのみ',
+    what: '勝者総取り（複数の入力のうち一番大きいものだけを「勝ち」にして他を抑える）回路の提案。入力も出力も電圧で、勝者の数を k 個にでき、一度決まった勝者が小さな変動では入れ替わらないヒステリシスも付けられる。回路の中身はソフトマックス関数（指数関数で正規化する関数）をそのまま実行している。',
+    novel: '広く使われている Lazzaro らの回路（1989）は小さく省電力だが精度と速度に限界がある、と本文は述べる。提案回路は 1000 入力でも遅延が入力数に依らず、全体の消費電力が 34.89 μW。負けたセルにはほとんど電流が流れないので、セルを増やしても電力がほぼ増えない。出力が電圧なので変換回路が要らない。',
+    key: 'しきい値より低いゲート電圧で電流がゲート電圧の指数関数になる領域で動くトランジスタを入力ごとに 1 個置き、全部を共通ノードでつないで 1 個の電流源を分け合わせる。キルヒホッフの電流則により、各枝の電流はソフトマックスの式そのものになる。この電流を基準電流と比べて電圧にし、基準電流の選び方で勝者の数を決める。',
+    verify: 'IBM 65 nm プロセスの回路シミュレーション。出力が反転する最小の電圧差は 4 mV。セル数を 50 から 1000 まで増やしても応答時間は 6.36 ns で変わらなかった。CIFAR-10 を分類する畳み込みネットワークの最終ソフトマックス層を置き換え、連続する 100 サンプルで勝者がラベルと完全に一致した。',
+    discuss: 'すべて回路シミュレーションで、試作チップの測定はない。プロセス・電圧・温度のばらつきに敏感だと著者自身が認めている（最悪条件で電力 84.83 μW、遅延 17.61 ns）。出力は「どれが勝ったか」のデジタル的な電圧で、ソフトマックスの確率値そのものを出すわけではない。バイアス電流の具体的な値は書かれていない。',
+    next: [
+      'Lazzaro ほか (1989): 最も広く使われている勝者総取り回路の原型',
+      'Indiveri ほか (2001): ヒステリシス・側方抑制を持つ勝者総取り回路',
+      'Ramakrishnan ほか (2014): 複数勝者を許す回路とアナログ分類器',
+      'Waugh ほか (1993): キルヒホッフの電流則による局所競合'
+    ],
+    circuit: [
+      '各枝にトランジスタ 1 個。ゲートに入力電圧、全トランジスタが共通ノードでつながり、そこからバイアス電流 I_c を引く。I_c の大部分を流す枝が勝者。',
+      '1 個の電流: I = I_o (W/L) exp( V_GS / (n U_T) )。U_T は熱電圧、n はサブスレッショルド係数。',
+      '各枝の電流: I_i = I_c · exp( V_i / (n U_T) ) / Σ_j exp( V_j / (n U_T) )。温度に当たる量が n·U_T のソフトマックス。',
+      '勝者の数 δ: I_c/(2δ) ≤ I_m < I_c/δ となるよう基準電流 I_m を選ぶ。',
+      '数値: 電源 1.2 V、分解能 4 mV、応答 6.36 ns、1000 セルで 34.89 μW（要旨は 34.9 μW、表の 1 セルあたりの欄は 34.9 nW）。I_c と I_m の値は記載なし。'
+    ],
+    used: '回路例「ソフトマックス（勝者総取り）」（共通の電流源を分け合うトランジスタ。シミュレータではバイポーラトランジスタで構成）。専用のモジュールはない。'
+  },
+  {
+    id: 'snn2023', group: 'pnn',
+    title: 'Neuromorphic analog circuits for robust on-chip always-on learning in spiking neural networks',
+    short: 'スパイキング網がチップ上で学び続けるアナログ回路',
+    authors: 'A. Rubino ほか', year: 2023, venue: 'arXiv プレプリント（掲載先の記載なし）', arxiv: '2307.06084',
+    read: '本文 5 ページ全部（I〜V 節、図 1〜7 の説明、Table I）。回路図は素子名と説明文を確認',
+    weights: 'キャパシタの電圧（3 つの安定値）', update: 'circuit',
+    updateNote: 'チップ上のアナログ回路が連続時間で更新。課題での成績は未報告',
+    what: 'スパイキングニューラルネットワーク（神経細胞のようにパルスで情報をやりとりするネットワーク）が、チップの上で、外部の計算機なしに常時学習し続けるためのアナログ回路一式。シナプスの重みをキャパシタの電圧として持ち、入力スパイクが来るたびに目標と現在の出力の差に応じて上げ下げする。180 nm CMOS でニューロン 4 個・各 64 シナプスの試作チップを作った。',
+    novel: 'スパイクに基づくオンチップ学習回路は過去にも多いが、連続時間で自律的に動き、学習モードと推論モードを自動で確実に切り替えられるものは少ない、と本文は述べる。この論文は重みの長期保持を従来の 2 安定から 3 安定に増やし、さらにヒステリシス付きの学習停止回路で、教師信号がなくなっても覚えたことを忘れないようにした。',
+    key: '3 つの仕組みの組み合わせ。デルタ則: 目標入力の電流とシナプス入力の電流の差に比例した更新信号を全シナプスに配る。3 安定化: 重みの電圧をゆっくりとグラウンド、電源の半分、電源のどれかに引き寄せる。学習停止: 平均発火率を表す電流が上下 2 つのしきい値の間にあるときだけ学習を許す。',
+    verify: '回路シミュレーションで、ニューロン 1 個とシナプス 40 個に 25 Hz、目標シナプスに 1 kHz のスパイク列を入れて学習させ、その後に目標を外した。ヒステリシスのバイアスが 100 pA だと重みが下がって忘れるが、800 pA だと学習停止のまま応答を保った。試作チップでも 3 安定化と学習停止の動作を測定した。',
+    discuss: '示されているのは回路ブロックの動作確認で、分類精度などの課題での成績は報告されていない。重みは最終的に 3 値にしかならない。学習則は教師信号（目標スパイク列）を必要とする。キャパシタの容量、時定数、しきい値電圧などの設計値は本文に書かれていない。',
+    next: [
+      'Payvand & Indiveri (2019): デルタ則の回路',
+      'Rubino ほか (2020): 積分発火回路',
+      'Bartolozzi & Indiveri (2007): スパイク電流を積分する回路（DPI）',
+      'Indiveri (1997): ヒステリシス付きの勝者総取り回路'
+    ],
+    circuit: [
+      '重み更新: シナプス前スパイクが来るたびに、キャパシタの電圧 V_w を更新信号（V_UP, V_DN）で決まる量だけ上げ下げする。学習則は数式では書かれていない。',
+      '3 安定化: 正帰還アンプ 2 個が V_w をグラウンド、Vdd/2、Vdd のどれかへゆっくり引く。引く強さはバイアス電流 I_bs（測定では 1〜25 pA）。',
+      '離散化: V_w を 2 つのしきい値と比べ、実効シナプス電流を I_0（リーク電流）、I_wb、2·I_wb のどれかにする。',
+      '学習停止: シナプス後スパイクを積分した電流 I_Ca が下限と上限の間にあるときだけ Learn = 高。勝っている側が負けるには I_L < I_R − I_bh が必要（ヒステリシス）。',
+      '数値: 電源 1.8 V。I_bh = 800 pA で推定消費電力 1.07 μW、重み更新 1 回のエネルギーは平均 680 pJ。'
+    ],
+    used: '背景として参照（モジュールなし）。スパイキング網のオンチップ学習。'
+  }
+];
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* ===== help.js ===== */
@@ -2394,7 +3414,12 @@ function wirePts(d, w, pm) {
     if (w.s || a[0] === b[0] || a[1] === b[1]) via = [];
     else { const mx = snap((a[0] + b[0]) / 2); via = [[mx, a[1]], [mx, b[1]]]; }
   }
-  return [a].concat(via, [b]);
+  const raw = [a].concat(via, [b]);
+  if (w.s) return raw;
+  // 斜めの線ができないように、折れ点を補う（横 → 縦の順）
+  const out = [raw[0]];
+  for (let i = 1; i < raw.length; i++) { const p = out[out.length - 1], q = raw[i]; if (p[0] !== q[0] && p[1] !== q[1]) out.push(i === raw.length - 1 && via.length ? [p[0], q[1]] : [q[0], p[1]]); out.push(q); }
+  return out;
 }
 
 function wrapName(s, max) {
@@ -2737,7 +3762,7 @@ A.fit = function () {
   for (const q of d.parts) {
     const g = NNC.partGeom(q, A.lib), b = g.box, r = (q.rot || 0) % 2;
     const hw = Math.max(Math.abs(r ? b[1] : b[0]), Math.abs(r ? b[3] : b[2])) + 14, hh = Math.max(Math.abs(r ? b[0] : b[1]), Math.abs(r ? b[2] : b[3])) + 14;
-    const ex = q.type === 'TEXT' ? (q.p.text || '').length * 12 : (q.type === 'NET' || q.type === 'PORT' ? 60 : 0);
+    const ex = q.type === 'TEXT' ? Math.min(300, (q.p.text || '').length * 6) : (q.type === 'NET' || q.type === 'PORT' ? 60 : 0);
     x1 = Math.min(x1, q.x - hw - (q.type === 'PORT' ? ex : 0)); x2 = Math.max(x2, q.x + hw + ex); y1 = Math.min(y1, q.y - hh - 20); y2 = Math.max(y2, q.y + hh);
   }
   const r = cv.getBoundingClientRect(), W = r.width || 800, H = r.height || 600;
@@ -3234,7 +4259,7 @@ function drawTaskView() {
     g.strokeStyle = C.axis; g.strokeRect(ox, oy, S, S);
     const px = x => ox + cs / 2 + (x + 1) / 2 * (S - cs), py = y => oy + S - cs / 2 - (y + 1) / 2 * (S - cs);
     const ev = r.lastEval;
-    r.data.forEach((s, i) => {
+    if (!r.task.noTarget) r.data.forEach((s, i) => {
       const pos = s.y[0] > 0, ok = ev && ev.outs[i] ? (ev.outs[i][0] > 0) === pos : true;
       g.lineWidth = 2; g.strokeStyle = '#fff'; g.fillStyle = pos ? '#c22f30' : '#1757ac';
       g.beginPath();
@@ -3332,8 +4357,7 @@ function drawCharts() {
   const r = A.runner;
   if (!r || $('#tab-learn').hidden) return;
   const cl = $('#ch-loss');
-  if (!cl) return;
-  lineChart(cl, r.history.map(hh => [hh.n, Math.max(hh.loss, 1e-9)]), { log: true, h: 130, color: C.blue, tip: v => '誤差 ' + v.toExponential(2) });
+  if (cl) lineChart(cl, r.history.map(hh => [hh.n, Math.max(hh.loss, 1e-9)]), { log: true, h: 130, color: C.blue, tip: v => '誤差 ' + v.toExponential(2) });
   const ca = $('#ch-acc');
   if (ca) lineChart(ca, r.history.map(hh => [hh.n, hh.acc * 100]), { min: 0, max: 100, h: 96, color: C.aqua, fmt: v => v.toFixed(0) + '%', tip: v => '正解率 ' + v.toFixed(0) + '%' });
   drawTaskView(); drawStates(); drawScope();
@@ -3355,10 +4379,14 @@ function renderLearn() {
   const el = $('#tab-learn'), r = A.runner;
   if (!r) { el.innerHTML = '<p class="muted">回路がありません。「回路例」から開くか、左の部品を置いてください。</p>'; return; }
   const t = r.task, cls = t.kind === 'class';
-  let h = `<div class="tiles"><div class="tile"><div class="k">見せたデータ</div><div class="v"><span id="tl-n">0</span><span class="small muted"> 件</span></div></div><div class="tile"><div class="k">誤差（全データ平均）</div><div class="v" id="tl-loss">–</div></div><div class="tile"><div class="k">正解率</div><div class="v" id="tl-acc">–</div></div></div><div class="small" id="tl-fail" style="color:#a3282a"></div>`;
-  h += `<div class="chart-t">誤差の推移</div><div class="chart-s">出力と正解の差の二乗平均（縦軸は対数）。横軸は回路に見せたデータの件数。</div><div class="chart"><canvas id="ch-loss"></canvas></div>`;
-  if (cls) h += `<div class="chart-t">正解率の推移</div><div class="chart"><canvas id="ch-acc"></canvas></div>`;
-  if (t.view === 'map') h += `<div class="chart-t">出力の地図</div><div class="chart-s">入力 (x1, x2) を平面全体で変えたときの、回路の出力。学習が進むと色の境目がデータを分ける形になる。</div><div class="chart"><canvas id="ch-task"></canvas></div><div class="legend"><span><i style="background:#257de0"></i>出力 −1</span><span><i style="background:#efefef;border:1px solid #ccc"></i>0</span><span><i style="background:#ec4647"></i>出力 +1</span><span>● 正解 +1</span><span>▲ 正解 −1</span><span>○ 囲み = 不正解</span></div>`;
+  let h = '';
+  if (t.noTarget) h += `<div class="info">このタスクには正解がないので、誤差や正解率は出ません。下の地図で回路の出力だけを見ます。</div>`;
+  else {
+    h += `<div class="tiles"><div class="tile"><div class="k">見せたデータ</div><div class="v"><span id="tl-n">0</span><span class="small muted"> 件</span></div></div><div class="tile"><div class="k">誤差（全データ平均）</div><div class="v" id="tl-loss">–</div></div><div class="tile"><div class="k">正解率</div><div class="v" id="tl-acc">–</div></div></div><div class="small" id="tl-fail" style="color:#a3282a"></div>`;
+    h += `<div class="chart-t">誤差の推移</div><div class="chart-s">出力と正解の差の二乗平均（縦軸は対数）。横軸は回路に見せたデータの件数。</div><div class="chart"><canvas id="ch-loss"></canvas></div>`;
+    if (cls) h += `<div class="chart-t">正解率の推移</div><div class="chart"><canvas id="ch-acc"></canvas></div>`;
+  }
+  if (t.view === 'map') h += `<div class="chart-t">出力の地図</div><div class="chart-s">入力 (x1, x2) を平面全体で変えたときの、回路の出力。${t.noTarget ? '' : '学習が進むと色の境目がデータを分ける形になる。'}</div><div class="chart"><canvas id="ch-task"></canvas></div><div class="legend"><span><i style="background:#257de0"></i>出力 −1</span><span><i style="background:#efefef;border:1px solid #ccc"></i>0</span><span><i style="background:#ec4647"></i>出力 +1</span>${t.noTarget ? '' : '<span>● 正解 +1</span><span>▲ 正解 −1</span><span>○ 囲み = 不正解</span>'}</div>`;
   else if (t.view === 'curve') h += `<div class="chart-t">入力と出力の関係</div><div class="chart-s">横軸が入力 x、縦軸が出力。</div><div class="chart"><canvas id="ch-task"></canvas></div><div class="legend"><span><i style="background:${C.orange};border-radius:50%"></i>正解のデータ</span><span><i style="background:${C.blue};height:3px;vertical-align:3px"></i>回路の出力</span></div>`;
   else if (t.view === 'bars') h += `<div class="chart-t">正解と出力の比較</div><div class="chart-s">横軸が正解、縦軸が回路の出力。斜めの線に乗れば正しい。</div><div class="chart"><canvas id="ch-task"></canvas></div><div class="legend"><span><i style="background:${C.blue};border-radius:50%"></i>出力 1</span><span><i style="background:${C.orange}"></i>出力 2</span></div>`;
   else if (t.view === 'pix') h += `<div class="chart-t">30 枚の画像と回路の答え</div><div class="chart-s">枠が緑なら正解、赤なら不正解。下の文字は回路が選んだ答え。クリックするとその画像を回路に入力する。</div><div class="pixgrid" id="pixgrid"></div>`;
