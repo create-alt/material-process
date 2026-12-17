@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>回路で学習するニューラルネットワーク — 電気回路シミュレータ</title>
+<meta name="description" content="抵抗・ダイオード・トランジスタ・オペアンプなどの回路素子だけでニューラルネットワークを組み、回路の物理で学習が進む様子を観察するシミュレータ">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M2 12H6L8 6L12 18L16 6L18 12H22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span>回路で学習するニューラルネット</span></div>
+    <button class="tb" id="btn-gallery" title="有名なアーキテクチャの回路例を解説つきで開く">回路例</button>
+    <button class="tb" id="btn-papers" title="先行研究のまとめ（落合陽一フォーマット）">先行研究</button>
+    <button class="tb" id="btn-help">使い方</button>
+    <div class="menu-wrap">
+      <button class="tb" id="btn-file">ファイル ▾</button>
+      <div class="menu" id="menu-file" hidden>
+        <button data-act="new">新しい回路（空）</button>
+        <button data-act="export">回路を JSON で保存</button>
+        <button data-act="import">JSON を読み込む</button>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <label class="tlabel" for="sel-task">タスク</label>
+    <select id="sel-task" class="tsel"></select>
+    <button class="tb primary" id="btn-run">▶ 学習を始める</button>
+    <button class="tb" id="btn-step" title="データを 1 件だけ回路に見せる">1 件進める</button>
+    <button class="tb" id="btn-reset" title="素子の状態（学習した値）を最初に戻す">リセット</button>
+    <label class="tlabel" for="sel-speed">速さ</label>
+    <select id="sel-speed" class="tsel">
+      <option value="1">ゆっくり（1 件ずつ）</option>
+      <option value="8">ふつう</option>
+      <option value="0" selected>速い</option>
+    </select>
+  </header>
+  <div id="main">
+    <aside id="palette" aria-label="部品"></aside>
+    <section id="stage">
+      <div id="stagebar">
+        <nav id="crumbs" aria-label="階層"></nav>
+        <div class="spacer"></div>
+        <button class="sb" id="btn-undo" title="元に戻す (Ctrl+Z)">↶</button>
+        <button class="sb" id="btn-redo" title="やり直す (Ctrl+Y)">↷</button>
+        <button class="sb" id="btn-rot" title="選んだ部品を回転 (R)">⟳ 回転</button>
+        <button class="sb" id="btn-del" title="選んだものを削除 (Delete)">削除</button>
+        <button class="sb" id="btn-mod" title="選んだ部品をまとめて 1 つのモジュールにする">モジュール化</button>
+        <button class="sb" id="btn-fit" title="全体を表示">全体表示</button>
+      </div>
+      <div id="canvas-wrap">
+        <svg id="cv" tabindex="0" aria-label="回路図">
+          <defs>
+            <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="0.6" fill="#c9ced6"/></pattern>
+          </defs>
+          <g id="world">
+            <rect id="gridrect" x="-5000" y="-5000" width="10000" height="10000" fill="url(#grid)"/>
+            <g id="g-wires"></g>
+            <g id="g-parts"></g>
+            <g id="g-over"></g>
+          </g>
+        </svg>
+        <div id="legend-v" title="配線の色は電圧を表す"></div>
+        <div id="hint"></div>
+        <div id="readonly-note" hidden></div>
+      </div>
+      <div id="status"></div>
+    </section>
+    <aside id="side">
+      <div class="tabs" role="tablist">
+        <button class="tab on" data-tab="learn" role="tab">学習のようす</button>
+        <button class="tab" data-tab="task" role="tab">タスクと手順</button>
+        <button class="tab" data-tab="insp" role="tab">部品の説明</button>
+      </div>
+      <div class="tabpane" id="tab-learn"></div>
+      <div class="tabpane" id="tab-task" hidden></div>
+      <div class="tabpane" id="tab-insp" hidden></div>
+    </aside>
+  </div>
+</div>
+<div id="modal" hidden><div id="modal-box" role="dialog" aria-modal="true"><button id="modal-close" aria-label="閉じる">×</button><div id="modal-body"></div></div></div>
+<div id="tip" hidden></div>
+<input type="file" id="file-in" accept=".json,application/json" hidden>
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>

@@ -58,7 +58,7 @@ NNC.flatten = function (doc, lib) {
   const elems = [], probes = [], errors = [];
   const GNDK = '##GND';
   uf.get(GNDK);
-  function walk(d, prefix, depth, overrides) {
+  function walk(d, prefix, depth, overrides, owner) {
     if (depth > 8) { errors.push('モジュールの入れ子が深すぎます（自分自身を含んでいませんか）'); return; }
     const ids = new Set();
     for (const q of d.parts) {
@@ -77,7 +77,7 @@ NNC.flatten = function (doc, lib) {
         const m = lib[ty.slice(2)];
         const pre2 = prefix + q.id + '/';
         // インスタンスごとのパラメータの上書き（モジュールが map を持つ場合）
-        walk(sub, pre2, depth + 1, m.apply ? m.apply(Object.assign({}, m.defaults || {}, q.p || {})) : null);
+        walk(sub, pre2, depth + 1, m.apply ? m.apply(Object.assign({}, m.defaults || {}, q.p || {})) : null, { id: prefix + q.id, type: ty.slice(2), top: depth === 0 ? q.id : (owner ? owner.top : q.id) });
         for (const s of sub.parts) if (s.type === 'PORT') uf.union(key(s.p.name), pre2 + s.id + '.t');
       } else {
         const def = NNC.ELEM[ty];
@@ -86,7 +86,7 @@ NNC.flatten = function (doc, lib) {
         if (overrides && overrides[q.id]) p = Object.assign({}, p, overrides[q.id]);
         const tk = def.term.map(t => key(t));
         tk.forEach(k => uf.get(k));
-        elems.push({ type: ty, tk, p, id: prefix + q.id, part: q });
+        elems.push({ type: ty, tk, p, id: prefix + q.id, part: q, owner: owner || null });
       }
     }
     for (const w of d.wires) {
@@ -95,7 +95,7 @@ NNC.flatten = function (doc, lib) {
       uf.union(prefix + w.a, prefix + w.b);
     }
   }
-  walk(doc, '', 0, null);
+  walk(doc, '', 0, null, null);
   const netOfRoot = new Map();
   netOfRoot.set(uf.root(GNDK), 0);
   let nNets = 1;
@@ -106,7 +106,7 @@ NNC.flatten = function (doc, lib) {
     if (n === undefined) { n = nNets++; netOfRoot.set(r, n); }
     return n;
   };
-  const elements = elems.map(e => ({ type: e.type, nodes: e.tk.map(netOf), p: e.p, id: e.id, part: e.part }));
+  const elements = elems.map(e => ({ type: e.type, nodes: e.tk.map(netOf), p: e.p, id: e.id, part: e.part, owner: e.owner }));
   for (const pr of probes) { pr.net = netOf(pr.key); if (pr.key2) pr.net2 = netOf(pr.key2); }
   return { elements, nNets, keyNet: netOf, probes, errors, uf };
 };

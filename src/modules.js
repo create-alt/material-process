@@ -18,7 +18,7 @@ function def(id, m) { m.id = id; m.builtin = true; LIB[id] = m; return m; }
 
 /* ボルテージフォロワ: 出力 = 入力。入力側から電流を取らない */
 def('follower', {
-  name: 'ボルテージフォロワ', cat: 'amp', w: 80, h: 40,
+  name: 'ボルテージフォロワ', short: 'フォロワ', cat: 'amp', w: 80, h: 40,
   desc: '入力と同じ電圧を出力する回路（利得 1 倍のバッファ）。入力からは電流を取らないので、測りたい節点に影響を与えずに電圧を取り出せる。',
   law: 'V(OUT) = V(IN)',
   build() {
@@ -33,7 +33,7 @@ def('follower', {
 
 /* 反転加算アンプ: 仮想接地に流れ込む電流の和を電圧にする。ニューロンの「重みつき和」 */
 def('summer', {
-  name: '反転加算アンプ（電流→電圧）', cat: 'amp', w: 80, h: 40,
+  name: '反転加算アンプ（電流→電圧）', short: '加算', cat: 'amp', w: 80, h: 40,
   params: [{ key: 'Rf', label: '帰還抵抗 Rf', unit: 'Ω', def: 10000 }],
   defaults: { Rf: 10000 },
   desc: 'オペアンプの反転入力（仮想接地、0 V に保たれる点）に流れ込む電流を足し合わせ、電圧に変える回路。シナプス（抵抗）を何本つないでも、それぞれの電流 V/R がそのまま足される。ニューロンの「重みつき和」にあたる。',
@@ -53,7 +53,7 @@ def('summer', {
 
 /* 反転増幅器 */
 def('inverter', {
-  name: '反転増幅器', cat: 'amp', w: 80, h: 40,
+  name: '反転増幅器', short: '反転', cat: 'amp', w: 80, h: 40,
   params: [{ key: 'Rin', label: '入力抵抗 Rin', unit: 'Ω', def: 10000 }, { key: 'Rf', label: '帰還抵抗 Rf', unit: 'Ω', def: 10000 }],
   defaults: { Rin: 10000, Rf: 10000 },
   desc: '入力電圧の符号を反転して −Rf/Rin 倍にする回路。負の重みを作るときや、差動信号の片側を作るときに使う。',
@@ -75,7 +75,7 @@ def('inverter', {
 
 /* 差動増幅器: OUT = gain × (P − N) */
 def('diffamp', {
-  name: '差動増幅器', cat: 'amp', w: 80, h: 60,
+  name: '差動増幅器', short: '差動', cat: 'amp', w: 80, h: 60,
   params: [{ key: 'R1', label: '入力抵抗 R1', unit: 'Ω', def: 10000 }, { key: 'R2', label: '帰還抵抗 R2', unit: 'Ω', def: 10000 }],
   defaults: { R1: 10000, R2: 10000 },
   desc: '2 つの入力の差を R2/R1 倍して出力する回路。差動ペア（G⁺ と G⁻）の出力の引き算や、誤差（教師 − 出力）を作るのに使う。',
@@ -107,7 +107,7 @@ def('diffamp', {
  *   乗算器が作る (V_F² − V_C²)/V0 の電圧で、R0 を通してキャパシタを充放電する。
  * ------------------------------------------------------------------------- */
 def('cl_edge_fet', {
-  name: '自己学習エッジ（トランジスタ型）', cat: 'learn', w: 100, h: 60,
+  name: '自己学習エッジ（トランジスタ型）', short: 'FETエッジ', cat: 'learn', w: 100, h: 60,
   ref: 'dillavou2023',
   params: [
     { key: 'G0', label: 'ゲート電圧の初期値', unit: 'V', def: 3.0 },
@@ -195,7 +195,7 @@ def('cl_edge_fet', {
  *   Dillavou ら (2023) と同じ「キャパシタを (V_F² − V_C²) で充放電する」帰還回路で学習させる。
  * ------------------------------------------------------------------------- */
 def('cl_edge_lin', {
-  name: '自己学習エッジ（乗算器型・線形）', cat: 'learn', w: 100, h: 60,
+  name: '自己学習エッジ（乗算器型・線形）', short: '線形エッジ', cat: 'learn', w: 100, h: 60,
   ref: 'kendall2020',
   params: [
     { key: 'G0', label: '制御電圧の初期値', unit: 'V', def: 3.0 },
@@ -251,7 +251,7 @@ def('cl_edge_lin', {
 
 /* クランプ回路（単一出力）: O_C = O_F + η (L − O_F) をアナログ帰還で作り続ける */
 def('cl_clamp', {
-  name: 'クランプ回路（単一出力）', cat: 'learn', w: 100, h: 60,
+  name: 'クランプ回路（単一出力）', short: 'クランプ', cat: 'learn', w: 100, h: 60,
   ref: 'dillavou2023',
   params: [{ key: 'eta', label: 'ナッジの強さ η', unit: '', def: 0.5, min: 0.01, max: 1, step: 0.01 }],
   defaults: { eta: 0.5 },
@@ -267,8 +267,8 @@ def('cl_clamp', {
     const rb = b.add('R', 420, 120, { R: 10e3 * (1 - e) }, 0, 'Rb');
     const u2 = b.add('OPAMP', 400, 220, oa, 0, 'U2');
     b.port('OF', 100, 130, 'L', 0, u1 + '.p', 'フリー網の出力節点（電流は取らない）');
-    b.port('L', 520, 120, 'L', 1, rb + '.b', '教師電圧');
-    b.port('OC', 500, 220, 'R', 0, u2 + '.o', 'クランプ網の出力節点（電圧を加える）');
+    b.port('L', 520, 120, 'R', 0, rb + '.b', '教師電圧');
+    b.port('OC', 500, 220, 'L', 1, u2 + '.o', 'クランプ網の出力節点（電圧を加える）');
     b.wire(u1 + '.n', u1 + '.o', [[170, 110], [170, 70], [250, 70], [250, 120]]);
     b.wire(u1 + '.o', ra + '.a'); b.wire(ra + '.b', rb + '.a');
     b.wire(u2 + '.p', ra + '.b', [[370, 230], [340, 230], [340, 170], [370, 170], [370, 120]]);
@@ -279,7 +279,7 @@ def('cl_clamp', {
 
 /* クランプ回路（差動出力）: O = O⁺ − O⁻ を教師 L に寄せる */
 def('cl_clamp_diff', {
-  name: 'クランプ回路（差動出力）', cat: 'learn', w: 120, h: 80,
+  name: 'クランプ回路（差動出力）', short: '差動クランプ', cat: 'learn', w: 120,
   ref: 'dillavou2023',
   params: [{ key: 'eta', label: 'ナッジの強さ η', unit: '', def: 0.5, min: 0.01, max: 1, step: 0.01 }],
   defaults: { eta: 0.5 },
@@ -297,7 +297,7 @@ def('cl_clamp_diff', {
     // L の反転
     const ui = b.add('OPAMP', 300, 290, oa, 0, 'Uinv');
     const ri1 = b.add('R', 200, 280, { R: 20e3 }, 0, 'Ri1'), ri2 = b.add('R', 300, 230, { R: 20e3 }, 0, 'Ri2');
-    b.port('L', 80, 280, 'L', 1, ri1 + '.a', '教師電圧 L（差動出力の目標）');
+    b.port('L', 80, 280, 'R', 0, ri1 + '.a', '教師電圧 L（差動出力の目標）');
     b.wire(ri1 + '.b', ui + '.n'); b.gnd(ui + '.p', 260, 330);
     b.wire(ri2 + '.a', ui + '.n', [[250, 230], [250, 280]]); b.wire(ri2 + '.b', ui + '.o', [[350, 230], [350, 290]]);
     // 反転加算 → 反転 で L± を作る
@@ -322,10 +322,118 @@ def('cl_clamp_diff', {
       b.wire(ra + '.a', osrc); b.wire(ra + '.b', rb + '.a'); b.wire(rb + '.b', lsrc);
       const u = fol(1000, y + 80, 'Uo' + tag);
       b.wire(u + '.p', ra + '.b', [[910, y + 90], [910, y]]);
-      b.port(pname, 1100, y + 80, 'R', order, u + '.o', 'クランプ網の出力節点');
+      b.port(pname, 1100, y + 80, 'L', order, u + '.o', 'クランプ網の出力節点');
     }
-    mix(100, fp + '.o', Lp, 'p', 'OCp', 0);
-    mix(480, fm + '.o', Lm, 'm', 'OCm', 1);
+    mix(100, fp + '.o', Lp, 'p', 'OCp', 1);
+    mix(480, fm + '.o', Lm, 'm', 'OCm', 3);
+    return b.doc();
+  }
+});
+
+/* ---------------------------------------------------------------------------
+ * ニューロン: 逆並列ダイオード（＋双方向アンプ）  — Kendall ら (2020) の構成
+ * ------------------------------------------------------------------------- */
+def('neuron_diode_twin', {
+  name: 'ダイオードニューロン（ツイン）', short: 'ニューロン', cat: 'neuron', w: 100,
+  ref: 'kendall2020',
+  params: [
+    { key: 'Vb', label: '頭打ちが始まる電圧のずらし Vb', unit: 'V', def: 0 },
+    { key: 'gain', label: 'アンプの倍率（1 = アンプなし）', unit: '', def: 1, min: 0.1 },
+    { key: 'Is', label: 'ダイオードの飽和電流 Is', unit: 'A', def: 1e-9 },
+    { key: 'n', label: 'ダイオードの理想係数 n', unit: '', def: 1 }
+  ],
+  defaults: { Vb: 0, gain: 1, Is: 1e-9, n: 1 },
+  desc: '節点と GND の間に、向きを逆にした 2 個のダイオード（それぞれ直列にバイアス電圧源）をつないだ非線形素子。節点の電圧が小さい間は何もしないが、±(Vb + 約 0.4 V) を超えるとダイオードが電流を逃がし、電圧が頭打ちになる。これがニューロンの活性化関数（入力が大きくなると出力が飽和する性質）にあたる。うしろに双方向アンプを置くと、層を重ねても信号が弱まらない。フリー網用とクランプ網用の 2 組が入っている。',
+  law: 'I(節点→GND) = Is [exp((V − Vb)/nVt) − 1] − Is [exp((−V − Vb)/nVt) − 1]　／　V(OUT) = gain × V(IN)',
+  apply(p) {
+    const o = {};
+    for (const t of ['F', 'C']) {
+      o['Vh' + t] = { V: p.Vb }; o['Vl' + t] = { V: -p.Vb };
+      o['D1' + t] = { Is: p.Is, n: p.n }; o['D2' + t] = { Is: p.Is, n: p.n };
+      o['A' + t] = { gv: p.gain, gi: 1 / p.gain };
+    }
+    return o;
+  },
+  build(p) {
+    const b = B();
+    function one(y, t, order) {
+      const a = b.add('BIAMP', 360, y, { gv: p.gain, gi: 1 / p.gain }, 0, 'A' + t);
+      const d1 = b.add('D', 200, y + 50, { Is: p.Is, n: p.n }, 1, 'D1' + t);
+      const d2 = b.add('D', 270, y + 50, { Is: p.Is, n: p.n }, 3, 'D2' + t);
+      const vh = b.add('V', 200, y + 120, { V: p.Vb }, 0, 'Vh' + t);
+      const vl = b.add('V', 270, y + 120, { V: -p.Vb }, 0, 'Vl' + t);
+      const n1 = b.add('NODE', 200, y, {}, 0, 'N1' + t), n2 = b.add('NODE', 270, y, {}, 0, 'N2' + t);
+      b.port('in' + t, 120, y, 'L', order, n1 + '.t', (t === 'F' ? 'フリー' : 'クランプ') + '網の節点（前の層の出力）');
+      b.port('out' + t, 460, y, 'R', order, a + '.out', (t === 'F' ? 'フリー' : 'クランプ') + '網の出力（次の層へ）');
+      b.wire(n1 + '.t', n2 + '.t'); b.wire(n2 + '.t', a + '.in');
+      b.wire(d1 + '.a', n1 + '.t'); b.wire(d1 + '.k', vh + '.p');
+      b.wire(d2 + '.k', n2 + '.t'); b.wire(d2 + '.a', vl + '.p');
+      b.gnd(vh + '.n', 200, y + 160); b.gnd(vl + '.n', 270, y + 160);
+    }
+    one(100, 'F', 0); one(340, 'C', 1);
+    b.text(120, 60, 'フリー網'); b.text(120, 300, 'クランプ網');
+    return b.doc();
+  }
+});
+
+/* ---------------------------------------------------------------------------
+ * 学習する層: N 本の入力と M 本の出力の交点すべてにツインエッジを置いたもの
+ * ------------------------------------------------------------------------- */
+def('cl_layer', {
+  name: '学習する層（自己学習エッジの格子）', short: p => `学習する層 ${p.N}×${p.M}`, cat: 'learn', w: 100,
+  ref: 'kendall2020',
+  params: [
+    { key: 'N', label: '入力の本数 N', type: 'int', def: 2, min: 1, max: 12 },
+    { key: 'M', label: '出力の本数 M', type: 'int', def: 2, min: 1, max: 12 },
+    { key: 'edge', label: 'エッジの種類', type: 'sel', options: [['lin', '乗算器型（線形）'], ['fet', 'トランジスタ型'], ['pot', 'デジタルポテンショ型']], def: 'lin' },
+    { key: 'tie', label: '入力をフリー網とクランプ網で共通にする', type: 'bool', def: 1 },
+    { key: 'Glo', label: '初期値の下限', unit: '', def: 1 },
+    { key: 'Ghi', label: '初期値の上限', unit: '', def: 5 },
+    { key: 'seed', label: '初期値の乱数の種', type: 'int', def: 1 },
+    { key: 'R0', label: '充電抵抗 R0（学習の速さ）', unit: 'Ω', def: 1000 },
+    { key: 'C0', label: '記憶キャパシタ C0（学習の速さ）', unit: 'F', def: 1e-6 }
+  ],
+  defaults: { N: 2, M: 2, edge: 'lin', tie: 1, Glo: 1, Ghi: 5, seed: 1, R0: 1000, C0: 1e-6 },
+  desc: 'N 本の入力線と M 本の出力線を格子に組み、すべての交点に自己学習エッジ（ツインエッジ）を 1 個ずつ置いた層。ソフトウェアのニューラルネットワークでいう「全結合層の重み行列」にあたる。出力線の電圧は、つながった入力の電圧をコンダクタンスで重みづけした平均になる。記号の中の小さなマス目は、各エッジがいま覚えている値（濃いほど導通が大きい）。',
+  law: 'V(出力 j) = Σᵢ gᵢⱼ V(入力 i) / Σᵢ gᵢⱼ　（出力線に他の素子がつながっていないとき）',
+  grid: p => [p.N | 0, p.M | 0],
+  build(p) {
+    const b = B(), N = Math.max(1, Math.min(12, p.N | 0)), M = Math.max(1, Math.min(12, p.M | 0));
+    const r = NNC.rng((p.seed | 0) * 97 + N * 13 + M);
+    const x0 = 320, y0 = 140, dx = 240, dy = 100;
+    const etype = p.edge === 'fet' ? 'M:cl_edge_fet' : (p.edge === 'pot' ? 'M:cl_edge_pot' : 'M:cl_edge_lin');
+    const rowF = [], rowC = [], colF = [], colC = [];
+    for (let i = 0; i < N; i++) {
+      const y = y0 + i * dy;
+      for (let j = 0; j < M; j++) {
+        const x = x0 + j * dx;
+        const g0 = p.Glo + (p.Ghi - p.Glo) * r();
+        const ep = p.edge === 'pot' ? { pos0: Math.round(g0) } : (p.edge === 'fet' ? { G0: g0, R0: p.R0, C0: p.C0 } : { G0: g0, R0: p.R0, C0: p.C0 });
+        const e = b.add(etype, x, y, ep, 0, 'E' + (i + 1) + '_' + (j + 1));
+        const nf = b.add('NODE', x - 80, y - 30, {}, 0, 'rf' + i + '_' + j), nc = b.add('NODE', x - 100, y + 30, {}, 0, 'rc' + i + '_' + j);
+        b.wire(e + '.aF', nf + '.t', [[x - 80, y - 10]]); b.wire(e + '.aC', nc + '.t', [[x - 100, y + 10]]);
+        if (j > 0) { b.wire(rowF[j - 1] + '.t', nf + '.t'); b.wire(rowC[j - 1] + '.t', nc + '.t'); }
+        rowF[j] = nf; rowC[j] = nc;
+        const cf = b.add('NODE', x + 90, y - 10, {}, 0, 'cf' + i + '_' + j), cc = b.add('NODE', x + 110, y + 10, {}, 0, 'cc' + i + '_' + j);
+        b.wire(e + '.bF', cf + '.t'); b.wire(e + '.bC', cc + '.t');
+        if (i > 0) { b.wire(colF[j] + '.t', cf + '.t'); b.wire(colC[j] + '.t', cc + '.t'); }
+        colF[j] = cf; colC[j] = cc;
+      }
+      if (p.tie) {
+        const pt = b.port('in' + (i + 1), x0 - 170, y, 'L', i, null, '入力 ' + (i + 1) + '（フリー網とクランプ網で共通）');
+        b.wire(pt + '.t', rowF[0] + '.t', [[x0 - 130, y], [x0 - 130, y - 30]]); b.wire(pt + '.t', rowC[0] + '.t', [[x0 - 130, y], [x0 - 130, y + 30]]);
+      } else {
+        b.port('inF' + (i + 1), x0 - 170, y - 30, 'L', 2 * i, rowF[0] + '.t', '入力 ' + (i + 1) + '（フリー網）');
+        b.port('inC' + (i + 1), x0 - 170, y + 30, 'L', 2 * i + 1, rowC[0] + '.t', '入力 ' + (i + 1) + '（クランプ網）');
+      }
+    }
+    const yb = y0 + N * dy;
+    for (let j = 0; j < M; j++) {
+      const x = x0 + j * dx;
+      b.port('oF' + (j + 1), x + 90, yb, 'R', 2 * j, colF[j] + '.t', '出力 ' + (j + 1) + '（フリー網）');
+      b.port('oC' + (j + 1), x + 110, yb + 30, 'R', 2 * j + 1, colC[j] + '.t', '出力 ' + (j + 1) + '（クランプ網）');
+    }
+    b.text(x0 - 170, 60, '横の線 = 入力、縦の線 = 出力。交点ごとにツインエッジが 1 個（上の線がフリー網、下の線がクランプ網）', 12);
     return b.doc();
   }
 });
