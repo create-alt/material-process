@@ -553,7 +553,7 @@ class Circuit {
     this.warnings = [];
     this.sig = { x: new Float64Array(64), y: new Float64Array(64), ph: {} };
     this.t = 0; this.dt = 1e-3; this.frozen = false; this.limited = false;
-    this.stats = { iters: 0, solves: 0, fails: 0 };
+    this.stats = { iters: 0, solves: 0, fails: 0, retries: 0 };
     this._compile();
     this.reset();
   }
@@ -674,7 +674,7 @@ class Circuit {
   reset() {
     this.t = 0; this.x.fill(0);
     for (const el of this.active) { const ty = T[el.type]; if (ty.init) ty.init(el, this); }
-    this.stats.iters = 0; this.stats.solves = 0; this.stats.fails = 0;
+    this.stats.iters = 0; this.stats.solves = 0; this.stats.fails = 0; this.stats.retries = 0;
   }
 
   _applyFixed() {
@@ -684,7 +684,7 @@ class Circuit {
   }
 
   /** ニュートン反復で回路方程式を解く。収束すれば true。 */
-  _newton(maxIter) {
+  _newton(maxIter, forceDamp) {
     const N = this.N, A = this.A, b = this.b, x = this.x, xn = this.xn, act = this.active;
     const nnz = this.nnz, nAux = this.nAux, auxR = this.auxR, auxC = this.auxC, diag = this.diag, nFree = this.nFree;
     this._applyFixed();
@@ -696,46 +696,68 @@ class Circuit {
       for (let e = 0; e < act.length; e++) { const el = act[e]; T[el.type].stamp(el, this); }
       for (let j = 0; j < nFree; j++) A[diag[j]] += GMIN;
       for (let k = 0; k < nAux; k++) b[auxR[k]] -= A[nnz + k] * x[auxC[k]];
-      if (!this.lu.factor(A)) { this.stats.fails++; this.lastError = 'singular'; return false; }
+      if (!this.lu.factor(A)) { this.lastError = 'singular'; return false; }
       this.lu.solve(b, xn);
       this.stats.iters++;
       let conv = !this.limited;
-      const damp = it > 40 ? 0.3 : (it > 15 ? 0.6 : 1);
+      const damp = forceDamp || (it > 40 ? 0.3 : (it > 15 ? 0.6 : 1));
       for (let i = 0; i < N; i++) {
         const v = xn[i];
-        if (v !== v) { this.stats.fails++; this.lastError = 'nan'; return false; }
+        if (v !== v) { this.lastError = 'nan'; return false; }
         const d = v - x[i];
-        if (Math.abs(d) > 1e-7 + 1e-5 * Math.abs(v)) conv = false;
+        if (Math.abs(d) > 1e-7 + 1e-5 * Math.abs(v)) { conv = false; if (this.debug) this.trace.push(it + ' i=' + i + ' d=' + d.toExponential(2) + ' x=' + x[i].toFixed(5)); }
         x[i] += damp * d;
       }
       if (linear) { ok = true; break; }
       if (conv && it > 0) { ok = true; break; }
     }
-    if (!ok) { this.stats.fails++; this.lastError = 'noconv'; }
+    if (!ok) this.lastError = 'noconv';
     return ok;
+  }
+
+  /** 収束しなかったときの手当て: 同じ初期値から、1 回の修正量を小さくしてやり直す */
+  _solve(x0) {
+    if (this._newton(100)) return true;
+    this.x.set(x0);
+    if (this._newton(400, 0.25)) { this.stats.retries++; return true; }
+    this.x.set(x0);
+    return false;
   }
 
   /** 時間を dt だけ進める（過渡解析の 1 ステップ） */
   step(dt) {
     if (dt) this.dt = dt;
     this.frozen = false;
-    this.t += this.dt;
     const x0 = this._save || (this._save = new Float64Array(this.x.length));
     x0.set(this.x);
-    const ok = this._newton(100);
     this.stats.solves++;
-    if (!ok) { this.x.set(x0); return false; }
-    const cm = this.committers;
-    for (let e = 0; e < cm.length; e++) T[cm[e].type].commit(cm[e], this);
-    return true;
+    const cm = this.committers, full = this.dt;
+    this.t += full;
+    if (this._solve(x0)) { for (let e = 0; e < cm.length; e++) T[cm[e].type].commit(cm[e], this); return true; }
+    // それでもだめなら、時間の刻みを 1/8 にして 8 回に分けて進める（状態の変化が小さくなり、解きやすくなる）
+    const st0 = this.st.slice(), xs = x0.slice(), xi = new Float64Array(this.x.length), n = 8;
+    this.t -= full; this.dt = full / n;
+    let ok = true;
+    for (let k = 0; k < n && ok; k++) {
+      xi.set(this.x); this.t += this.dt;
+      ok = this._solve(xi);
+      if (ok) for (let e = 0; e < cm.length; e++) T[cm[e].type].commit(cm[e], this);
+    }
+    this.dt = full;
+    if (ok) { this.stats.retries++; return true; }
+    this.st.set(st0); this.x.set(xs); this.stats.fails++;
+    return false;
   }
 
   /** 素子の状態（キャパシタの電圧、メモリスタの状態など）を動かさずに、今の入力に対する電圧だけを求める */
   solveFrozen() {
     this.frozen = true;
-    const ok = this._newton(100);
+    const x0 = this._save2 || (this._save2 = new Float64Array(this.x.length));
+    x0.set(this.x);
+    const ok = this._solve(x0);
     this.frozen = false;
     this.stats.solves++;
+    if (!ok) this.stats.fails++;
     return ok;
   }
 

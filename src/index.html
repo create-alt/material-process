@@ -12,8 +12,9 @@
 <body>
 <div id="app">
   <header id="top">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M2 12H6L8 6L12 18L16 6L18 12H22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span>回路で学習するニューラルネット</span></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M2 12H6L8 6L12 18L16 6L18 12H22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="brand-name">回路で学習するニューラルネット</span></div>
     <button class="tb" id="btn-gallery" title="有名なアーキテクチャの回路例を解説つきで開く">回路例</button>
+    <button class="tb" id="btn-catalog" title="用意されたモジュールの中身（回路図・部品表・説明）を一覧で見る">モジュール図鑑</button>
     <button class="tb" id="btn-papers" title="先行研究のまとめ（落合陽一フォーマット）">先行研究</button>
     <button class="tb" id="btn-help">使い方</button>
     <div class="menu-wrap">
@@ -27,6 +28,7 @@
     <div class="spacer"></div>
     <label class="tlabel" for="sel-task">タスク</label>
     <select id="sel-task" class="tsel"></select>
+    <button class="tb" id="btn-base" title="いま選んでいるタスク用のベース回路（学習できることを確かめた出発点の回路）を出す">ベース回路</button>
     <button class="tb primary" id="btn-run">▶ 学習を始める</button>
     <button class="tb" id="btn-step" title="データを 1 件だけ回路に見せる">1 件進める</button>
     <button class="tb" id="btn-reset" title="素子の状態（学習した値）を最初に戻す">リセット</button>

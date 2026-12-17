@@ -22,8 +22,8 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .tb.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; min-width: 128px; }
 .tb.primary:hover { background: var(--accent-ink); }
 .tb.primary.running { background: #fff; color: var(--accent-ink); }
-.tlabel { color: var(--ink2); font-size: 12px; margin-left: 6px; }
-.tsel { height: 30px; border: 1px solid var(--line2); border-radius: 6px; background: var(--surface); padding: 0 6px; max-width: 230px; }
+.tlabel { color: var(--ink2); font-size: 12px; margin-left: 6px; white-space: nowrap; flex: none; }
+.tsel { height: 30px; border: 1px solid var(--line2); border-radius: 6px; background: var(--surface); padding: 0 6px; max-width: 200px; min-width: 0; }
 .menu-wrap { position: relative; }
 .menu { position: absolute; top: 34px; left: 0; z-index: 30; background: var(--surface); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.12); padding: 4px; min-width: 190px; }
 .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 5px; cursor: pointer; }
@@ -179,3 +179,27 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line2);
 #tip { position: fixed; z-index: 60; max-width: 340px; background: #23262b; color: #fff; padding: 8px 10px; border-radius: 7px; font-size: 12px; line-height: 1.55; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
 #tip b { display: block; margin-bottom: 2px; }
 #tip .law { background: rgba(255,255,255,.12); color: #fff; margin-top: 5px; padding: 4px 6px; }
+
+/* モジュール図鑑の回路図ビューア */
+.docview { position: relative; border: 1px solid var(--line); border-radius: 9px; background: #fbfbfa; height: 380px; overflow: hidden; margin: 8px 0; }
+.docview svg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; touch-action: none; }
+.docview svg.drag { cursor: grabbing; }
+.docview .part { cursor: default; }
+.docview .part.ismod { cursor: pointer; }
+.docview .term { pointer-events: none; }
+.docview .dv-tools { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; }
+.docview .dv-hint { position: absolute; left: 10px; bottom: 6px; font-size: 11px; color: var(--ink2); background: rgba(255,255,255,.85); padding: 1px 6px; border-radius: 4px; pointer-events: none; }
+.dv-crumbs { font-size: 12.5px; margin: 10px 0 0; }
+.dv-crumbs a { color: var(--accent-ink); text-decoration: none; cursor: pointer; }
+.m-main .lawbox { font-family: var(--mono); font-size: 12px; background: #f4f5f7; border-radius: 7px; padding: 7px 10px; margin: 6px 0; white-space: pre-wrap; }
+.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0 4px; }
+.choice button { text-align: left; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 12px 14px; cursor: pointer; font: inherit; line-height: 1.6; }
+.choice button:hover { border-color: var(--accent); background: #f5f9ff; }
+.choice button b { display: block; font-size: 14px; margin-bottom: 2px; }
+.choice button span { font-size: 12.5px; color: var(--ink2); }
+.basebox { border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; margin: 8px 0; background: #fafbfc; }
+#top .tb { white-space: nowrap; flex: none; }
+#sel-speed { max-width: 84px; }
+@media (max-width: 1560px) { .brand-name { display: none; } }
+@media (max-width: 1240px) { #top { gap: 4px; } #top .tb { padding: 0 7px; } #sel-task { max-width: 150px; } }
+#modal-box.compact { height: auto; width: min(820px, 94vw); max-height: 92vh; }

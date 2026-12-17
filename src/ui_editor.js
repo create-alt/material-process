@@ -142,6 +142,29 @@ function partSVG(q, ghost) {
 }
 NNC.partSVG = partSVG;
 
+/** 回路図 1 枚を、編集画面とは別の SVG（見るだけ）として描く */
+NNC.docSVG = function (d) {
+  const pm = new Map(d.parts.map(q => [q.id, q])), keep = A.sel, keepW = A.selWire;
+  A.sel = new Set(); A.selWire = -1;
+  let ws = '', ps = '', x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+  const ext = (x, y) => { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; };
+  try {
+    d.wires.forEach(w => { const pts = wirePts(d, w, pm); if (!pts) return; pts.forEach(p => ext(p[0], p[1])); ws += `<path class="wire" d="M${pts.map(p => p[0] + ' ' + p[1]).join('L')}"/>`; });
+    for (const q of d.parts) {
+      const g = NNC.partGeom(q, A.lib), b = g.box, r = (q.rot || 0) % 2;
+      const hw = Math.max(Math.abs(r ? b[1] : b[0]), Math.abs(r ? b[3] : b[2])) + 14, hh = Math.max(Math.abs(r ? b[0] : b[1]), Math.abs(r ? b[2] : b[3])) + 14;
+      const ex = q.type === 'TEXT' ? (q.p.text || '').length * (q.p.size || 12) : (q.type === 'NET' || q.type === 'PORT' ? 60 : 30);
+      ext(q.x - hw - (q.type === 'PORT' ? ex : 0), q.y - hh - 16); ext(q.x + hw + ex, q.y + hh + 4);
+      let h = partSVG(q);
+      if (q.type.startsWith('M:')) h = h.replace('class="part', 'class="part ismod');
+      ps += h;
+    }
+  } finally { A.sel = keep; A.selWire = keepW; }
+  if (x1 > x2) { x1 = 0; y1 = 0; x2 = 200; y2 = 100; }
+  const box = [x1 - 20, y1 - 20, x2 - x1 + 40, y2 - y1 + 40];
+  return { box, svg: `<svg viewBox="${box.join(' ')}" preserveAspectRatio="xMidYMid meet"><g>${ws}</g><g>${ps}</g></svg>` };
+};
+
 function render() {
   const c = cur(), d = c.doc;
   const pm = new Map(d.parts.map(q => [q.id, q]));
@@ -641,7 +664,7 @@ function renderInspector() {
     const ds = type && describe(type);
     if (ds) {
       h += `<h3>${esc(ds.name)}</h3><p>${esc(ds.desc)}</p>${ds.law ? `<div class="law">${esc(ds.law)}</div>` : ''}<p class="muted small">回路図の上でクリックすると置けます。</p>`;
-      if (type.startsWith('M:')) h += moduleExtra(A.lib[type.slice(2)], null);
+      if (type.startsWith('M:')) h += `<p><button class="btn acc" data-catalog="${esc(type.slice(2))}">中の回路を見る（モジュール図鑑）</button></p>` + moduleExtra(A.lib[type.slice(2)], null);
     } else if (c.mod) {
       h += `<h3>${esc(c.mod.name)}（中身）</h3><p>${esc(c.mod.desc || '')}</p>${c.mod.law ? `<div class="law">${esc(c.mod.law)}</div>` : ''}` + moduleExtra(c.mod, null, true);
     } else {
@@ -658,7 +681,7 @@ function renderInspector() {
   const fields = isMod ? (m && m.params || []) : (def ? def.params : []);
   const p = isMod ? Object.assign({}, m && m.defaults, q.p) : q.p;
   let h = `<h3>${esc(ds.name)} <span class="muted small">${esc(q.id)}</span></h3><p>${esc(ds.desc)}</p>${ds.law ? `<div class="law">${esc(ds.law)}</div>` : ''}`;
-  if (isMod && m) h += `<p><button class="btn acc" id="insp-enter">中の回路を見る</button>${!m.builtin ? ` <button class="btn" id="insp-editdef">定義を編集</button> <button class="btn" id="insp-delmod">このモジュールを削除</button>` : ''}</p>`;
+  if (isMod && m) h += `<p><button class="btn acc" id="insp-enter">中の回路を見る</button> <button class="btn" data-catalog="${esc(m.id)}">図鑑で見る</button>${!m.builtin ? ` <button class="btn" id="insp-editdef">定義を編集</button> <button class="btn" id="insp-delmod">このモジュールを削除</button>` : ''}</p>`;
   if (fields.length) h += `<h3>設定値</h3><div class="kv" id="insp-params">${fields.map(f => paramRow(f, p, c.readonly)).join('')}</div><p class="muted small">数値は 4.7k・22u・1e-3 のように書けます。</p>`;
   if (isMod && m && !m.builtin) h += `<h3>このモジュールの説明</h3><textarea id="insp-mdesc" rows="3" style="width:100%;border:1px solid var(--line2);border-radius:6px;padding:6px">${esc(m.desc || '')}</textarea>`;
   h += `<h3>今の値</h3><div id="insp-live" class="law">–</div>`;
@@ -692,7 +715,7 @@ function moduleExtra(m, q, inside) {
   if (m.ref && NNC.PAPERS) { const pp = NNC.PAPERS.find(x => x.id === m.ref); if (pp) h += `<h3>もとにした研究</h3><p>${esc(pp.authors)} (${pp.year}) <i>${esc(pp.title)}</i></p><p><button class="btn" data-paper="${esc(pp.id)}">落合フォーマットのまとめを読む</button></p>`; }
   return h;
 }
-$('#tab-insp').addEventListener('click', e => { const b = e.target.closest('[data-paper]'); if (b) NNC.openPapers(b.dataset.paper); });
+$('#tab-insp').addEventListener('click', e => { const b = e.target.closest('[data-paper]'); if (b) NNC.openPapers(b.dataset.paper); const c = e.target.closest('[data-catalog]'); if (c) NNC.openCatalog(c.dataset.catalog); });
 A.updateInspectorLive = function () {
   const el = $('#insp-live');
   if (!el || A.sel.size !== 1) return;

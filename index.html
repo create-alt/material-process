@@ -30,8 +30,8 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .tb.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; min-width: 128px; }
 .tb.primary:hover { background: var(--accent-ink); }
 .tb.primary.running { background: #fff; color: var(--accent-ink); }
-.tlabel { color: var(--ink2); font-size: 12px; margin-left: 6px; }
-.tsel { height: 30px; border: 1px solid var(--line2); border-radius: 6px; background: var(--surface); padding: 0 6px; max-width: 230px; }
+.tlabel { color: var(--ink2); font-size: 12px; margin-left: 6px; white-space: nowrap; flex: none; }
+.tsel { height: 30px; border: 1px solid var(--line2); border-radius: 6px; background: var(--surface); padding: 0 6px; max-width: 200px; min-width: 0; }
 .menu-wrap { position: relative; }
 .menu { position: absolute; top: 34px; left: 0; z-index: 30; background: var(--surface); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.12); padding: 4px; min-width: 190px; }
 .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 5px; cursor: pointer; }
@@ -188,13 +188,38 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line2);
 #tip b { display: block; margin-bottom: 2px; }
 #tip .law { background: rgba(255,255,255,.12); color: #fff; margin-top: 5px; padding: 4px 6px; }
 
+/* モジュール図鑑の回路図ビューア */
+.docview { position: relative; border: 1px solid var(--line); border-radius: 9px; background: #fbfbfa; height: 380px; overflow: hidden; margin: 8px 0; }
+.docview svg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; touch-action: none; }
+.docview svg.drag { cursor: grabbing; }
+.docview .part { cursor: default; }
+.docview .part.ismod { cursor: pointer; }
+.docview .term { pointer-events: none; }
+.docview .dv-tools { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; }
+.docview .dv-hint { position: absolute; left: 10px; bottom: 6px; font-size: 11px; color: var(--ink2); background: rgba(255,255,255,.85); padding: 1px 6px; border-radius: 4px; pointer-events: none; }
+.dv-crumbs { font-size: 12.5px; margin: 10px 0 0; }
+.dv-crumbs a { color: var(--accent-ink); text-decoration: none; cursor: pointer; }
+.m-main .lawbox { font-family: var(--mono); font-size: 12px; background: #f4f5f7; border-radius: 7px; padding: 7px 10px; margin: 6px 0; white-space: pre-wrap; }
+.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0 4px; }
+.choice button { text-align: left; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 12px 14px; cursor: pointer; font: inherit; line-height: 1.6; }
+.choice button:hover { border-color: var(--accent); background: #f5f9ff; }
+.choice button b { display: block; font-size: 14px; margin-bottom: 2px; }
+.choice button span { font-size: 12.5px; color: var(--ink2); }
+.basebox { border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; margin: 8px 0; background: #fafbfc; }
+#top .tb { white-space: nowrap; flex: none; }
+#sel-speed { max-width: 84px; }
+@media (max-width: 1560px) { .brand-name { display: none; } }
+@media (max-width: 1240px) { #top { gap: 4px; } #top .tb { padding: 0 7px; } #sel-task { max-width: 150px; } }
+#modal-box.compact { height: auto; width: min(820px, 94vw); max-height: 92vh; }
+
 </style>
 </head>
 <body>
 <div id="app">
   <header id="top">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M2 12H6L8 6L12 18L16 6L18 12H22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span>回路で学習するニューラルネット</span></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M2 12H6L8 6L12 18L16 6L18 12H22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="brand-name">回路で学習するニューラルネット</span></div>
     <button class="tb" id="btn-gallery" title="有名なアーキテクチャの回路例を解説つきで開く">回路例</button>
+    <button class="tb" id="btn-catalog" title="用意されたモジュールの中身（回路図・部品表・説明）を一覧で見る">モジュール図鑑</button>
     <button class="tb" id="btn-papers" title="先行研究のまとめ（落合陽一フォーマット）">先行研究</button>
     <button class="tb" id="btn-help">使い方</button>
     <div class="menu-wrap">
@@ -208,6 +233,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line2);
     <div class="spacer"></div>
     <label class="tlabel" for="sel-task">タスク</label>
     <select id="sel-task" class="tsel"></select>
+    <button class="tb" id="btn-base" title="いま選んでいるタスク用のベース回路（学習できることを確かめた出発点の回路）を出す">ベース回路</button>
     <button class="tb primary" id="btn-run">▶ 学習を始める</button>
     <button class="tb" id="btn-step" title="データを 1 件だけ回路に見せる">1 件進める</button>
     <button class="tb" id="btn-reset" title="素子の状態（学習した値）を最初に戻す">リセット</button>
@@ -822,7 +848,7 @@ class Circuit {
     this.warnings = [];
     this.sig = { x: new Float64Array(64), y: new Float64Array(64), ph: {} };
     this.t = 0; this.dt = 1e-3; this.frozen = false; this.limited = false;
-    this.stats = { iters: 0, solves: 0, fails: 0 };
+    this.stats = { iters: 0, solves: 0, fails: 0, retries: 0 };
     this._compile();
     this.reset();
   }
@@ -943,7 +969,7 @@ class Circuit {
   reset() {
     this.t = 0; this.x.fill(0);
     for (const el of this.active) { const ty = T[el.type]; if (ty.init) ty.init(el, this); }
-    this.stats.iters = 0; this.stats.solves = 0; this.stats.fails = 0;
+    this.stats.iters = 0; this.stats.solves = 0; this.stats.fails = 0; this.stats.retries = 0;
   }
 
   _applyFixed() {
@@ -953,7 +979,7 @@ class Circuit {
   }
 
   /** ニュートン反復で回路方程式を解く。収束すれば true。 */
-  _newton(maxIter) {
+  _newton(maxIter, forceDamp) {
     const N = this.N, A = this.A, b = this.b, x = this.x, xn = this.xn, act = this.active;
     const nnz = this.nnz, nAux = this.nAux, auxR = this.auxR, auxC = this.auxC, diag = this.diag, nFree = this.nFree;
     this._applyFixed();
@@ -965,46 +991,68 @@ class Circuit {
       for (let e = 0; e < act.length; e++) { const el = act[e]; T[el.type].stamp(el, this); }
       for (let j = 0; j < nFree; j++) A[diag[j]] += GMIN;
       for (let k = 0; k < nAux; k++) b[auxR[k]] -= A[nnz + k] * x[auxC[k]];
-      if (!this.lu.factor(A)) { this.stats.fails++; this.lastError = 'singular'; return false; }
+      if (!this.lu.factor(A)) { this.lastError = 'singular'; return false; }
       this.lu.solve(b, xn);
       this.stats.iters++;
       let conv = !this.limited;
-      const damp = it > 40 ? 0.3 : (it > 15 ? 0.6 : 1);
+      const damp = forceDamp || (it > 40 ? 0.3 : (it > 15 ? 0.6 : 1));
       for (let i = 0; i < N; i++) {
         const v = xn[i];
-        if (v !== v) { this.stats.fails++; this.lastError = 'nan'; return false; }
+        if (v !== v) { this.lastError = 'nan'; return false; }
         const d = v - x[i];
-        if (Math.abs(d) > 1e-7 + 1e-5 * Math.abs(v)) conv = false;
+        if (Math.abs(d) > 1e-7 + 1e-5 * Math.abs(v)) { conv = false; if (this.debug) this.trace.push(it + ' i=' + i + ' d=' + d.toExponential(2) + ' x=' + x[i].toFixed(5)); }
         x[i] += damp * d;
       }
       if (linear) { ok = true; break; }
       if (conv && it > 0) { ok = true; break; }
     }
-    if (!ok) { this.stats.fails++; this.lastError = 'noconv'; }
+    if (!ok) this.lastError = 'noconv';
     return ok;
+  }
+
+  /** 収束しなかったときの手当て: 同じ初期値から、1 回の修正量を小さくしてやり直す */
+  _solve(x0) {
+    if (this._newton(100)) return true;
+    this.x.set(x0);
+    if (this._newton(400, 0.25)) { this.stats.retries++; return true; }
+    this.x.set(x0);
+    return false;
   }
 
   /** 時間を dt だけ進める（過渡解析の 1 ステップ） */
   step(dt) {
     if (dt) this.dt = dt;
     this.frozen = false;
-    this.t += this.dt;
     const x0 = this._save || (this._save = new Float64Array(this.x.length));
     x0.set(this.x);
-    const ok = this._newton(100);
     this.stats.solves++;
-    if (!ok) { this.x.set(x0); return false; }
-    const cm = this.committers;
-    for (let e = 0; e < cm.length; e++) T[cm[e].type].commit(cm[e], this);
-    return true;
+    const cm = this.committers, full = this.dt;
+    this.t += full;
+    if (this._solve(x0)) { for (let e = 0; e < cm.length; e++) T[cm[e].type].commit(cm[e], this); return true; }
+    // それでもだめなら、時間の刻みを 1/8 にして 8 回に分けて進める（状態の変化が小さくなり、解きやすくなる）
+    const st0 = this.st.slice(), xs = x0.slice(), xi = new Float64Array(this.x.length), n = 8;
+    this.t -= full; this.dt = full / n;
+    let ok = true;
+    for (let k = 0; k < n && ok; k++) {
+      xi.set(this.x); this.t += this.dt;
+      ok = this._solve(xi);
+      if (ok) for (let e = 0; e < cm.length; e++) T[cm[e].type].commit(cm[e], this);
+    }
+    this.dt = full;
+    if (ok) { this.stats.retries++; return true; }
+    this.st.set(st0); this.x.set(xs); this.stats.fails++;
+    return false;
   }
 
   /** 素子の状態（キャパシタの電圧、メモリスタの状態など）を動かさずに、今の入力に対する電圧だけを求める */
   solveFrozen() {
     this.frozen = true;
-    const ok = this._newton(100);
+    const x0 = this._save2 || (this._save2 = new Float64Array(this.x.length));
+    x0.set(this.x);
+    const ok = this._solve(x0);
     this.frozen = false;
     this.stats.solves++;
+    if (!ok) this.stats.fails++;
     return ok;
   }
 
@@ -2409,7 +2457,7 @@ function mlp(opts) {
   for (let i = 0; i < o.nIn; i++) { srcs.push({ kind: 'in', ch: i, scale: o.vin, offset: 0 }); srcs.push({ kind: 'in', ch: i, scale: -o.vin, offset: 0 }); }
   srcs.push({ kind: 'dc', V: o.vin / 2 }); srcs.push({ kind: 'dc', V: -o.vin / 2 });
   const N = srcs.length, H = o.H;
-  const cy = 260;
+  const hh = Math.max(N, 2 * H) * 10, cy = Math.max(260, hh + 110), top = cy - Math.max(hh, 60) - 30;
   const sy0 = cy - (N - 1) * 20;
   const sIds = sourceColumn(b, 150, sy0, 40, srcs);
   const L1 = b.add('M:cl_layer', 350, cy, { N, M: H, edge: 'lin', tie: 1, Glo: 1, Ghi: 5, seed: o.seed, R0: o.R0, C0: o.C0 }, 0, 'L1');
@@ -2431,15 +2479,15 @@ function mlp(opts) {
   b.wire(j1 + '.t', pr + '.p', [[810, cy - 130]]); b.wire(j2 + '.t', pr + '.n');
   const tg = b.add('V', 1060, cy + 30, { kind: 'tg', ch: 0, scale: o.L0, offset: 0 }, 0, 'VT');
   b.wire(K + '.L', tg + '.p'); b.gnd(tg + '.n', 1060, cy + 70);
-  const ck = b.add('V', 150, cy + 220, { kind: 'clk', clock: 'LEARN', hi: 5, lo: 0 }, 0, 'VCK');
-  b.net(ck + '.p', 'LEARN', 190, cy + 190, true); b.gnd(ck + '.n', 150, cy + 260);
-  b.text(100, sy0 - 50, '入力（＋と − の両方）とバイアス');
-  b.text(300, cy - 110, '第 1 層');
-  b.text(500, cy - 110, 'ニューロン');
-  b.text(680, cy - 110, '第 2 層');
+  const ck = b.add('V', 150, cy + Math.max(220, hh + 80), { kind: 'clk', clock: 'LEARN', hi: 5, lo: 0 }, 0, 'VCK');
+  b.net(ck + '.p', 'LEARN', 190, cy + Math.max(220, hh + 80) - 30, true); b.gnd(ck + '.n', 150, cy + Math.max(220, hh + 80) + 40);
+  b.text(100, Math.min(sy0 - 50, top), '入力（＋と − の両方）とバイアス');
+  b.text(300, top, '第 1 層');
+  b.text(500, top, 'ニューロン');
+  b.text(680, top, '第 2 層');
   b.text(880, cy - 60, 'クランプ回路');
   b.text(1030, cy - 20, '教師');
-  b.text(200, cy + 225, '学習 / 凍結の合図（全エッジ共通）');
+  b.text(200, cy + Math.max(220, hh + 80) + 5, '学習 / 凍結の合図（全エッジ共通）');
   const d = b.doc();
   d.protocol = { dt: 1e-3, phases: [{ name: '提示して学習', steps: 1, clocks: { LEARN: 1 }, read: true }], evalClocks: { LEARN: 0 } };
   return d;
@@ -2755,7 +2803,54 @@ G.push({
 <p><b>注意。</b> この回路は学習しない。計算の部品としての例。</p>`
 });
 
-NNC.GALLERY_FN = { mlp, linearPot, perceptron, fetLattice, hopfield, softmax };
+/* ---------------------------------------------------------------------------
+ * 1 層だけのネットワーク（隠れ層なし。直線で分けられる課題と、直線のあてはめ用）
+ * ------------------------------------------------------------------------- */
+function slp(opts) {
+  const o = Object.assign({ nIn: 2, vin: 2, seed: 3, eta: 0.5, L0: 0.2, R0: 1000, C0: 1e-6 }, opts || {});
+  const b = B(), srcs = [];
+  for (let i = 0; i < o.nIn; i++) { srcs.push({ kind: 'in', ch: i, scale: o.vin, offset: 0 }); srcs.push({ kind: 'in', ch: i, scale: -o.vin, offset: 0 }); }
+  srcs.push({ kind: 'dc', V: o.vin / 2 }); srcs.push({ kind: 'dc', V: -o.vin / 2 });
+  const N = srcs.length, cy = Math.max(260, N * 20 + 110), sy0 = cy - (N - 1) * 20;
+  const sIds = sourceColumn(b, 150, sy0, 40, srcs);
+  const L1 = b.add('M:cl_layer', 350, cy, { N, M: 2, edge: 'lin', tie: 1, Glo: 1, Ghi: 5, seed: o.seed, R0: o.R0, C0: o.C0 }, 0, 'L1');
+  fanIn(b, sIds, 150, sy0, 40, L1, srcs.map((_, i) => 'in' + (i + 1)), 290, cy - (N - 1) * 10);
+  const K = b.add('M:cl_clamp_diff', 590, cy, { eta: o.eta }, 0, 'K1');
+  const j1 = b.add('NODE', 450, cy - 30), j2 = b.add('NODE', 470, cy + 10);
+  b.wire(L1 + '.oF1', j1 + '.t'); b.wire(j1 + '.t', K + '.OFp'); b.wire(L1 + '.oC1', K + '.OCp');
+  b.wire(L1 + '.oF2', j2 + '.t'); b.wire(j2 + '.t', K + '.OFm'); b.wire(L1 + '.oC2', K + '.OCm');
+  const pr = b.add('DPROBE', 470, cy - 110, { role: 'out', ch: 0, scale: o.L0, offset: 0, name: '出力' }, 0, 'OUT');
+  b.wire(j1 + '.t', pr + '.p', [[450, cy - 130]]); b.wire(j2 + '.t', pr + '.n');
+  const tg = b.add('V', 720, cy + 30, { kind: 'tg', ch: 0, scale: o.L0, offset: 0 }, 0, 'VT');
+  b.wire(K + '.L', tg + '.p'); b.gnd(tg + '.n', 720, cy + 70);
+  const cky = cy + Math.max(200, N * 20 + 80);
+  const ck = b.add('V', 150, cky, { kind: 'clk', clock: 'LEARN', hi: 5, lo: 0 }, 0, 'VCK');
+  b.net(ck + '.p', 'LEARN', 190, cky - 30, true); b.gnd(ck + '.n', 150, cky + 40);
+  b.text(100, sy0 - 50, '入力（＋と − の両方）とバイアス'); b.text(300, cy - Math.max(N * 10, 60) - 30, '学習する層（1 層だけ）');
+  b.text(540, cy - 60, 'クランプ回路'); b.text(690, cy - 20, '教師'); b.text(200, cky + 5, '学習 / 凍結の合図（全エッジ共通）');
+  const d = b.doc();
+  d.protocol = { dt: 1e-3, phases: [{ name: '提示して学習', steps: 1, clocks: { LEARN: 1 }, read: true }], evalClocks: { LEARN: 0 } };
+  return d;
+}
+
+/* ---------------------------------------------------------------------------
+ * タスクごとのベース回路（そのタスクを学習できることを確かめてある、出発点の回路）
+ * ------------------------------------------------------------------------- */
+const ONE = '1 層だけのネットワーク', MLPN = '多層パーセプトロン（隠れ層つき）';
+NNC.TASK_BASE = {
+  xor: { name: MLPN + '・ニューロン 4 個', why: '直線では分けられないので、ダイオードニューロンの隠れ層が必要。', steps: 3000, build: () => mlp({}) },
+  and: { name: ONE, why: '直線 1 本で分けられるので、隠れ層は要らない。抵抗の重みつき平均だけで足りる（線形なので誤差は 0.25 で止まるが、正負は正しく分かれる）。', steps: 3000, build: () => slp({ vin: 0.5 }) },
+  or: { name: ONE, why: '直線 1 本で分けられるので、隠れ層は要らない。', steps: 3000, build: () => slp({ vin: 0.5 }) },
+  blobs: { name: ONE, why: '斜めの直線 1 本で分けられるので、隠れ層は要らない。', steps: 3000, build: () => slp({ vin: 0.5 }) },
+  circle: { name: MLPN + '・ニューロン 8 個', why: '境界が閉じた曲線になるので、隠れ層のニューロンを多めにする。', steps: 12000, build: () => mlp({ H: 8, C0: 1e-7, L0: 0.1 }) },
+  line: { name: ONE + '（入力 1 個）', why: '足し算と定数倍だけなので、隠れ層は要らない。', steps: 3000, build: () => slp({ nIn: 1 }) },
+  bend: { name: MLPN + '・入力 1 個・ニューロン 6 個', why: '折れ線は直線では作れないので、ダイオードニューロンの隠れ層が必要。', steps: 12000, build: () => mlp({ nIn: 1, H: 6, gain: 2, C0: 1e-7 }) },
+  reg2: { name: '線形の自己学習ネットワーク（可変抵抗 + 比較器）', why: '出力 2 個の線形回帰。Dillavou ら (2022) の方式そのまま。', steps: 3000, build: () => linearPot({}) },
+  pix3: { name: 'パーセプトロン（メモリスタ・クロスバー）', why: '入力 9 個・出力 3 個の 1 層ネットワーク。Prezioso ら (2015) の方式。', steps: 1500, build: () => perceptron({}) },
+  sweep: { name: 'ソフトマックス（トランジスタ 3 個）', why: '学習しない回路の例。入力を振って出力の地図を見る。', steps: 10, build: softmax }
+};
+
+NNC.GALLERY_FN = { mlp, slp, linearPot, perceptron, fetLattice, hopfield, softmax };
 NNC.galleryById = id => G.find(g => g.id === id);
 
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3313,6 +3408,10 @@ window.NNC.HELP_HTML = `
 <li><b>▶ 学習を始める</b> を押す。右の「学習」タブで誤差が下がり、出力の地図が変わっていく。回路図では配線の色が電圧（青が負、赤が正）を表し、自己学習エッジの中のバーが「覚えている値」を表す。</li>
 <li>モジュール（角の丸い箱）を<b>ダブルクリック</b>すると、中の回路が開く。中の素子もすべて同じ法則で計算されている。</li>
 </ol>
+<h3>タスクとベース回路</h3>
+<p>上の「タスク」を切り替えると、そのタスク用の<b>ベース回路</b>（学習できることを確かめてある出発点の回路）を使うかどうかを聞かれます。「ベース回路を使う」を選ぶと回路図が置き換わり（Ctrl+Z で戻せます）、「今の回路のまま使う」を選ぶとタスクだけが変わります。あとから出したいときは、タスクの右の「ベース回路」ボタンを押します。</p>
+<h3>モジュールの中身を見る</h3>
+<p>上の <b>モジュール図鑑</b> を開くと、用意されたモジュールと自作モジュールの一覧が出ます。選ぶと、中の回路図（拡大・移動できる）、部品表、端子、設定値、もとにした研究が見られます。中にさらにモジュールが入っているときは、その箱をクリックすると一段中へ入れます。「自作モジュールとして複製する」を押すと、中身を書き換えられる写しができます。</p>
 <h3>回路を作る・変える</h3>
 <table>
 <tr><th>やりたいこと</th><th>操作</th></tr>
@@ -3476,6 +3575,29 @@ function partSVG(q, ghost) {
   return `<g class="${cls}" data-id="${esc(q.id)}" transform="translate(${q.x},${q.y}) rotate(${rot * 90})"><rect class="hitbox" x="${bx[0] - 3}" y="${bx[1] - 3}" width="${bx[2] - bx[0] + 6}" height="${bx[3] - bx[1] + 6}" rx="3"/>${inner}${terms}</g>${labels}`;
 }
 NNC.partSVG = partSVG;
+
+/** 回路図 1 枚を、編集画面とは別の SVG（見るだけ）として描く */
+NNC.docSVG = function (d) {
+  const pm = new Map(d.parts.map(q => [q.id, q])), keep = A.sel, keepW = A.selWire;
+  A.sel = new Set(); A.selWire = -1;
+  let ws = '', ps = '', x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+  const ext = (x, y) => { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; };
+  try {
+    d.wires.forEach(w => { const pts = wirePts(d, w, pm); if (!pts) return; pts.forEach(p => ext(p[0], p[1])); ws += `<path class="wire" d="M${pts.map(p => p[0] + ' ' + p[1]).join('L')}"/>`; });
+    for (const q of d.parts) {
+      const g = NNC.partGeom(q, A.lib), b = g.box, r = (q.rot || 0) % 2;
+      const hw = Math.max(Math.abs(r ? b[1] : b[0]), Math.abs(r ? b[3] : b[2])) + 14, hh = Math.max(Math.abs(r ? b[0] : b[1]), Math.abs(r ? b[2] : b[3])) + 14;
+      const ex = q.type === 'TEXT' ? (q.p.text || '').length * (q.p.size || 12) : (q.type === 'NET' || q.type === 'PORT' ? 60 : 30);
+      ext(q.x - hw - (q.type === 'PORT' ? ex : 0), q.y - hh - 16); ext(q.x + hw + ex, q.y + hh + 4);
+      let h = partSVG(q);
+      if (q.type.startsWith('M:')) h = h.replace('class="part', 'class="part ismod');
+      ps += h;
+    }
+  } finally { A.sel = keep; A.selWire = keepW; }
+  if (x1 > x2) { x1 = 0; y1 = 0; x2 = 200; y2 = 100; }
+  const box = [x1 - 20, y1 - 20, x2 - x1 + 40, y2 - y1 + 40];
+  return { box, svg: `<svg viewBox="${box.join(' ')}" preserveAspectRatio="xMidYMid meet"><g>${ws}</g><g>${ps}</g></svg>` };
+};
 
 function render() {
   const c = cur(), d = c.doc;
@@ -3976,7 +4098,7 @@ function renderInspector() {
     const ds = type && describe(type);
     if (ds) {
       h += `<h3>${esc(ds.name)}</h3><p>${esc(ds.desc)}</p>${ds.law ? `<div class="law">${esc(ds.law)}</div>` : ''}<p class="muted small">回路図の上でクリックすると置けます。</p>`;
-      if (type.startsWith('M:')) h += moduleExtra(A.lib[type.slice(2)], null);
+      if (type.startsWith('M:')) h += `<p><button class="btn acc" data-catalog="${esc(type.slice(2))}">中の回路を見る（モジュール図鑑）</button></p>` + moduleExtra(A.lib[type.slice(2)], null);
     } else if (c.mod) {
       h += `<h3>${esc(c.mod.name)}（中身）</h3><p>${esc(c.mod.desc || '')}</p>${c.mod.law ? `<div class="law">${esc(c.mod.law)}</div>` : ''}` + moduleExtra(c.mod, null, true);
     } else {
@@ -3993,7 +4115,7 @@ function renderInspector() {
   const fields = isMod ? (m && m.params || []) : (def ? def.params : []);
   const p = isMod ? Object.assign({}, m && m.defaults, q.p) : q.p;
   let h = `<h3>${esc(ds.name)} <span class="muted small">${esc(q.id)}</span></h3><p>${esc(ds.desc)}</p>${ds.law ? `<div class="law">${esc(ds.law)}</div>` : ''}`;
-  if (isMod && m) h += `<p><button class="btn acc" id="insp-enter">中の回路を見る</button>${!m.builtin ? ` <button class="btn" id="insp-editdef">定義を編集</button> <button class="btn" id="insp-delmod">このモジュールを削除</button>` : ''}</p>`;
+  if (isMod && m) h += `<p><button class="btn acc" id="insp-enter">中の回路を見る</button> <button class="btn" data-catalog="${esc(m.id)}">図鑑で見る</button>${!m.builtin ? ` <button class="btn" id="insp-editdef">定義を編集</button> <button class="btn" id="insp-delmod">このモジュールを削除</button>` : ''}</p>`;
   if (fields.length) h += `<h3>設定値</h3><div class="kv" id="insp-params">${fields.map(f => paramRow(f, p, c.readonly)).join('')}</div><p class="muted small">数値は 4.7k・22u・1e-3 のように書けます。</p>`;
   if (isMod && m && !m.builtin) h += `<h3>このモジュールの説明</h3><textarea id="insp-mdesc" rows="3" style="width:100%;border:1px solid var(--line2);border-radius:6px;padding:6px">${esc(m.desc || '')}</textarea>`;
   h += `<h3>今の値</h3><div id="insp-live" class="law">–</div>`;
@@ -4027,7 +4149,7 @@ function moduleExtra(m, q, inside) {
   if (m.ref && NNC.PAPERS) { const pp = NNC.PAPERS.find(x => x.id === m.ref); if (pp) h += `<h3>もとにした研究</h3><p>${esc(pp.authors)} (${pp.year}) <i>${esc(pp.title)}</i></p><p><button class="btn" data-paper="${esc(pp.id)}">落合フォーマットのまとめを読む</button></p>`; }
   return h;
 }
-$('#tab-insp').addEventListener('click', e => { const b = e.target.closest('[data-paper]'); if (b) NNC.openPapers(b.dataset.paper); });
+$('#tab-insp').addEventListener('click', e => { const b = e.target.closest('[data-paper]'); if (b) NNC.openPapers(b.dataset.paper); const c = e.target.closest('[data-catalog]'); if (c) NNC.openCatalog(c.dataset.catalog); });
 A.updateInspectorLive = function () {
   const el = $('#insp-live');
   if (!el || A.sel.size !== 1) return;
@@ -4107,6 +4229,7 @@ function status(msgs) {
   $('#status').innerHTML = h;
 }
 A.on('change', ev => {
+  if ($('#sel-task').value !== A.doc.task) $('#sel-task').value = A.doc.task;
   if (ev.structural) build(true);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(autosave, 600);
@@ -4138,7 +4261,7 @@ function setRunning(on) {
 $('#btn-run').onclick = () => setRunning(!A.running);
 $('#btn-step').onclick = () => { setRunning(false); if (A.runner) { A.runner.trainStep(); pushScope(); A.runner.record(); renderLearn(); } };
 $('#btn-reset').onclick = () => { if (!A.runner) return; setRunning(false); A.runner.reset(); mapState = null; if (scope) { scope.t.length = 0; scope.s.forEach(a => a.length = 0); } A.runner.record(); setRunning(false); renderLearn(); };
-$('#sel-task').onchange = e => { A.doc.task = e.target.value; setRunning(false); if (A.runner) { A.runner.setTask(A.doc.task); mapState = null; A.runner.record(); status(A.runner.errors.concat(A.runner.check())); } renderTask(); renderLearn(); autosave(); };
+$('#sel-task').onchange = e => { const id = e.target.value; setRunning(false); NNC.askBase(id, true); };
 
 function pushScope() {
   const r = A.runner;
@@ -4431,6 +4554,8 @@ function renderTask() {
   const el = $('#tab-task'), r = A.runner, t = NNC.taskById(A.doc.task), pr = A.doc.protocol;
   let h = `<h3>タスク: ${esc(t.name)}</h3><p>${esc(t.desc)}</p><p class="muted small">入力 ${t.nIn} 個・出力 ${t.nOut} 個・データ ${r ? r.data.length : '–'} 件。データの値は −1〜+1。何ボルトにするかは、入力電源・教師電源の「倍率」と「オフセット」で決まる。</p>`;
   if (r) { const msgs = r.check(); if (msgs.length) h += msgs.map(m => `<div class="note">${esc(m)}</div>`).join(''); else h += `<div class="info">この回路の入力電源 ${r.nIn} 個・出力プローブ ${r.outs.length} 個は、タスクと数が合っています。</div>`; }
+  const tb = NNC.TASK_BASE[t.id];
+  if (tb) h += `<h3>このタスクのベース回路</h3><div class="basebox"><b>${esc(tb.name)}</b><br>${esc(tb.why)}<p style="margin:8px 0 0"><button class="btn acc" id="tk-base">ベース回路を出す…</button></p></div>`;
   h += `<h3>学習の手順（実験装置がやること）</h3><p class="small muted">装置がやるのは、データを 1 件選んで電源の電圧を設定し、下の表の順にクロックを切り替えて時間を進め、出力を読むことだけ。重みの計算はしない。</p>`;
   h += `<div class="kv"><label>1 ステップの時間 dt</label><span><input type="text" id="pr-dt" value="${esc(NNC.fmt(pr.dt, 4))}"><span class="unit">s</span></span></div>`;
   h += `<table class="dt" id="pr-tbl"><tr><th>段階</th><th>ステップ数</th><th style="text-align:left">High にするクロック</th><th>出力を読む</th></tr>`;
@@ -4440,6 +4565,7 @@ function renderTask() {
   if (r) h += `<p class="small muted">回路にあるクロック: ${[...r.clockNames].map(esc).join(', ') || 'なし'}</p>`;
   h += `<h3>乱数の種</h3><div class="kv"><label>データの並び順とデータ生成</label><input type="text" id="pr-seed" value="${A.doc.seed || 1}"></div>`;
   el.innerHTML = h;
+  if ($('#tk-base')) $('#tk-base').onclick = () => NNC.askBase(t.id, false);
   const parseClocks = s => { const o = {}; s.split(/[,\s、]+/).filter(Boolean).forEach(k => { o[k] = 1; }); return o; };
   const commit = () => { A.pushUndo(); A.changed(true); };
   $('#pr-dt').onchange = e => { const v = NNC.parseNum(e.target.value); if (v > 0) { A.pushUndo(); pr.dt = v; A.changed(true); } };
@@ -4461,7 +4587,7 @@ function renderTask() {
 /* ---------------------------------------------------------------------------
  * モーダル: 回路例・先行研究・使い方
  * ------------------------------------------------------------------------- */
-function openModal(html) { $('#modal-body').innerHTML = html; $('#modal').hidden = false; }
+function openModal(html, compact) { $('#modal-box').classList.toggle('compact', !!compact); $('#modal-body').innerHTML = html; $('#modal').hidden = false; }
 NNC.closeModal = () => { $('#modal').hidden = true; };
 $('#modal-close').onclick = NNC.closeModal;
 $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') NNC.closeModal(); });
@@ -4522,6 +4648,121 @@ NNC.openPapers = function (id) {
 $('#btn-papers').onclick = () => NNC.openPapers();
 
 $('#btn-help').onclick = () => openModal(`<div class="m-head"><h2>使い方</h2><p>電気回路の素子だけでニューラルネットワークを組み、回路の物理で学習が進む様子を見るシミュレータです。</p></div><div class="m-cols"><div class="m-main">${NNC.HELP_HTML || ''}</div></div>`);
+
+/* ---------------------------------------------------------------------------
+ * モジュール図鑑: 各モジュールの中の回路・部品表・端子・設定値を、編集画面とは別に見る
+ * ------------------------------------------------------------------------- */
+function partValue(q) {
+  const pd = NNC.PARTS[q.type];
+  if (q.type.startsWith('M:')) { const m = A.lib[q.type.slice(2)]; return m ? Object.keys(q.p || {}).map(k => k + '=' + (typeof q.p[k] === 'number' ? NNC.fmt(q.p[k], 3) : q.p[k])).join(', ') : ''; }
+  try { return pd && pd.label ? String(pd.label(q.p || {}) || '') : ''; } catch (e) { return ''; }
+}
+NNC.openCatalog = function (id) {
+  let nav = '';
+  for (const c of NNC.MODCATS) {
+    const ms = Object.values(A.lib).filter(m => (m.builtin ? m.cat : 'user') === c.id);
+    if (!ms.length) continue;
+    nav += `<div class="grp">${esc(c.name)}</div>` + ms.map(m => `<button data-m="${esc(m.id)}"><b>${esc(m.name)}</b><span>${esc((m.desc || '自作モジュール').slice(0, 34))}…</span></button>`).join('');
+  }
+  openModal(`<div class="m-head"><h2>モジュール図鑑 — 部品の中の回路を見る</h2><p>モジュールは、基本の素子（抵抗・キャパシタ・オペアンプなど）を配線して作った回路です。左から選ぶと、中の回路図・部品表・端子・設定値が出ます。</p></div><div class="m-cols"><div class="m-nav" id="c-nav">${nav}</div><div class="m-main" id="c-main"></div></div>`);
+  let stack = [];
+  const show = () => {
+    const top = stack[0], curS = stack[stack.length - 1], m = A.lib[curS.id], main = $('#c-main');
+    if (!m) return;
+    document.querySelectorAll('#c-nav button').forEach(b => b.classList.toggle('on', b.dataset.m === top.id));
+    const type = 'M:' + m.id, p = Object.assign({}, m.defaults || {}, curS.p || {});
+    const d = NNC.moduleDoc(A.lib, type, curS.p || {});
+    // apply を持つモジュールは、設定値を中の部品に反映した写しを表示する
+    let doc = d;
+    if (m.apply) { const ov = m.apply(p); doc = { wires: d.wires, parts: d.parts.map(q => ov[q.id] ? Object.assign({}, q, { p: Object.assign({}, q.p, ov[q.id]) }) : q) }; }
+    const ports = NNC.modulePorts(A.lib, type, curS.p || {});
+    const real = doc.parts.filter(q => !NNC.STRUCT[q.type] || q.type === 'PROBE' || q.type === 'DPROBE');
+    const cnt = {}; real.forEach(q => { const n = q.type.startsWith('M:') ? (A.lib[q.type.slice(2)] || {}).name || q.type : NNC.PARTS[q.type].name; cnt[n] = (cnt[n] || 0) + 1; });
+    const pp = m.ref && NNC.PAPERS ? NNC.PAPERS.find(x => x.id === m.ref) : null;
+    let h = '';
+    if (stack.length > 1) h += `<div class="dv-crumbs">${stack.map((st, i) => i < stack.length - 1 ? `<a data-up="${i}">${esc(A.lib[st.id].name)}</a> › ` : `<b>${esc(m.name)}</b>`).join('')}</div>`;
+    h += `<h3>${esc(m.name)}</h3><p>${esc(m.desc || '（自作モジュール。説明は部品を選んで右のタブから書けます）')}</p>`;
+    if (m.law) h += `<div class="lawbox">${esc(m.law)}</div>`;
+    h += `<h4>中の回路</h4><div class="docview" id="c-view"><div class="dv-tools"><button class="btn" id="c-zin">＋</button><button class="btn" id="c-zout">−</button><button class="btn" id="c-zfit">全体</button></div><div class="dv-hint">ドラッグで移動、ホイールで拡大・縮小${real.some(q => q.type.startsWith('M:')) ? '。角の丸い箱（モジュール）をクリックすると、その中へ入る' : ''}</div></div>`;
+    h += `<p class="meta">部品 ${real.length} 個: ${Object.keys(cnt).map(k => esc(k) + ' × ' + cnt[k]).join('、')}</p>`;
+    h += `<p><button class="tb primary" id="c-place">この部品を回路図に置く</button> <button class="tb" id="c-copy">自作モジュールとして複製する（中を書き換えられる）</button></p>`;
+    if (ports.length) h += `<h4>端子（外から見えるピン）</h4><table><tr><th>名前</th><th>辺</th><th>役割</th></tr>${ports.map(pt => `<tr><td><code>${esc(pt.name)}</code></td><td>${{ L: '左', R: '右', T: '上', B: '下' }[pt.side] || ''}</td><td>${esc(pt.desc || '')}</td></tr>`).join('')}</table>`;
+    if (m.params && m.params.length) h += `<h4>設定できる値</h4><table><tr><th>項目</th><th>この表示での値</th></tr>${m.params.map(f => `<tr><td>${esc(f.label)}</td><td><code>${esc(typeof p[f.key] === 'number' && !f.type ? NNC.fmt(p[f.key], 4) + (f.unit || '') : String(f.options ? (f.options.find(o => o[0] === p[f.key]) || [0, p[f.key]])[1] : p[f.key]))}</code></td></tr>`).join('')}</table>`;
+    h += `<h4>部品表</h4><table><tr><th>名前</th><th>種類</th><th>値</th></tr>${real.slice(0, 80).map(q => `<tr><td><code>${esc(q.id)}</code></td><td>${esc(q.type.startsWith('M:') ? ((A.lib[q.type.slice(2)] || {}).name || q.type) : NNC.PARTS[q.type].name)}</td><td>${esc(partValue(q))}</td></tr>`).join('')}</table>${real.length > 80 ? `<p class="meta">（${real.length} 個のうち 80 個まで表示）</p>` : ''}`;
+    if (pp) h += `<h4>もとにした研究</h4><p>${esc(pp.authors)} (${pp.year}) <i>${esc(pp.title)}</i>　<a href="#" id="c-paper">まとめを読む</a></p>`;
+    main.innerHTML = h; main.scrollTop = 0;
+    // 回路図（見るだけ。拡大・縮小と移動ができる）
+    const r = NNC.docSVG(doc), view = $('#c-view');
+    view.insertAdjacentHTML('afterbegin', r.svg);
+    const svg = view.querySelector('svg'); let vb = r.box.slice();
+    const setVB = () => svg.setAttribute('viewBox', vb.join(' '));
+    const zoom = (f, cx, cy) => { const nx = cx === undefined ? vb[0] + vb[2] / 2 : cx, ny = cy === undefined ? vb[1] + vb[3] / 2 : cy; vb = [nx - (nx - vb[0]) * f, ny - (ny - vb[1]) * f, vb[2] * f, vb[3] * f]; setVB(); };
+    const toW = e => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+    svg.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = toW(e); zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2, x, y); }, { passive: false });
+    let dg = null;
+    svg.addEventListener('pointerdown', e => { dg = { x: e.clientX, y: e.clientY, vb: vb.slice(), k: vb[2] / svg.getBoundingClientRect().width, moved: false, el: e.target }; svg.setPointerCapture(e.pointerId); });
+    svg.addEventListener('pointermove', e => { if (!dg) return; const dx = e.clientX - dg.x, dy = e.clientY - dg.y; if (Math.abs(dx) + Math.abs(dy) > 3) { dg.moved = true; svg.classList.add('drag'); } const k = Math.max(dg.vb[2] / svg.getBoundingClientRect().width, dg.vb[3] / svg.getBoundingClientRect().height); vb = [dg.vb[0] - dx * k, dg.vb[1] - dy * k, dg.vb[2], dg.vb[3]]; setVB(); });
+    svg.addEventListener('pointerup', e => {
+      const g0 = dg; dg = null; svg.classList.remove('drag');
+      if (!g0 || g0.moved) return;
+      const g = g0.el.closest && g0.el.closest('.part.ismod'); if (!g) return;
+      const q = doc.parts.find(x => x.id === g.dataset.id); if (q) { stack.push({ id: q.type.slice(2), p: q.p }); show(); }
+    });
+    $('#c-zin').onclick = () => zoom(1 / 1.3); $('#c-zout').onclick = () => zoom(1.3); $('#c-zfit').onclick = () => { vb = r.box.slice(); setVB(); };
+    $('#c-place').onclick = () => { NNC.closeModal(); A.goto(0); A.startPlacing(type, curS.p ? JSON.parse(JSON.stringify(curS.p)) : undefined); A.showInfo(type); };
+    $('#c-copy').onclick = () => {
+      const nid = 'u' + Math.random().toString(36).slice(2, 10);
+      A.pushUndo();
+      A.doc.modules[nid] = { id: nid, name: m.name + '（複製）', desc: m.desc || '', cat: 'user', w: m.w || 100, doc: JSON.parse(JSON.stringify(doc)) };
+      A.rebuildLib(); A.renderPalette(); A.changed(true); NNC.closeModal(); A.editModuleDef(nid);
+    };
+    const pa = $('#c-paper'); if (pa) pa.onclick = e => { e.preventDefault(); NNC.openPapers(m.ref); };
+    main.querySelectorAll('[data-up]').forEach(a => { a.onclick = () => { stack.length = +a.dataset.up + 1; show(); }; });
+  };
+  $('#c-nav').onclick = e => { const b = e.target.closest('button'); if (b) { stack = [{ id: b.dataset.m }]; show(); } };
+  stack = [{ id: id && A.lib[id] ? id : Object.values(A.lib).find(m => m.cat === 'learn').id }];
+  show();
+};
+$('#btn-catalog').onclick = () => NNC.openCatalog();
+
+/* ---------------------------------------------------------------------------
+ * タスクごとのベース回路
+ * ------------------------------------------------------------------------- */
+function useBase(taskId) {
+  const base = NNC.TASK_BASE[taskId]; if (!base) return;
+  setRunning(false);
+  A.pushUndo();   // 「元に戻す」で前の回路に戻れるようにする
+  const d = base.build();
+  A.doc.parts = d.parts; A.doc.wires = d.wires; A.doc.protocol = d.protocol || NNC.defaultProtocol(); A.doc.task = taskId; A.doc.name = base.name; A.doc.example = null;
+  A.path = []; A.sel.clear(); A.selWire = -1;
+  $('#sel-task').value = taskId;
+  A.runner = null; build(false); A.fit(); autosave(); NNC.showTab('learn');
+}
+function keepCircuit(taskId) {
+  A.doc.task = taskId; $('#sel-task').value = taskId; setRunning(false);
+  if (A.runner) { A.runner.setTask(taskId); mapState = null; A.runner.record(); status(A.runner.errors.concat(A.runner.check())); }
+  renderTask(); renderLearn(); autosave();
+}
+/** タスクを切り替えるときに、ベース回路を使うかどうかを選んでもらう */
+function askBase(taskId, switching) {
+  const t = NNC.taskById(taskId), base = NNC.TASK_BASE[taskId];
+  if (!base) { keepCircuit(taskId); return; }
+  const empty = !A.doc.parts.length;
+  openModal(`<div class="m-head"><h2>${switching ? 'タスクを「' + esc(t.name) + '」に切り替えます' : 'タスク「' + esc(t.name) + '」のベース回路'}</h2><p>${esc(t.desc)}</p></div><div class="m-cols"><div class="m-main">
+<p>このタスクには、学習できることを確かめてある出発点の回路（ベース回路）があります。使うかどうかを選んでください。</p>
+<div class="basebox"><b>ベース回路: ${esc(base.name)}</b><br>${esc(base.why)}<br><span class="meta">入力 ${t.nIn} 個・出力 ${t.nOut} 個に合わせた入力電源・出力プローブ・教師電源・学習の手順がそろっています。${t.noTarget ? '' : '確認では ' + base.steps + ' 件ほどで学習が進みました。'}</span></div>
+<div class="choice"><button id="ab-use"><b>ベース回路を使う</b><span>今の回路図をベース回路に置き換える。置き換えたあとでも「元に戻す」（Ctrl+Z）で前の回路に戻せる。</span></button>
+<button id="ab-keep"><b>${switching ? '今の回路のまま使う' : 'やめる'}</b><span>${switching ? (empty ? '回路図は空のまま、タスクだけ切り替える。自分で一から組むときはこちら。' : '回路図はそのままで、タスクだけ切り替える。入力や出力の数が合わないときは、画面下に注意が出る。') : '回路図は変えない。'}</span></button></div>
+</div></div>`, true);
+  let done = false;
+  $('#ab-use').onclick = () => { done = true; NNC.closeModal(); useBase(taskId); };
+  $('#ab-keep').onclick = () => { done = true; NNC.closeModal(); if (switching) keepCircuit(taskId); };
+  // 選ばずに閉じたときは、回路を変えずにタスクだけ切り替える
+  const obs = new MutationObserver(() => { if ($('#modal').hidden) { obs.disconnect(); if (!done && switching) keepCircuit(taskId); } });
+  obs.observe($('#modal'), { attributes: true, attributeFilter: ['hidden'] });
+}
+NNC.useBase = useBase; NNC.askBase = askBase;
+$('#btn-base').onclick = () => askBase($('#sel-task').value, false);
 
 /* --- ファイル ------------------------------------------------------------ */
 $('#btn-file').onclick = e => { $('#menu-file').hidden = !$('#menu-file').hidden; e.stopPropagation(); };

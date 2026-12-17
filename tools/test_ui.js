@@ -56,6 +56,41 @@ const { chromium } = require('playwright');
   ok(await p.evaluate(() => NNC.app.doc.task) === 'pix3', '回路例を開ける');
   await p.click('#modal-close').catch(() => {}); await p.click('#btn-help'); await p.waitForTimeout(100); if (out) await p.screenshot({ path: out + '/ui_help.png' }); await p.click('#modal-close');
   await p.click('[data-tab="task"]'); await p.waitForTimeout(100); if (out) await p.screenshot({ path: out + '/ui_task.png' });
+  // モジュール図鑑
+  await p.click('#modal-close').catch(() => {}); await p.click('#btn-catalog'); await p.waitForTimeout(300);
+  const nMod = await p.evaluate(() => Object.keys(NNC.MODULES).length);
+  ok(await p.locator('#c-nav button').count() >= nMod, 'モジュール図鑑に全モジュールが並ぶ（' + nMod + ' 個）');
+  let allOk = true;
+  for (const m of await p.evaluate(() => Object.keys(NNC.MODULES))) {
+    await p.click(`#c-nav button[data-m="${m}"]`); await p.waitForTimeout(60);
+    const st = await p.evaluate(() => ({ parts: document.querySelectorAll('#c-view svg .part').length, wires: document.querySelectorAll('#c-view svg .wire').length, rows: document.querySelectorAll('#c-main table tr').length }));
+    if (!(st.parts > 2 && st.wires > 1 && st.rows > 3)) { allOk = false; console.log('     ' + m + ' ' + JSON.stringify(st)); }
+    if (out && ['cl_edge_fet', 'xbar_col', 'cl_layer'].includes(m)) await p.screenshot({ path: `${out}/cat_${m}.png` });
+  }
+  ok(allOk, 'どのモジュールも中の回路図と部品表が出る');
+  await p.click('#c-nav button[data-m="cl_layer"]'); await p.waitForTimeout(100);
+  await p.locator('#c-view svg .part.ismod').first().click(); await p.waitForTimeout(150);
+  ok((await p.locator('#c-main .dv-crumbs').innerText()).includes('自己学習エッジ'), '図鑑の中でモジュールをクリックすると、さらに中へ入れる');
+  if (out) await p.screenshot({ path: out + '/cat_nested.png' });
+  await p.click('#c-copy'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => Object.values(NNC.app.doc.modules).some(m => m.name.includes('複製')) && NNC.app.path.length === 1), '自作モジュールとして複製して編集画面に入れる');
+  await p.evaluate(() => NNC.app.goto(0));
+  // タスクごとのベース回路: 使う / 使わない を選べる
+  const before = await p.evaluate(() => NNC.app.doc.parts.length);
+  await p.selectOption('#sel-task', 'circle'); await p.waitForTimeout(200);
+  ok(await p.locator('#ab-use').count() === 1 && await p.locator('#ab-keep').count() === 1, 'タスクを切り替えると、ベース回路を使うかどうかの選択が出る');
+  if (out) await p.screenshot({ path: out + '/base_ask.png' });
+  await p.click('#ab-keep'); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => NNC.app.doc.task) === 'circle' && await p.evaluate(() => NNC.app.doc.parts.length) === before, '「今の回路のまま」では回路は変わらず、タスクだけ変わる');
+  for (const tid of await p.evaluate(() => NNC.TASKS.map(t => t.id))) {
+    await p.selectOption('#sel-task', tid); await p.waitForTimeout(150); await p.click('#ab-use'); await p.waitForTimeout(350);
+    const st = await p.evaluate(() => ({ task: NNC.app.doc.task, parts: NNC.app.doc.parts.length, msgs: NNC.app.runner.errors.concat(NNC.app.runner.check()) }));
+    ok(st.task === tid && st.parts > 5 && !st.msgs.length, 'ベース回路を使う: ' + tid + '（部品 ' + st.parts + ' 個、注意 ' + st.msgs.length + ' 件）');
+    if (out && ['and', 'circle', 'bend'].includes(tid)) { await p.click('#btn-run'); await p.waitForTimeout(tid === 'and' ? 2500 : 9000); await p.click('#btn-run'); await p.screenshot({ path: `${out}/base_${tid}.png` }); console.log('     ' + tid + ' ' + await p.evaluate(() => JSON.stringify({ n: NNC.app.runner.samples, loss: NNC.app.runner.lastEval.loss, acc: NNC.app.runner.lastEval.acc, fails: NNC.app.runner.ckt.stats.fails }))); }
+  }
+  await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => NNC.app.doc.task) !== 'sweep' && await p.evaluate(() => document.querySelector('#sel-task').value === NNC.app.doc.task), '取り消しで、ベース回路に置き換える前に戻れる');
+  await p.click('#btn-base'); await p.waitForTimeout(150); ok(await p.locator('#ab-use').count() === 1, '「ベース回路」ボタンからも選べる'); await p.click('#ab-keep');
   console.log(errs.join('\n') || 'no page errors'); if (errs.length) bad++;
   await b.close(); process.exit(bad ? 1 : 0);
 })();

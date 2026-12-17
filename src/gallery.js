@@ -37,7 +37,7 @@ function mlp(opts) {
   for (let i = 0; i < o.nIn; i++) { srcs.push({ kind: 'in', ch: i, scale: o.vin, offset: 0 }); srcs.push({ kind: 'in', ch: i, scale: -o.vin, offset: 0 }); }
   srcs.push({ kind: 'dc', V: o.vin / 2 }); srcs.push({ kind: 'dc', V: -o.vin / 2 });
   const N = srcs.length, H = o.H;
-  const cy = 260;
+  const hh = Math.max(N, 2 * H) * 10, cy = Math.max(260, hh + 110), top = cy - Math.max(hh, 60) - 30;
   const sy0 = cy - (N - 1) * 20;
   const sIds = sourceColumn(b, 150, sy0, 40, srcs);
   const L1 = b.add('M:cl_layer', 350, cy, { N, M: H, edge: 'lin', tie: 1, Glo: 1, Ghi: 5, seed: o.seed, R0: o.R0, C0: o.C0 }, 0, 'L1');
@@ -59,15 +59,15 @@ function mlp(opts) {
   b.wire(j1 + '.t', pr + '.p', [[810, cy - 130]]); b.wire(j2 + '.t', pr + '.n');
   const tg = b.add('V', 1060, cy + 30, { kind: 'tg', ch: 0, scale: o.L0, offset: 0 }, 0, 'VT');
   b.wire(K + '.L', tg + '.p'); b.gnd(tg + '.n', 1060, cy + 70);
-  const ck = b.add('V', 150, cy + 220, { kind: 'clk', clock: 'LEARN', hi: 5, lo: 0 }, 0, 'VCK');
-  b.net(ck + '.p', 'LEARN', 190, cy + 190, true); b.gnd(ck + '.n', 150, cy + 260);
-  b.text(100, sy0 - 50, '入力（＋と − の両方）とバイアス');
-  b.text(300, cy - 110, '第 1 層');
-  b.text(500, cy - 110, 'ニューロン');
-  b.text(680, cy - 110, '第 2 層');
+  const ck = b.add('V', 150, cy + Math.max(220, hh + 80), { kind: 'clk', clock: 'LEARN', hi: 5, lo: 0 }, 0, 'VCK');
+  b.net(ck + '.p', 'LEARN', 190, cy + Math.max(220, hh + 80) - 30, true); b.gnd(ck + '.n', 150, cy + Math.max(220, hh + 80) + 40);
+  b.text(100, Math.min(sy0 - 50, top), '入力（＋と − の両方）とバイアス');
+  b.text(300, top, '第 1 層');
+  b.text(500, top, 'ニューロン');
+  b.text(680, top, '第 2 層');
   b.text(880, cy - 60, 'クランプ回路');
   b.text(1030, cy - 20, '教師');
-  b.text(200, cy + 225, '学習 / 凍結の合図（全エッジ共通）');
+  b.text(200, cy + Math.max(220, hh + 80) + 5, '学習 / 凍結の合図（全エッジ共通）');
   const d = b.doc();
   d.protocol = { dt: 1e-3, phases: [{ name: '提示して学習', steps: 1, clocks: { LEARN: 1 }, read: true }], evalClocks: { LEARN: 0 } };
   return d;
@@ -383,7 +383,54 @@ G.push({
 <p><b>注意。</b> この回路は学習しない。計算の部品としての例。</p>`
 });
 
-NNC.GALLERY_FN = { mlp, linearPot, perceptron, fetLattice, hopfield, softmax };
+/* ---------------------------------------------------------------------------
+ * 1 層だけのネットワーク（隠れ層なし。直線で分けられる課題と、直線のあてはめ用）
+ * ------------------------------------------------------------------------- */
+function slp(opts) {
+  const o = Object.assign({ nIn: 2, vin: 2, seed: 3, eta: 0.5, L0: 0.2, R0: 1000, C0: 1e-6 }, opts || {});
+  const b = B(), srcs = [];
+  for (let i = 0; i < o.nIn; i++) { srcs.push({ kind: 'in', ch: i, scale: o.vin, offset: 0 }); srcs.push({ kind: 'in', ch: i, scale: -o.vin, offset: 0 }); }
+  srcs.push({ kind: 'dc', V: o.vin / 2 }); srcs.push({ kind: 'dc', V: -o.vin / 2 });
+  const N = srcs.length, cy = Math.max(260, N * 20 + 110), sy0 = cy - (N - 1) * 20;
+  const sIds = sourceColumn(b, 150, sy0, 40, srcs);
+  const L1 = b.add('M:cl_layer', 350, cy, { N, M: 2, edge: 'lin', tie: 1, Glo: 1, Ghi: 5, seed: o.seed, R0: o.R0, C0: o.C0 }, 0, 'L1');
+  fanIn(b, sIds, 150, sy0, 40, L1, srcs.map((_, i) => 'in' + (i + 1)), 290, cy - (N - 1) * 10);
+  const K = b.add('M:cl_clamp_diff', 590, cy, { eta: o.eta }, 0, 'K1');
+  const j1 = b.add('NODE', 450, cy - 30), j2 = b.add('NODE', 470, cy + 10);
+  b.wire(L1 + '.oF1', j1 + '.t'); b.wire(j1 + '.t', K + '.OFp'); b.wire(L1 + '.oC1', K + '.OCp');
+  b.wire(L1 + '.oF2', j2 + '.t'); b.wire(j2 + '.t', K + '.OFm'); b.wire(L1 + '.oC2', K + '.OCm');
+  const pr = b.add('DPROBE', 470, cy - 110, { role: 'out', ch: 0, scale: o.L0, offset: 0, name: '出力' }, 0, 'OUT');
+  b.wire(j1 + '.t', pr + '.p', [[450, cy - 130]]); b.wire(j2 + '.t', pr + '.n');
+  const tg = b.add('V', 720, cy + 30, { kind: 'tg', ch: 0, scale: o.L0, offset: 0 }, 0, 'VT');
+  b.wire(K + '.L', tg + '.p'); b.gnd(tg + '.n', 720, cy + 70);
+  const cky = cy + Math.max(200, N * 20 + 80);
+  const ck = b.add('V', 150, cky, { kind: 'clk', clock: 'LEARN', hi: 5, lo: 0 }, 0, 'VCK');
+  b.net(ck + '.p', 'LEARN', 190, cky - 30, true); b.gnd(ck + '.n', 150, cky + 40);
+  b.text(100, sy0 - 50, '入力（＋と − の両方）とバイアス'); b.text(300, cy - Math.max(N * 10, 60) - 30, '学習する層（1 層だけ）');
+  b.text(540, cy - 60, 'クランプ回路'); b.text(690, cy - 20, '教師'); b.text(200, cky + 5, '学習 / 凍結の合図（全エッジ共通）');
+  const d = b.doc();
+  d.protocol = { dt: 1e-3, phases: [{ name: '提示して学習', steps: 1, clocks: { LEARN: 1 }, read: true }], evalClocks: { LEARN: 0 } };
+  return d;
+}
+
+/* ---------------------------------------------------------------------------
+ * タスクごとのベース回路（そのタスクを学習できることを確かめてある、出発点の回路）
+ * ------------------------------------------------------------------------- */
+const ONE = '1 層だけのネットワーク', MLPN = '多層パーセプトロン（隠れ層つき）';
+NNC.TASK_BASE = {
+  xor: { name: MLPN + '・ニューロン 4 個', why: '直線では分けられないので、ダイオードニューロンの隠れ層が必要。', steps: 3000, build: () => mlp({}) },
+  and: { name: ONE, why: '直線 1 本で分けられるので、隠れ層は要らない。抵抗の重みつき平均だけで足りる（線形なので誤差は 0.25 で止まるが、正負は正しく分かれる）。', steps: 3000, build: () => slp({ vin: 0.5 }) },
+  or: { name: ONE, why: '直線 1 本で分けられるので、隠れ層は要らない。', steps: 3000, build: () => slp({ vin: 0.5 }) },
+  blobs: { name: ONE, why: '斜めの直線 1 本で分けられるので、隠れ層は要らない。', steps: 3000, build: () => slp({ vin: 0.5 }) },
+  circle: { name: MLPN + '・ニューロン 8 個', why: '境界が閉じた曲線になるので、隠れ層のニューロンを多めにする。', steps: 12000, build: () => mlp({ H: 8, C0: 1e-7, L0: 0.1 }) },
+  line: { name: ONE + '（入力 1 個）', why: '足し算と定数倍だけなので、隠れ層は要らない。', steps: 3000, build: () => slp({ nIn: 1 }) },
+  bend: { name: MLPN + '・入力 1 個・ニューロン 6 個', why: '折れ線は直線では作れないので、ダイオードニューロンの隠れ層が必要。', steps: 12000, build: () => mlp({ nIn: 1, H: 6, gain: 2, C0: 1e-7 }) },
+  reg2: { name: '線形の自己学習ネットワーク（可変抵抗 + 比較器）', why: '出力 2 個の線形回帰。Dillavou ら (2022) の方式そのまま。', steps: 3000, build: () => linearPot({}) },
+  pix3: { name: 'パーセプトロン（メモリスタ・クロスバー）', why: '入力 9 個・出力 3 個の 1 層ネットワーク。Prezioso ら (2015) の方式。', steps: 1500, build: () => perceptron({}) },
+  sweep: { name: 'ソフトマックス（トランジスタ 3 個）', why: '学習しない回路の例。入力を振って出力の地図を見る。', steps: 10, build: softmax }
+};
+
+NNC.GALLERY_FN = { mlp, slp, linearPot, perceptron, fetLattice, hopfield, softmax };
 NNC.galleryById = id => G.find(g => g.id === id);
 
 })(typeof window !== 'undefined' ? window : globalThis);
