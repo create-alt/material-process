@@ -107,6 +107,122 @@ G.push({
 <p>Kendall らは抵抗値の更新を計算機で行い、回路化は提案にとどめている。ここでは Dillavou らの帰還回路（乗算器 + キャパシタ）を各エッジに持たせ、更新まで回路で行っている。ナッジは電流の注入ではなく、電圧の固定（Coupled Learning の方式）で与えている。素子の値はこのシミュレータ用に選んだもので、論文の値ではない。</p>`
 });
 
+/* ---------------------------------------------------------------------------
+ * 線形の自己学習ネットワーク（デジタルポテンショメータ）
+ * ------------------------------------------------------------------------- */
+function linearPot(opts) {
+  const o = Object.assign({ eta: 0.5, seed: 2 }, opts || {});
+  const b = B();
+  const srcs = [{ kind: 'in', ch: 0, scale: 1, offset: 0 }, { kind: 'in', ch: 1, scale: 1, offset: 0 }, { kind: 'dc', V: 0 }];
+  const cy = 260, sy0 = cy - 40;
+  const sIds = sourceColumn(b, 150, sy0, 40, srcs);
+  const L1 = b.add('M:cl_layer', 350, cy, { N: 3, M: 2, edge: 'pot', tie: 1, seed: o.seed }, 0, 'L1');
+  fanIn(b, sIds, 150, sy0, 40, L1, ['in1', 'in2', 'in3'], 290, cy - 20);
+  for (let j = 0; j < 2; j++) {
+    const y = cy - 80 + j * 160;
+    const K = b.add('M:cl_clamp', 620, y, { eta: o.eta }, 0, 'K' + (j + 1));
+    const n = b.add('NODE', 480, y - 10, {}, 0, 'J' + (j + 1));
+    b.wire(L1 + '.oF' + (j + 1), n + '.t', [[440 + 20 * j, cy - 30 + 40 * j], [440 + 20 * j, y - 10]]);
+    b.wire(n + '.t', K + '.OF');
+    b.wire(L1 + '.oC' + (j + 1), K + '.OC', [[460 - 20 * j + 60 * j, cy - 10 + 40 * j], [460 - 20 * j + 60 * j, y + 10]]);
+    const pr = b.add('PROBE', 480, y - 10, { role: 'out', ch: j, scale: 1, offset: 0, name: '出力 ' + (j + 1) }, 0, 'OUT' + (j + 1));
+    b.wire(n + '.t', pr + '.t');
+    const tg = b.add('V', 780, y + 30, { kind: 'tg', ch: j, scale: 1, offset: 0 }, 0, 'VT' + (j + 1));
+    b.wire(K + '.L', tg + '.p', [[780, y]]); b.gnd(tg + '.n', 780, y + 70);
+  }
+  const ck = b.add('V', 150, cy + 190, { kind: 'clk', clock: 'CLK', hi: 5, lo: 0 }, 0, 'VCK');
+  b.net(ck + '.p', 'CLK', 190, cy + 160, true); b.gnd(ck + '.n', 150, cy + 230);
+  b.text(100, sy0 - 50, '入力 2 個と、基準の 0 V');
+  b.text(290, cy - 70, '可変抵抗の格子（3×2）');
+  b.text(580, cy - 140, 'クランプ回路');
+  b.text(760, cy - 100, '教師');
+  b.text(200, cy + 195, '更新の合図（立ち上がるたびに全エッジが 1 段動く）');
+  const d = b.doc();
+  d.protocol = { dt: 1e-3, phases: [{ name: '提示', steps: 1, clocks: {}, read: true }, { name: '更新', steps: 1, clocks: { CLK: 1 } }], evalClocks: {} };
+  return d;
+}
+G.push({
+  id: 'linear', group: '学習する回路', name: '線形の自己学習ネットワーク', sub: '可変抵抗 + 比較器 + XOR（Dillavou 2021 の方式）',
+  task: 'reg2', testSteps: 3000, expect: (a, b) => b.loss < a.loss * 0.2,
+  build: () => linearPot({}),
+  html: `<h3>線形の自己学習ネットワーク</h3>
+<p class="meta">もとにした研究: Dillavou, Stern, Liu, Durian (2022) "Demonstration of Decentralized, Physics-Driven Learning"（→ 先行研究）</p>
+<p><b>何をする回路か。</b> 抵抗だけでできたネットワークは、出力の電圧が入力の電圧の「重みつき平均」になる。その重み（抵抗値）を、回路自身が 1 段ずつ変えて、目標の足し算・定数倍（線形回帰）を学習する。ソフトウェアでいうと、活性化関数のない 1 層のネットワーク（ADALINE）にあたる。</p>
+<p><b>しくみ。</b> 同じ形の抵抗ネットワークを 2 枚重ねて使う（フリー網とクランプ網）。フリー網は入力だけを与えたときの答えを出す。クランプ網は、出力を「フリー網の答えを正解のほうへ η だけ寄せた電圧」に固定する。各エッジは自分の両端の電圧差を 2 枚で比べ、クランプ網のほうが大きければ抵抗を上げ（電流を減らし）、小さければ下げる。これは Coupled Learning の式 dG/dt ∝ V_F² − V_C² の符号だけを使った更新で、エッジは自分の両端の電圧しか見ていない。</p>
+<table><tr><th>ソフトウェアの部品</th><th>この回路での実体</th></tr>
+<tr><td>重み</td><td>128 段のデジタルポテンショメータの抵抗値（100 Ω〜100 kΩ）</td></tr>
+<tr><td>順伝播</td><td>キルヒホッフの法則（回路が勝手に解く）</td></tr>
+<tr><td>誤差の計算</td><td>クランプ回路（フォロワ 2 個と抵抗 2 本）</td></tr>
+<tr><td>重みの更新</td><td>比較器 2 個と XOR ゲート 1 個</td></tr></table>
+<p><b>見どころ。</b> 「更新」の段階で CLK が立ち上がるたびに、全エッジが必ず 1 段動く（止まることができない）。そのため誤差は 0 まで下がらず、ある高さで細かく揺れ続ける。元の論文でも同じ「誤差の床」が報告されている。</p>
+<p><b>元の実験との違い。</b> 論文のネットワークは 9 節点・16 エッジの網目だが、ここでは見やすいように入力 3 本（x1・x2・0 V）× 出力 2 本の格子（6 エッジ）にした。論文ではクランプ電圧を外部の装置が計算して与えているが、ここでは Dillavou ら (2023) のアナログのクランプ回路を使い、計算機なしで完結させている。XOR のような非線形の課題は、この回路では原理的に学習できない（タスクを XOR に替えて確かめられる）。</p>`
+});
+
+/* ---------------------------------------------------------------------------
+ * パーセプトロン（メモリスタ・クロスバー）
+ * ------------------------------------------------------------------------- */
+function perceptron(opts) {
+  const o = Object.assign({ seed: 1, vr: 0.1, vw: 0.65, m: 0.2 }, opts || {});
+  const b = B(), N = 10, y0 = 80;
+  const ids = [];
+  for (let j = 0; j < N; j++) ids.push(b.add('V', 120, y0 + j * 60, j < 9 ? { kind: 'in', ch: j, scale: 2.5, offset: 2.5 } : { kind: 'dc', V: 5 }, 1, j < 9 ? 'X' + (j + 1) : 'XB'));
+  for (let k = 1; k < N; k++) b.wire(ids[k - 1] + '.n', ids[k] + '.n');
+  b.gnd(ids[N - 1] + '.n', 90, y0 + (N - 1) * 60 + 30);
+  const cyX = y0 + (N - 1) * 30;
+  const X = b.add('M:mem_xbar', 480, cyX, { N, M: 6, seed: o.seed }, 0, 'XB1');
+  for (let j = 0; j < N; j++) {
+    const rd = b.add('M:xbar_row', 260, y0 + j * 60, {}, 0, 'RD' + (j + 1));
+    b.wire(ids[j] + '.p', rd + '.X');
+    const py = cyX - (N - 1) * 10 + j * 20, vx = 350 + 8 * (j < N / 2 ? j : N - 1 - j);
+    b.wire(rd + '.OUT', X + '.r' + (j + 1), [[vx, y0 + j * 60], [vx, py]]);
+  }
+  for (let i = 0; i < 3; i++) {
+    const y = cyX - 200 + i * 200;
+    const K = b.add('M:xbar_col', 720, y, {}, 0, 'CL' + (i + 1));
+    const pA = cyX - 50 + (2 * i) * 20, pB = pA + 20, vx = 570 + 16 * (2 - i);
+    b.wire(X + '.c' + (2 * i + 1), K + '.A', [[vx + 8, pA], [vx + 8, y - 10]]);
+    b.wire(X + '.c' + (2 * i + 2), K + '.B', [[vx, pB], [vx, y + 10]]);
+    const n = b.add('NODE', 840, y - 10, {}, 0, 'JO' + (i + 1));
+    b.wire(K + '.OUT', n + '.t');
+    const pr = b.add('PROBE', 840, y - 10, { role: 'out', ch: i, scale: o.m, offset: 0, name: ['z', 'v', 'n'][i] }, 0, 'OUT' + (i + 1));
+    b.wire(n + '.t', pr + '.t');
+    const tg = b.add('V', 920, y + 50, { kind: 'tg', ch: i, scale: o.m, offset: 0 }, 0, 'VT' + (i + 1));
+    b.wire(K + '.T', tg + '.p', [[920, y + 10]]); b.gnd(tg + '.n', 920, y + 90);
+  }
+  // 全体共通の線: 行の電圧、列の書き込み電圧、読み出しの合図
+  const gy = y0 + N * 60 + 60;
+  const v1 = b.add('V', 200, gy + 60, { kind: 'dc', V: o.vr }, 0, 'VR'), v2 = b.add('V', 200, gy, { kind: 'clk', clock: 'SET', hi: o.vw - o.vr, lo: 0 }, 0, 'VS'), v3 = b.add('V', 200, gy - 60, { kind: 'clk', clock: 'RST', hi: -o.vw - o.vr, lo: 0 }, 0, 'VRS');
+  b.gnd(v1 + '.n', 200, gy + 100); b.wire(v1 + '.p', v2 + '.n'); b.wire(v2 + '.p', v3 + '.n'); b.net(v3 + '.p', 'VROW', 240, gy - 100, true);
+  const v4 = b.add('V', 420, gy, { kind: 'clk', clock: 'SET', hi: -o.vw, lo: 0 }, 0, 'VSC'); b.gnd(v4 + '.n', 420, gy + 40); b.net(v4 + '.p', 'VSETC', 460, gy - 40, true);
+  const v5 = b.add('V', 600, gy, { kind: 'clk', clock: 'RST', hi: o.vw, lo: 0 }, 0, 'VRC'); b.gnd(v5 + '.n', 600, gy + 40); b.net(v5 + '.p', 'VRSTC', 640, gy - 40, true);
+  const v6 = b.add('V', 780, gy, { kind: 'clk', clock: 'READ', hi: 5, lo: 0 }, 0, 'VRD'); b.gnd(v6 + '.n', 780, gy + 40); b.net(v6 + '.p', 'READ', 820, gy - 40, true);
+  b.text(80, y0 - 50, '画素 9 個（黒 = 5 V）とバイアス');
+  b.text(220, y0 - 50, '行ドライバ'); b.text(430, cyX - 130, 'クロスバー（10×6）'); b.text(670, cyX - 270, '列の読み書き回路'); b.text(900, cyX - 230, '教師');
+  b.text(160, gy + 130, '行の電圧 VROW（読み 0.1 V／増やす +0.65 V／減らす −0.65 V）、列の書き込み電圧、読み出しの合図');
+  const d = b.doc();
+  d.protocol = { dt: 5e-4, phases: [{ name: '読み出し', steps: 1, clocks: { READ: 1 }, read: true }, { name: '増やす書き込み', steps: 1, clocks: { SET: 1 } }, { name: '減らす書き込み', steps: 1, clocks: { RST: 1 } }], evalClocks: { READ: 1 } };
+  return d;
+}
+G.push({
+  id: 'perceptron', group: '学習する回路', name: 'パーセプトロン（メモリスタ・クロスバー）', sub: '3×3 画素の文字を 3 種類に分ける（Prezioso 2015 の方式）',
+  task: 'pix3', testSteps: 1500, expect: (a, b) => b.acc >= 0.9,
+  build: () => perceptron({}),
+  html: `<h3>パーセプトロン（メモリスタ・クロスバー）</h3>
+<p class="meta">もとにした研究: Prezioso ほか (2015) "Training and operation of an integrated neuromorphic network based on metal-oxide memristors"（→ 先行研究）</p>
+<p><b>何をする回路か。</b> 1 層だけのニューラルネットワーク（パーセプトロン）。3×3 画素の白黒画像 30 枚を「z」「v」「n」の 3 種類に分ける。入力は画素 9 個とバイアス 1 個の計 10 本、出力は 3 個。</p>
+<p><b>しくみ。</b> 重みは、行と列の交点にあるメモリスタのコンダクタンス。1 個の重みを 2 個のメモリスタの差（G_A − G_B）で表すので、10 行 × 6 列 = 60 個のメモリスタを使う。</p>
+<ol><li><b>読み出し</b>: 黒い画素の行に 0.1 V をかける。列に流れる電流の合計が、そのまま「重み × 入力」の合計になる。列の回路がこれを電圧に変える。</li>
+<li><b>判定</b>: 各列の回路が、出力と教師電圧を比べて「重みを増やす」「減らす」「何もしない」を決める。比較器 2 個と論理ゲート 2 個だけ。</li>
+<li><b>書き込み</b>: 黒い画素の行に +0.65 V、増やしたい列に −0.65 V をかける。交点のメモリスタにだけ 1.3 V がかかり、しきい値（1.0 V）を超えてコンダクタンスが上がる。片方だけがかかった交点は 0.65 V なので変わらない（V/2 方式）。次に符号を逆にして、減らしたい交点を書き換える。</li></ol>
+<p>1 回の書き込みで動く量は誤差の大きさによらず一定で、向きだけが誤差で決まる。これは元の論文の「マンハッタン則」と同じ考え方。</p>
+<table><tr><th>ソフトウェアの部品</th><th>この回路での実体</th></tr>
+<tr><td>重み行列</td><td>メモリスタのクロスバー（差動ペア）</td></tr>
+<tr><td>行列 × ベクトル</td><td>オームの法則とキルヒホッフの法則</td></tr>
+<tr><td>誤差の符号</td><td>比較器 + AND / NOR ゲート</td></tr>
+<tr><td>重みの更新</td><td>しきい値を超える電圧パルス</td></tr></table>
+<p><b>元の実験との違い。</b> 論文は 1 エポックぶんの誤差を計算機で合計してから書き込む（バッチ学習）。ここでは計算機を使わずに済むよう、1 枚見せるたびに回路が判定して書き込む方式にした。出力も論文の tanh ではなく、「正しい側に十分出ていれば更新しない」という比較器の判定に置き換えている。入力電圧は論文の ±0.1 V ではなく 0 V / 0.1 V にして、書き込みを 2 回（増やす・減らす）で済ませている。</p>`
+});
+
 NNC.galleryById = id => G.find(g => g.id === id);
 
 })(typeof window !== 'undefined' ? window : globalThis);

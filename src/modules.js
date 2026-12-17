@@ -249,6 +249,47 @@ def('cl_edge_lin', {
   }
 });
 
+/* 自己学習エッジ（デジタルポテンショ型）: Dillavou ら (2021) の「比較器 + XOR + 可変抵抗」 */
+def('cl_edge_pot', {
+  name: '自己学習エッジ（デジタルポテンショ型）', short: '可変抵抗エッジ', cat: 'learn', w: 120, h: 60,
+  ref: 'dillavou2021',
+  params: [
+    { key: 'pos0', label: '抵抗の段の初期値（0〜段数−1）', type: 'int', def: 64 },
+    { key: 'Rmax', label: '最大の抵抗値', unit: 'Ω', def: 100e3 },
+    { key: 'steps', label: '段数', type: 'int', def: 128 }
+  ],
+  defaults: { pos0: 64, Rmax: 100e3, steps: 128 },
+  desc: 'デジタル信号で抵抗値を 1 段ずつ変えられる可変抵抗（デジタルポテンショメータ）を、フリー網の辺とクランプ網の辺に 1 本ずつ使ったツインエッジ。2 本はいつも同じ値。2 個の計装アンプ（電圧制御電圧源）が辺の両端の電圧差 ΔV_F・ΔV_C を取り出し、2 個の比較器が「ΔV_C > ΔV_F か」「ΔV_C < 0 か」を判定し、XOR ゲートがその 2 つから「クランプ側の電圧差のほうが大きいか」を決める。クロック CLK が立ち上がるたびに、大きければ抵抗を 1 段上げ、そうでなければ 1 段下げる。Dillavou ら (2021) の基板と同じ論理。元の回路にある D フリップフロップ（比較結果を一時保存する回路）は、このシミュレータでは 1 ステップの中で比較結果が確定しているので省いている。',
+  law: 'CLK の立ち上がりごと:  |ΔV_C| > |ΔV_F| なら R を 1 段上げる、そうでなければ 1 段下げる　（R = 段 / (段数 − 1) × 最大値）',
+  apply(p) { return { P1: { pos0: p.pos0, Rmax: p.Rmax, steps: p.steps } }; },
+  build(p) {
+    const b = B();
+    const P1 = b.add('DPOT', 300, 120, { Rmax: p.Rmax, steps: p.steps, Rw: 100, pos0: p.pos0 }, 0, 'P1');
+    b.port('aF', 160, 100, 'L', 0, P1 + '.a1', 'フリー網の辺の一端');
+    b.port('aC', 160, 140, 'L', 1, P1 + '.a2', 'クランプ網の辺の一端');
+    b.port('bF', 160, 220, 'R', 0, null, 'フリー網の辺の他端'); b.port('bC', 160, 260, 'R', 1, null, 'クランプ網の辺の他端');
+    b.net('P_bF.t', 'bF', 180, 220, false, 0); b.net('P_bC.t', 'bC', 180, 260, false, 0);
+    b.net('P_aF.t', 'aF', 200, 70, false, 3); b.net('P_aC.t', 'aC', 200, 170, false, 1);
+    b.net(P1 + '.b1', 'bF', 380, 100, false, 0); b.net(P1 + '.b2', 'bC', 380, 140, false, 0);
+    // 計装アンプ: 辺の両端の電圧差を取り出す（辺からは電流を取らない）
+    const EF = b.add('VCVS', 620, 80, { gain: 1 }, 0, 'EF'), EC = b.add('VCVS', 620, 200, { gain: 1 }, 0, 'EC');
+    b.net(EF + '.cp', 'aF', 560, 70, false, 2); b.net(EF + '.cn', 'bF', 560, 90, false, 2); b.gnd(EF + '.on', 660, 120);
+    b.net(EC + '.cp', 'aC', 560, 190, false, 2); b.net(EC + '.cn', 'bC', 560, 210, false, 2); b.gnd(EC + '.on', 660, 240);
+    b.net(EF + '.op', 'dVF', 680, 70, false, 0); b.net(EC + '.op', 'dVC', 680, 190, false, 0);
+    // 比較器（出力は 0 V か 5 V）
+    const cmp = { A: 1e5, Vhi: 5, Vlo: 0 };
+    const U1 = b.add('OPAMP', 860, 80, cmp, 0, 'U1'), U2 = b.add('OPAMP', 860, 200, cmp, 0, 'U2');
+    b.net(U1 + '.n', 'dVF', 800, 70, false, 2); b.net(U1 + '.p', 'dVC', 800, 90, false, 2);
+    b.net(U2 + '.n', 'dVC', 800, 190, false, 2); b.gnd(U2 + '.p', 820, 240);
+    const X1 = b.add('GATE', 1000, 140, { kind: 'XOR' }, 0, 'X1');
+    b.wire(U1 + '.o', X1 + '.a', [[930, 80], [930, 130]]); b.wire(U2 + '.o', X1 + '.b', [[930, 200], [930, 150]]);
+    b.net(X1 + '.o', 'UD', 1050, 140, false, 0);
+    b.net(P1 + '.ud', 'UD', 290, 200, false, 1); b.net(P1 + '.clk', 'CLK', 310, 230, true, 1);
+    b.text(560, 30, '上: ΔV_F と ΔV_C を取り出す　右: ΔV_C > ΔV_F と ΔV_C < 0 を判定し、XOR で「R を上げるか下げるか」を決める', 11);
+    return b.doc();
+  }
+});
+
 /* クランプ回路（単一出力）: O_C = O_F + η (L − O_F) をアナログ帰還で作り続ける */
 def('cl_clamp', {
   name: 'クランプ回路（単一出力）', short: 'クランプ', cat: 'learn', w: 100, h: 60,
@@ -408,7 +449,7 @@ def('cl_layer', {
       for (let j = 0; j < M; j++) {
         const x = x0 + j * dx;
         const g0 = p.Glo + (p.Ghi - p.Glo) * r();
-        const ep = p.edge === 'pot' ? { pos0: Math.round(g0) } : (p.edge === 'fet' ? { G0: g0, R0: p.R0, C0: p.C0 } : { G0: g0, R0: p.R0, C0: p.C0 });
+        const ep = p.edge === 'pot' ? { pos0: Math.round(20 + 88 * r()) } : (p.edge === 'fet' ? { G0: g0, R0: p.R0, C0: p.C0 } : { G0: g0, R0: p.R0, C0: p.C0 });
         const e = b.add(etype, x, y, ep, 0, 'E' + (i + 1) + '_' + (j + 1));
         const nf = b.add('NODE', x - 80, y - 30, {}, 0, 'rf' + i + '_' + j), nc = b.add('NODE', x - 100, y + 30, {}, 0, 'rc' + i + '_' + j);
         b.wire(e + '.aF', nf + '.t', [[x - 80, y - 10]]); b.wire(e + '.aC', nc + '.t', [[x - 100, y + 10]]);
@@ -434,6 +475,121 @@ def('cl_layer', {
       b.port('oC' + (j + 1), x + 110, yb + 30, 'R', 2 * j + 1, colC[j] + '.t', '出力 ' + (j + 1) + '（クランプ網）');
     }
     b.text(x0 - 170, 60, '横の線 = 入力、縦の線 = 出力。交点ごとにツインエッジが 1 個（上の線がフリー網、下の線がクランプ網）', 12);
+    return b.doc();
+  }
+});
+
+/* ---------------------------------------------------------------------------
+ * メモリスタ・クロスバーと、その周辺回路（Prezioso ら 2015 の方式）
+ * ------------------------------------------------------------------------- */
+def('mem_xbar', {
+  name: 'メモリスタ・クロスバー', short: p => `クロスバー ${p.N}×${p.M}`, cat: 'synapse', w: 100,
+  ref: 'prezioso2015',
+  params: [
+    { key: 'N', label: '行（入力線）の本数', type: 'int', def: 3, min: 1, max: 12 },
+    { key: 'M', label: '列（出力線）の本数', type: 'int', def: 2, min: 1, max: 12 },
+    { key: 'Gon', label: '最大のコンダクタンス', unit: 'S', def: 100e-6 },
+    { key: 'Goff', label: '最小のコンダクタンス', unit: 'S', def: 10e-6 },
+    { key: 'Vth', label: '書き込みが始まる電圧', unit: 'V', def: 1.0 },
+    { key: 'k', label: '書き込みの速さ', unit: '1/(V·s)', def: 100 },
+    { key: 'seed', label: '初期値の乱数の種', type: 'int', def: 1 }
+  ],
+  defaults: { N: 3, M: 2, Gon: 100e-6, Goff: 10e-6, Vth: 1.0, k: 100, seed: 1 },
+  desc: '横の線（行）と縦の線（列）の交点すべてに、メモリスタを 1 個ずつ挟んだ格子。行に電圧をかけ、列を 0 V に保つと、列に流れ込む電流は「行の電圧 × 交点のコンダクタンス」の合計になる。つまり、オームの法則とキルヒホッフの法則だけで行列とベクトルの掛け算ができる。メモリスタの両端にしきい値より大きい電圧がかかると、そのメモリスタだけコンダクタンスが変わる。行と列に半分ずつの電圧をかければ、狙った交点だけを書き換えられる（V/2 方式）。',
+  law: 'I(列 i) = Σⱼ Gⱼᵢ · V(行 j)　（列を 0 V に保ったとき）',
+  grid: p => [p.N | 0, p.M | 0],
+  build(p) {
+    const b = B(), N = Math.max(1, Math.min(12, p.N | 0)), M = Math.max(1, Math.min(12, p.M | 0));
+    const r = NNC.rng((p.seed | 0) * 131 + N * 17 + M);
+    const x0 = 300, y0 = 120, dx = 100, dy = 70, rn = [], cn = [];
+    for (let i = 0; i < N; i++) {
+      const y = y0 + i * dy;
+      for (let j = 0; j < M; j++) {
+        const x = x0 + j * dx;
+        const m = b.add('MEM', x, y + 30, { Gon: p.Gon, Goff: p.Goff, Vp: p.Vth, Vn: p.Vth, k: p.k, w0: 0.25 + 0.5 * r(), window: 1 }, 0, 'M' + (i + 1) + '_' + (j + 1));
+        const a = b.add('NODE', x - 30, y, {}, 0, 'r' + i + '_' + j), c = b.add('NODE', x + 40, y + 30, {}, 0, 'c' + i + '_' + j);
+        b.wire(m + '.p', a + '.t'); b.wire(m + '.n', c + '.t');
+        if (j > 0) b.wire(rn[j - 1] + '.t', a + '.t'); else b.port('r' + (i + 1), x0 - 100, y, 'L', i, a + '.t', '行 ' + (i + 1) + '（入力線）');
+        rn[j] = a;
+        if (i > 0) b.wire(cn[j] + '.t', c + '.t');
+        cn[j] = c;
+      }
+    }
+    for (let j = 0; j < M; j++) { const pt = b.add('PORT', x0 + j * dx + 40, y0 + N * dy + 20, { name: 'c' + (j + 1), side: 'R', order: j, desc: '列 ' + (j + 1) + '（出力線）' }, 3, 'P_c' + (j + 1)); b.wire(cn[j] + '.t', pt + '.t'); }
+    b.text(x0 - 100, 60, '横の線 = 行（入力）、縦の線 = 列（出力）。交点ごとにメモリスタが 1 個', 12);
+    return b.doc();
+  }
+});
+
+def('xbar_row', {
+  name: '行ドライバ（クロスバーの入力側）', short: '行ドライバ', cat: 'synapse', w: 100, h: 40,
+  ref: 'prezioso2015',
+  params: [], defaults: {},
+  desc: 'クロスバーの行 1 本を駆動する回路。入力 X が High（画素が黒）のとき、行を全体共通の「行電圧の線 VROW」につなぐ。Low のときは 0 V につなぐ。VROW は、読み出しのとき +0.1 V、書き込み（増やす）のとき +0.65 V、書き込み（減らす）のとき −0.65 V になる。アナログスイッチ 2 個だけでできている。',
+  law: 'V(OUT) = X が High なら V(VROW)、Low なら 0 V',
+  build() {
+    const b = B();
+    const s1 = b.add('SW', 300, 120, { Ron: 1, Roff: 1e9 }, 0, 'S1'), s2 = b.add('SW', 300, 220, { Ron: 1, Roff: 1e9, invert: 1 }, 0, 'S2');
+    b.net(s1 + '.a', 'VROW', 220, 120, true, 2); b.gnd(s2 + '.a', 250, 250);
+    const n = b.add('NODE', 380, 120, {}, 0, 'n1');
+    b.wire(s1 + '.b', n + '.t'); b.wire(s2 + '.b', n + '.t', [[380, 220]]);
+    const px = b.port('X', 160, 60, 'L', 0, s1 + '.c', '入力（0 V = 白、5 V = 黒）');
+    b.wire(px + '.t', s2 + '.c', [[200, 60], [200, 180], [300, 180]]);
+    b.port('OUT', 160, 300, 'R', 0, null, 'クロスバーの行へ'); b.net('P_OUT.t', 'OUT', 180, 300, false, 0); b.net(n + '.t', 'OUT', 420, 120, false, 0);
+    return b.doc();
+  }
+});
+
+def('xbar_col', {
+  name: '列の読み書き回路（出力ニューロン + 更新の判定）', short: '読み書き回路', cat: 'synapse', w: 120,
+  ref: 'prezioso2015',
+  params: [{ key: 'Rf', label: '電流→電圧の変換抵抗 Rf', unit: 'Ω', def: 20e3 }],
+  defaults: { Rf: 20e3 },
+  desc: 'クロスバーの列 2 本（A と B）を受け持つ回路。重みは「A のコンダクタンス − B のコンダクタンス」で表す。①読み出し（READ が High）: 2 個のオペアンプが列を 0 V に保ちながら電流を電圧に変え、OUT = Rf ×（A の電流 − B の電流）を出す。その電圧をスイッチとキャパシタで覚えておく（サンプル & ホールド）。②判定: 比較器 2 個と論理ゲート 2 個が、覚えた出力と教師電圧 T から「増やす（UP）」「減らす（DN）」を決める。教師が正なのに出力が教師より低ければ UP、教師が負なのに出力が教師より高ければ DN、それ以外は何もしない。③書き込み: オペアンプの帰還をスイッチで短絡してフォロワに切り替え、UP / DN に応じて列を全体共通の書き込み電圧の線（VSETC・VRSTC）につなぐ。行ドライバの電圧と合わせて、しきい値を超えた交点だけが書き換わる。',
+  law: 'OUT = Rf (I_A − I_B)　／　UP = (T > 0) かつ (OUT < T)、DN = (T < 0) かつ (OUT > T)',
+  apply(p) { return { Rf1: { R: p.Rf }, Rf2: { R: p.Rf }, Rs: { R: p.Rf } }; },
+  build(p) {
+    const b = B(), oa = { A: 1e5, Vhi: 12, Vlo: -12 }, cmp = { A: 1e5, Vhi: 5, Vlo: 0 }, sw = { Ron: 1, Roff: 1e9 };
+    // --- 電流 → 電圧（2 段で差を取る）
+    const U1 = b.add('OPAMP', 320, 130, oa, 0, 'U1'), U2 = b.add('OPAMP', 600, 130, oa, 0, 'U2');
+    const Rf1 = b.add('R', 320, 60, { R: p.Rf }, 0, 'Rf1'), Rf2 = b.add('R', 600, 60, { R: p.Rf }, 0, 'Rf2'), Rs = b.add('R', 460, 120, { R: p.Rf }, 0, 'Rs');
+    const B1 = b.add('SW', 320, 20, Object.assign({ invert: 1 }, sw), 0, 'B1'), B2 = b.add('SW', 600, 20, Object.assign({ invert: 1 }, sw), 0, 'B2');
+    const nA = b.add('NODE', 260, 120, {}, 0, 'nA'), oA = b.add('NODE', 390, 130, {}, 0, 'oA'), nB = b.add('NODE', 540, 120, {}, 0, 'nB'), oB = b.add('NODE', 670, 130, {}, 0, 'oB');
+    b.wire(U1 + '.n', nA + '.t'); b.wire(U1 + '.o', oA + '.t'); b.wire(U2 + '.n', nB + '.t'); b.wire(U2 + '.o', oB + '.t');
+    b.wire(Rf1 + '.a', nA + '.t', [[260, 60]]); b.wire(Rf1 + '.b', oA + '.t', [[390, 60]]); b.wire(B1 + '.a', nA + '.t', [[260, 20]]); b.wire(B1 + '.b', oA + '.t', [[390, 20]]);
+    b.wire(Rf2 + '.a', nB + '.t', [[540, 60]]); b.wire(Rf2 + '.b', oB + '.t', [[670, 60]]); b.wire(B2 + '.a', nB + '.t', [[540, 20]]); b.wire(B2 + '.b', oB + '.t', [[670, 20]]);
+    b.wire(oA + '.t', Rs + '.a', [[390, 120]]); b.wire(Rs + '.b', nB + '.t');
+    b.net(B1 + '.c', 'READ', 320, -30, true, 3); b.net(B2 + '.c', 'READ', 600, -30, true, 3);
+    b.port('A', 160, 120, 'L', 0, nA + '.t', 'クロスバーの列 A（重みの ＋ 側）');
+    b.port('B', 160, 220, 'L', 1, null, 'クロスバーの列 B（重みの − 側）'); b.net('P_B.t', 'colB', 180, 220, false, 0); b.net(nB + '.t', 'colB', 540, 170, false, 1);
+    b.net(U1 + '.p', 'refA', 270, 170, false, 1); b.net(U2 + '.p', 'refB', 570, 190, false, 1);
+    b.net(oB + '.t', 'OUT', 710, 130, false, 0);
+    b.port('OUT', 160, 280, 'R', 0, null, '出力電圧'); b.net('P_OUT.t', 'OUT', 180, 280, false, 0);
+    b.port('T', 160, 340, 'R', 1, null, '教師電圧（正解なら正、不正解なら負）'); b.net('P_T.t', 'T', 180, 340, false, 0);
+    // --- サンプル & ホールド
+    const SH = b.add('SW', 860, 130, { Ron: 100, Roff: 1e9 }, 0, 'SH'), CH = b.add('C', 940, 180, { C: 10e-9, ic: 0 }, 1, 'CH');
+    b.net(SH + '.a', 'OUT', 800, 130, false, 2); b.net(SH + '.c', 'READ', 860, 80, true, 3);
+    b.wire(SH + '.b', CH + '.a', [[940, 130]]); b.gnd(CH + '.b', 940, 230); b.net(CH + '.a', 'HOLD', 980, 130, false, 0);
+    // --- 更新の判定
+    const C1 = b.add('OPAMP', 320, 400, cmp, 0, 'C1'), C2 = b.add('OPAMP', 320, 500, cmp, 0, 'C2');
+    b.net(C1 + '.p', 'T', 260, 410, false, 2); b.gnd(C1 + '.n', 270, 370, 2);
+    b.net(C2 + '.p', 'T', 260, 510, false, 2); b.net(C2 + '.n', 'HOLD', 260, 490, false, 2);
+    const GA = b.add('GATE', 480, 400, { kind: 'AND' }, 0, 'G1'), GN = b.add('GATE', 480, 500, { kind: 'NOR' }, 0, 'G2');
+    const j1 = b.add('NODE', 400, 390, {}, 0, 'j1'), j2 = b.add('NODE', 420, 510, {}, 0, 'j2');
+    b.wire(C1 + '.o', j1 + '.t'); b.wire(j1 + '.t', GA + '.a'); b.wire(j1 + '.t', GN + '.a', [[400, 490]]);
+    b.wire(C2 + '.o', j2 + '.t'); b.wire(j2 + '.t', GN + '.b'); b.wire(j2 + '.t', GA + '.b', [[420, 410]]);
+    b.net(GA + '.o', 'UP', 540, 400, false, 0); b.net(GN + '.o', 'DN', 540, 500, false, 0);
+    // --- 書き込みのときに列へかける電圧を選ぶ
+    function sel(x, name, cSet, cRst) {
+      const a = b.add('SW', x, 400, sw, 0, 'S' + name + '1'), c = b.add('SW', x, 500, sw, 0, 'S' + name + '2'), r = b.add('R', x + 110, 500, { R: 10e3 }, 1, 'Rp' + name);
+      b.net(a + '.a', 'VSETC', x - 80, 400, true, 2); b.net(c + '.a', 'VRSTC', x - 80, 500, true, 2);
+      b.net(a + '.c', cSet, x, 350, false, 3); b.net(c + '.c', cRst, x, 450, false, 3);
+      const n = b.add('NODE', x + 110, 400, {}, 0, 'q' + name);
+      b.wire(a + '.b', n + '.t'); b.wire(c + '.b', n + '.t', [[x + 70, 500], [x + 70, 400]]); b.wire(r + '.a', n + '.t'); b.gnd(r + '.b', x + 110, 550);
+      b.net(n + '.t', 'ref' + name, x + 150, 400, false, 0);
+    }
+    sel(760, 'A', 'UP', 'DN'); sel(1080, 'B', 'DN', 'UP');
+    b.text(160, -70, '上: 電流を電圧に変える回路とサンプル & ホールド　下: 更新の判定（UP / DN）と、書き込み電圧の選択', 11);
     return b.doc();
   }
 });

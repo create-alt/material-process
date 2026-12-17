@@ -113,9 +113,11 @@ NNC.flatten = function (doc, lib) {
 
 /** 回路図をコードで組み立てるための小さな道具（回路例とモジュールの定義に使う） */
 class DocBuilder {
-  constructor() { this.parts = []; this.wires = []; this.n = 0; }
+  constructor() { this.parts = []; this.wires = []; this.n = 0; this.ids = new Set(); }
   add(type, x, y, p, rot, id) {
     id = id || (type.replace(/[^A-Za-z]/g, '').slice(0, 3).toLowerCase() + (++this.n));
+    if (this.ids.has(id)) throw new Error('部品の名前が重複しています: ' + id);
+    this.ids.add(id);
     this.parts.push({ id, type, x: x || 0, y: y || 0, rot: rot || 0, p: p || {} });
     return id;
   }

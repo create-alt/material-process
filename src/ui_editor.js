@@ -79,7 +79,12 @@ function wirePts(d, w, pm) {
     if (w.s || a[0] === b[0] || a[1] === b[1]) via = [];
     else { const mx = snap((a[0] + b[0]) / 2); via = [[mx, a[1]], [mx, b[1]]]; }
   }
-  return [a].concat(via, [b]);
+  const raw = [a].concat(via, [b]);
+  if (w.s) return raw;
+  // 斜めの線ができないように、折れ点を補う（横 → 縦の順）
+  const out = [raw[0]];
+  for (let i = 1; i < raw.length; i++) { const p = out[out.length - 1], q = raw[i]; if (p[0] !== q[0] && p[1] !== q[1]) out.push(i === raw.length - 1 && via.length ? [p[0], q[1]] : [q[0], p[1]]); out.push(q); }
+  return out;
 }
 
 function wrapName(s, max) {

@@ -61,8 +61,8 @@ NNC.TASKS = [
   },
   {
     id: 'reg2', name: '2 入力 2 出力の線形回帰', kind: 'reg', nIn: 2, nOut: 2, view: 'bars',
-    desc: 'Dillavou ら (2021) の実験と同じ形の課題。出力 1 = 0.15·x1 + 0.20·x2、出力 2 = 0.25·x1 + 0.10·x2 を同時に学習する（x は 0〜1）。',
-    gen(seed) { const r = rng(seed + 5), d = []; for (let i = 0; i < 24; i++) { const a = 0.2 + 0.8 * r(), b = 0.2 + 0.8 * r(); d.push({ x: [a, b], y: [0.15 * a + 0.20 * b, 0.25 * a + 0.10 * b] }); } return d; }
+    desc: 'Dillavou ら (2021) の実験と同じ形の課題。出力 1 = 0.30·x1 + 0.20·x2、出力 2 = 0.15·x1 + 0.35·x2 を同時に学習する（x は 0〜1）。',
+    gen(seed) { const r = rng(seed + 5), d = []; for (let i = 0; i < 24; i++) { const a = 0.2 + 0.8 * r(), b = 0.2 + 0.8 * r(); d.push({ x: [a, b], y: [0.30 * a + 0.20 * b, 0.15 * a + 0.35 * b] }); } return d; }
   },
   {
     id: 'pix3', name: '3×3 画素の文字（z・v・n）', kind: 'class', nIn: 9, nOut: 3, view: 'pix',
