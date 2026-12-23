@@ -177,12 +177,11 @@ slab('ノートPC', [0.205 * K_, 0.012, 0.135 * K_], [0, LP.ry, 0], LP.m, COL.pc
 slab('ノートPC', [0.205 * K_, 0.140 * K_, 0.012], lidRot, lpos(lidC), COL.pc, null);
 slab('PCの画面', [0.185 * K_, 0.120 * K_, 0.010], lidRot, add(lpos(lidC), mul(lidN, 0.0085)), '#17213f', { rough: 0.2, spec: 0.4 }, { parent: 'ノートPC' });
 const scr = add(lpos(lidC), mul(lidN, 0.0195)), onScr = { rot: lidRot, move: scr, segs: 8, parent: 'PCの画面', mat: { glow: 1 } };
-S({ op: 'lines', name: '画面のコード', say: '画面: </> と、AIによるビットの答え合わせ', ...onScr, r: 0.0066, color: COL.led, lines: [{ pts: [[-0.150, 0.112], [-0.178, 0.090], [-0.150, 0.068]] }, { pts: [[-0.108, 0.114], [-0.130, 0.066]] }, { pts: [[-0.088, 0.112], [-0.060, 0.090], [-0.088, 0.068]] }] });
-S({ op: 'lines', name: '画面のカーソル', ...onScr, r: 0.0055, color: COL.shy, lines: [{ pts: [[-0.02, 0.101], [0.10, 0.101]] }, { pts: [[-0.02, 0.078], [0.05, 0.078]] }, { pts: [[0.08, 0.078], [0.16, 0.078]] }] });
-S({ op: 'lines', name: '画面のビット列', ...onScr, r: 0.0064, color: COL.white, lines: text(BITS, 0, 0.012, 0.030, 0.031, 0.047) });
-S({ ...plate(spark(0.050), 0.006, 0.002), name: '画面のAIマーク', ...onScr, move: add(scr, mul(lidN, 0.001)), color: COL.order, lines: undefined });
-steps[steps.length - 1].move = add(steps[steps.length - 1].move, rotVec([-0.118, -0.078, 0], lidRot));
-S({ op: 'lines', name: '画面のコード', rot: lidRot, move: scr, segs: 8, r: 0.0092, color: COL.led, lines: [...text('=', -0.018, -0.078, 0.052, 0.036, 0), ...text(LETTER, 0.075, -0.078, 0.062, 0.040, 0)] });
+// 画面は3つだけ: </> ・ 足のビット列 ・ 読んだ答え（= I）
+const code = [[[-0.052, 0.036], [-0.098, 0], [-0.052, -0.036]], [[0.018, 0.042], [-0.018, -0.042]], [[0.052, 0.036], [0.098, 0], [0.052, -0.036]]];
+S({ op: 'lines', name: '画面の </>', say: '画面: </> ・ 2進数 ・ = I', ...onScr, r: 0.0074, color: COL.led, lines: code.map(l => ({ pts: l.map(p => [p[0] * 0.82, p[1] * 0.76 + 0.092]) })) });
+S({ op: 'lines', name: '画面のビット列', ...onScr, r: 0.0064, color: COL.white, lines: text(BITS, 0, 0.006, 0.031, 0.027, 0.049) });
+S({ op: 'lines', name: '画面の答え（= I）', ...onScr, r: 0.0078, color: COL.order, lines: [...text('=', -0.042, -0.084, 0.050, 0.030, 0), ...text(LETTER, 0.042, -0.084, 0.054, 0.030, 0)] });
 const keys = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 9; c++) keys.push({ type: 'box', center: [(-0.156 + c * 0.039) * K_, 0, (-0.075 + r * 0.038) * K_], size: [0.0155, 0.006, 0.0145], r: 0.002, k: 0.001 });
 S({ op: 'shape', name: 'キーボード', prims: keys, min: [-0.225, -0.018, -0.125], max: [0.225, 0.018, 0.03], cell: 0.0075, smooth: 0, rot: [0, LP.ry, 0], move: lpos([0, 0.0135, 0]), color: COL.navy, parent: 'ノートPC', mat: MATTE });
 const back = add(lpos(lidC), mul(lidN, -0.012));
