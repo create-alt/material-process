@@ -8012,6 +8012,19 @@ ${JSON.stringify(buildSceneContextForLLM(), null, 2)}`;
         }
         return smax(shell, (edge - py) * 0.72, pr.edgeK ?? 0.05);
       }
+      if (pr.type === "poly") { // 多角形の板（矢印・星・円盤など）: XY平面の形を Z 方向に厚くする
+        const v = pr.pts, n = v.length, x = px - (pr.center ? pr.center[0] : 0), y = py - (pr.center ? pr.center[1] : 0), z = pz - (pr.center ? pr.center[2] : 0);
+        let d = Infinity, sg = 1;
+        for (let i = 0, j = n - 1; i < n; j = i++) {
+          const ex = v[j][0] - v[i][0], ey = v[j][1] - v[i][1], wx = x - v[i][0], wy = y - v[i][1];
+          const t = Math.max(0, Math.min(1, (wx * ex + wy * ey) / (ex * ex + ey * ey))), bx = wx - ex * t, by = wy - ey * t;
+          d = Math.min(d, bx * bx + by * by);
+          const c1 = y >= v[i][1], c2 = y < v[j][1], c3 = ex * wy > ey * wx;
+          if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) sg = -sg;
+        }
+        const r = pr.r || 0, a = sg * Math.sqrt(d) + r, b = Math.abs(z) - pr.h + r;
+        return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0)) - r;
+      }
       if (pr.type === "plane") { const n = pr.n || [0, 1, 0]; return px * n[0] + py * n[1] + pz * n[2] - (pr.h || 0); }
       return evalPrimDist(pr, px, py, pz);
     }
@@ -8098,6 +8111,45 @@ ${JSON.stringify(buildSceneContextForLLM(), null, 2)}`;
         for (let j = 0; j < segs; j++) { const k = (j + 1) % segs; faces.push(s, k, j, e, (N - 1) * segs + j, (N - 1) * segs + k); }
       }
       return createMesh(verts, faces);
+    }
+    // 体に巻きつくベルト: guide に沿った1本のひもを、輪ゴムのように引きしめながら表面に沿わせる
+    // free = 両端で表面に沿わせない点の数（リュックの中に差し込む部分など）
+    function buildStrap(target, guide, o) {
+      const step = o.step || 0.016, lift = o.lift ?? o.thick, dense = []; // dense: [x,y,z,固定か]
+      for (let i = 0; i < guide.length - 1; i++) {
+        const a = guide[i], b = guide[i + 1], n = Math.max(1, Math.round(Math.hypot(...vSub(b, a)) / step)), fix = i < (o.free ?? 1) || i >= guide.length - 1 - (o.freeEnd ?? o.free ?? 1);
+        for (let k = 0; k < n; k++) dense.push([...vAdd(a, vScale(vSub(b, a), k / n)), fix]);
+      }
+      dense.push([...guide[guide.length - 1], true]);
+      const N = dense.length, { pos, norm } = target, nV = pos.length / 3;
+      // core = ベルトが囲む芯（体の中心→腕の付け根）。芯から見て外を向いた面だけを相手にする（すぐ下の足に貼り付いてねじれるのを防ぐ）
+      const outward = p => { if (!o.core) return null; const [a, b] = o.core, ab = vSub(b, a), t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1] + (p[2] - a[2]) * ab[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2))); return vNorm(vSub(p, vAdd(a, vScale(ab, t)))); };
+      const nearest = p => { const r = outward(p); let b = 0, bd = Infinity; for (let i = 0; i < nV; i++) { const q = i * 3; if (r && norm[q] * r[0] + norm[q + 1] * r[1] + norm[q + 2] * r[2] < 0.15) continue; const x = pos[q] - p[0], y = pos[q + 1] - p[1], z = pos[q + 2] - p[2], d = x * x + y * y + z * z; if (d < bd) { bd = d; b = i; } } return [[pos[b * 3], pos[b * 3 + 1], pos[b * 3 + 2]], [norm[b * 3], norm[b * 3 + 1], norm[b * 3 + 2]]]; };
+      let P = dense.map(d => d.slice(0, 3)), nr = P.map(() => [0, 0, 1]);
+      for (let it = 0, IT = o.iter || 26; it < IT; it++) {
+        const c = P.map(p => p.slice());
+        for (let i = 1; i < N - 1; i++) {
+          if (it < IT - 1) for (let k = 0; k < 3; k++) P[i][k] = c[i][k] * 0.4 + (c[i - 1][k] + c[i + 1][k]) * 0.3;
+          if (dense[i][3]) { if (it < IT - 1 && i > 2 && i < N - 3) continue; P[i] = c[i]; continue; }
+          const [v, n] = nearest(P[i]), d = (P[i][0] - v[0]) * n[0] + (P[i][1] - v[1]) * n[1] + (P[i][2] - v[2]) * n[2];
+          if (d < lift) P[i] = vAdd(P[i], vScale(n, lift - d)); else if (d > lift + (o.bridge ?? 0.02)) P[i] = vAdd(P[i], vScale(n, (lift + (o.bridge ?? 0.02) - d) * 0.5)); // くぼみは少しだけ浮いて渡る
+        }
+      }
+      for (let i = 0; i < N; i++) nr[i] = nearest(P[i])[1];
+      for (let it = 0; it < 30; it++) { const c = nr.map(n => n.slice()); for (let i = 0; i < N; i++) { const a = c[Math.max(0, i - 1)], b = c[Math.min(N - 1, i + 1)]; nr[i] = vNorm([0, 1, 2].map(k => a[k] + c[i][k] * 2 + b[k])); } }
+      const segs = o.segs || 14, verts = [], faces = [], frames = [];
+      for (let i = 0; i < N; i++) {
+        const t = vNorm(vSub(P[Math.min(N - 1, i + 1)], P[Math.max(0, i - 1)])), dt = nr[i][0] * t[0] + nr[i][1] * t[1] + nr[i][2] * t[2], n = vNorm(vSub(nr[i], vScale(t, dt))), w = vCross(n, t);
+        frames.push({ p: P[i], t, n, w });
+        for (let j = 0; j < segs; j++) { // 角を丸めた平たい断面
+          const a = j / segs * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), e = o.width === o.thick ? 1 : 0.55, x = Math.sign(ca) * Math.pow(Math.abs(ca), e) * o.width, y = Math.sign(sa) * Math.pow(Math.abs(sa), e) * o.thick;
+          verts.push(...vAdd(P[i], vAdd(vScale(w, x), vScale(n, y))));
+        }
+      }
+      for (let i = 0; i < N - 1; i++) for (let j = 0; j < segs; j++) { const k = (j + 1) % segs, A = i * segs, B = A + segs; faces.push(A + j, A + k, B + k, A + j, B + k, B + j); }
+      const s0 = verts.length / 3; verts.push(...P[0], ...P[N - 1]);
+      for (let j = 0; j < segs; j++) { const k = (j + 1) % segs; faces.push(s0, k, j, s0 + 1, (N - 1) * segs + j, (N - 1) * segs + k); }
+      return { mesh: createMesh(verts, faces), frames };
     }
     function transformMesh(m, o) {
       const sc = o.scale ? (Array.isArray(o.scale) ? o.scale : [o.scale, o.scale, o.scale]) : null;
@@ -8192,6 +8244,19 @@ ${JSON.stringify(buildSceneContextForLLM(), null, 2)}`;
           return fillMesh(m, it.color || s.color);
         }).filter(Boolean));
       },
+      strapOn(s) { // パーツに巻きつく連続したベルト（肩ひも・マイクの柄など）
+        const { mesh, frames } = buildStrap(partByName(s.on).mesh, s.guide, s), list = [fillMesh(mesh, s.color)];
+        for (const b of s.buckles || []) { // 調節バックル: ベルトの向きに合わせた小さな板
+          const f = frames[Math.round(b.u * (frames.length - 1))], h = b.size, m = buildSurfaceNetsMesh((x, y, z) => sdRoundBox(x, y, z, 0, 0, 0, h[0] - 0.005, h[1] - 0.005, h[2] - 0.005, 0.005), h.map(v => -v - 0.015), h.map(v => v + 0.015), 0, { cell: 0.008, smooth: 0 });
+          for (let i = 0; i < m.pos.length; i += 3) { const x = m.pos[i], y = m.pos[i + 1], z = m.pos[i + 2]; for (let k = 0; k < 3; k++) m.pos[i + k] = f.p[k] - f.w[k] * x + f.t[k] * y + f.n[k] * z; }
+          recomputeNormals(m); list.push(fillMesh(m, b.color));
+        }
+        if (s.tip) list.push(fillMesh(transformMesh(buildSphereMesh(3), { scale: s.tip.r, at: frames[frames.length - 1].p }), s.tip.color));
+        return joinMeshes(list);
+      },
+      lines(s) { // その場の座標で描く線（板の上の文字など）
+        return joinMeshes(s.lines.map(l => buildTubeEx(l.pts.map(p => [p[0], p[1], p[2] || 0]), s.r, { ...s, closed: l.closed })));
+      },
       stroke(s) { // 盛る・削る・平滑・着色など、ブラシを表面に走らせる
         const st = partByName(s.on), keep = { b: state.brush, z: state.zMode, i: state.zIntensity, d: state.drawSize, x: state.symX, c: state.paintColor, f: state.focalShift, a: state.activeIdx, al: state.alpha };
         state.activeIdx = state.subtools.indexOf(st);
@@ -8234,13 +8299,17 @@ ${JSON.stringify(buildSceneContextForLLM(), null, 2)}`;
           try { mesh = await fn(s); } catch (e) { throw new Error(`${i + 1}番目「${s.name || s.op}」: ${e.message}`); }
           if (mesh) {
             if (s.scale || s.rot || s.move) transformMesh(mesh, { scale: s.scale, rot: s.rot, at: s.move });
+            if (s.stick) { // 表面の1点に貼り付ける（部品の +Z が外を向く）
+              const q = s.stick, h = raycastMesh(partByName(q.on).mesh, q.from, vNorm(vSub(q.at, q.from))); if (!h) throw new Error("貼り付け先が見つかりません");
+              const n = vNorm(q.n || h.norm); transformMesh(mesh, { rot: [-Math.asin(n[1]) / D2R, Math.atan2(n[0], n[2]) / D2R, 0], at: vAdd(h.pos, vScale(n, q.lift || 0)) });
+            }
             if (s.mirrorX) { const m2 = createMesh(Array.from(mesh.pos), Array.from(mesh.faces)); for (let k = 0; k < m2.pos.length; k += 3) m2.pos[k] = -m2.pos[k]; for (let k = 0; k < m2.faces.length; k += 3) { const t = m2.faces[k + 1]; m2.faces[k + 1] = m2.faces[k + 2]; m2.faces[k + 2] = t; } recomputeNormals(m2); mesh = joinMeshes([mesh, m2]); }
-            if (s.color && s.op !== "scatterOn") fillMesh(mesh, s.color);
+            if (s.color && s.op !== "scatterOn" && s.op !== "strapOn") fillMesh(mesh, s.color);
             const into = s.name && state.subtools.find(x => x.name === s.name);
             if (into) into.mesh = joinMeshes([into.mesh, mesh]);
             else {
               const parent = s.parent ? partByName(s.parent) : null;
-              state.subtools.push({ id: newId(), name: s.name || `パーツ${state.subtools.length + 1}`, kind: s.op === "tube" || s.op === "lineOn" || s.op === "wrapOn" ? "tube" : "ai_blueprint", visible: true, mesh, parentId: parent ? parent.id : null, mat: s.mat ? { ...s.mat } : null });
+              state.subtools.push({ id: newId(), name: s.name || `パーツ${state.subtools.length + 1}`, kind: s.op === "tube" || s.op === "lineOn" || s.op === "wrapOn" || s.op === "strapOn" || s.op === "lines" ? "tube" : "ai_blueprint", visible: true, mesh, parentId: parent ? parent.id : null, mat: s.mat ? { ...s.mat } : null });
               state.activeIdx = state.subtools.length - 1; state.selectedIds.clear(); state.selectedIds.add(activeST().id);
             }
           }
@@ -8499,29 +8568,31 @@ ${JSON.stringify(buildSceneContextForLLM(), null, 2)}`;
       return new Blob([head, el(0x18538067, cat([info, tracks, ...clusters, el(0x1C53BB6B, cat(cues))]))], { type: "video/webm" });
     }
     let ttBusy = false;
-    async function recordTurntable({ width = 1080, height = 1080, seconds = 10, fps = 30, bitrate = 7e6, ss = 2, onProgress } = {}) {
+    // from〜to コマ目だけを描いて圧縮する（複数の画面で分担し、あとで buildWebm で1本につなげられる）
+    async function encodeTurntable({ width = 1080, height = 1080, seconds = 10, fps = 30, bitrate = 7e6, ss = 2, from = 0, to = null, onProgress } = {}) {
       if (!gpuAvailable) throw new Error("GPU描画(WebGL)が必要です");
       if (typeof VideoEncoder === "undefined") throw new Error("このブラウザは WebCodecs 非対応です（Chrome / Edge を使うか、従来の WebM 書き出しを使ってください）");
       let cfg = null, codecId = "V_VP9";
       for (const [c, id] of [["vp09.00.40.08", "V_VP9"], ["vp8", "V_VP8"]]) { const t = { codec: c, width, height, bitrate, framerate: fps, latencyMode: "quality" }; if ((await VideoEncoder.isConfigSupported(t)).supported) { cfg = t; codecId = id; break; } }
       if (!cfg) throw new Error("VP9 / VP8 の書き出しに対応していません");
-      const frames = [], cv = document.createElement("canvas"), n = Math.round(seconds * fps), yaw0 = state.cam.yaw; let fail = null;
+      const frames = [], cv = document.createElement("canvas"), n = Math.round(seconds * fps), end = to == null ? n : Math.min(n, to), yaw0 = state.cam.yaw; let fail = null;
       const ve = new VideoEncoder({ output: ch => { const d = new Uint8Array(ch.byteLength); ch.copyTo(d); frames.push({ data: d, key: ch.type === "key" }); }, error: e => { fail = e; } });
       ve.configure(cfg);
       ttBusy = true;
       try {
-        for (let i = 0; i < n; i++) {
+        for (let i = from; i < end; i++) {
           renderShot(cv, width, height, { ss, yaw: yaw0 + i / n * Math.PI * 2 });
           const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
-          ve.encode(vf, { keyFrame: i % (fps * 2) === 0 }); vf.close();
+          ve.encode(vf, { keyFrame: i === from || i % (fps * 2) === 0 }); vf.close();
           while (ve.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 4));
           if (fail) throw fail;
-          if (i % 5 === 0) { if (onProgress) onProgress(i / n); await new Promise(r => setTimeout(r)); }
+          if (i % 5 === 0) { if (onProgress) onProgress((i - from) / (end - from)); await new Promise(r => setTimeout(r)); }
         }
         await ve.flush();
       } finally { ttBusy = false; if (ve.state !== "closed") ve.close(); }
-      return buildWebm(frames, { w: width, h: height, fps, codecId });
+      return { frames, w: width, h: height, fps, codecId };
     }
+    async function recordTurntable(opt) { const v = await encodeTurntable(opt); return buildWebm(v.frames, v); }
     $("btnTurntable").onclick = async () => {
       const b = $("btnTurntable"), label = b.textContent, [width, height] = $("selTtSize").value.split("x").map(Number); b.disabled = true;
       try {
@@ -8531,7 +8602,7 @@ ${JSON.stringify(buildSceneContextForLLM(), null, 2)}`;
       b.disabled = false; b.textContent = label;
     };
     // 自動化・検証用の窓口（ブラウザのコンソールから使える）
-    window.koneKoro = { state, runRecipe, recordTurntable, renderShot, saveProject, exportGlb, exportStl, setShowcase, bakeShadows, unbakeShadows };
+    window.koneKoro = { state, runRecipe, recordTurntable, encodeTurntable, buildWebm, renderShot, saveProject, exportGlb, exportStl, setShowcase, bakeShadows, unbakeShadows };
 
     // Boot: restore autosaved work if available, otherwise start with a sphere
     // Dropdown menu bar behavior & delegated item actions
