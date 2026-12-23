@@ -8648,7 +8648,7 @@ ${JSON.stringify(buildSceneContextForLLM(), null, 2)}`;
       autoSaveReady = true;
       if (restored) toast("前回の作業データを自動復元しました");
     })();
-    function loop() { if (!ttBusy) render(); requestAnimationFrame(loop); } // [改造7] 動画の書き出し中は画面の描画を休む
+    function loop() { if (!ttBusy) render(); requestAnimationFrame(loop); } // [改造6] 動画の書き出し中は画面の描画を休む
     requestAnimationFrame(loop);
   })();
   </script>
